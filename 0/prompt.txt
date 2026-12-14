@@ -1,0 +1,56 @@
+Background (from the session that started this one):
+OpenLog (`/Users/rwitesh/Work/openlog`) is a private, local-first journal app for Android, built with Expo SDK 57 (`expo ~57.0.34`), React Native 0.86, pnpm, and a dev client. `pnpm android` builds "OpenLog Dev" (`share.openlog.mobile.dev`); release is `share.openlog.mobile`. Read `AGENTS.md` and `CLAUDE.md` (which points to `.entire/agent-guide.md`) first, and follow them: colocate single-use UI, write comments only for invariants or trade-offs, use theme tokens (`space`, `radius`, `typography`, `metrics`, `motion.fast`/`motion.easeOut`), and write all UI and comment text with the repo's writing skills (simple-english for technical text). Checks: `pnpm typecheck`, `pnpm exec biome check src scripts`, `pnpm test` (node tests in `scripts/test-*.mjs`; they import `.ts` files directly, so a tested util must not import project modules without a file extension).
+
+The user wants WhatsApp-style automatic backup to their own Google Drive: what is backed up must restore fully, and changes must go to the backup efficiently. Encryption is the user's choice (on or off). Privacy is a core promise: nothing leaves the phone except to the user's own Drive.
+
+What exists today (reviewed in an earlier session; read the code yourself):
+- `src/services/backup/` (~1,700 lines). Export writes one `.openlog` ZIP (fflate) with `manifest.json` (format `openlog-backup`, schema version 1, counts), `timeline.json` (entries, tags, `settings` table rows) and `media/<name>` for every photo, voice note and attachment the timeline references. Export fails if a referenced file is missing. All DB reads go through `runDb`, which holds one lock, so the snapshot is consistent.
+- Import stages files in cache, validates paths, sizes, counts and media references, moves media in, replaces all rows in one transaction (`import/timeline.ts` `replaceTimelineData`), then prunes unreferenced media and discards drafts. Export and import gates stop them overlapping. Tests: `scripts/test-backup-archive.mjs`, `scripts/test-backup-restore.mjs`.
+- Media files are immutable and UUID-named (`src/services/media/storage.ts` `persistMedia`/`createMediaFilename`); edits add new files and removed files are deleted (`src/modules/entry/store/mediaDiff.ts`). This is what makes per-file incremental upload safe.
+- Known gaps: manual only; no encryption; fflate's streaming `Unzip` does not verify CRCs, so a corrupted stored media file restores silently; every export is a full copy; theme/font settings may not refresh until restart after a restore (unconfirmed).
+- Android Auto Backup and device transfer deliberately include only small shared prefs (`plugins/withAndroidBackupRules.js`), so the journal is not moved to a new phone today. The app lock lives in `expo-secure-store` (`src/services/auth`).
+- Settings: `src/screens/settings/Settings.tsx` has a "Privacy & Data" row opening `SettingsPrivacy` (`src/screens/settings/PrivacySettings.tsx`) with groups SECURITY (app lock), DATA BACKUP (Export, Import) and STORAGE (Delete all entries). Route types are in `src/navigation/types.ts`.
+
+Another open PR (`feat/openlog-plus-transcription`, PR #22) adds OpenLog+ purchases and touches `Settings.tsx`; it is not on `main`. Keep your `Settings.tsx` change small to limit conflicts. Whether Drive backup is free or OpenLog+ is not decided: build it free, behind one obvious gate point.
+
+User rules: never add Co-Authored-By, "Generated with Claude Code" or any Claude attribution to commits or PRs. Commit and push only when the user asks. Never ask the user to paste secrets (client secrets, JSON keys) into chat; OAuth client IDs are not secret. The phone is NOT connected: do not use adb or test on a device.
+
+Task:
+Build automatic Google Drive backup for OpenLog and split backup out of the Privacy screen. Work on this worktree's branch, cut from `main`.
+
+## 1. Settings split (do this first, small and separate)
+- Rename the Settings row "Privacy & Data" to "Privacy" and keep only the app lock (SECURITY) on that screen.
+- Add a new "Data & backup" row and screen holding: Google Drive backup (new), Export and Import (moved as-is), and Delete all entries (moved). Add the route to `src/navigation/types.ts`. Do not change Export, Import or Delete behaviour.
+
+## 2. Google Drive backup
+Behaviour:
+- Off by default. Turning it on: sign in with Google, choose encryption on or off, then run the first backup.
+- Runs automatically (daily, plus an optional "Back up now"), only on Wi-Fi by default, ideally while charging. Show the last backup time, size and the Google account, plus the last error in plain words.
+- Restore: on a fresh install or from Data & backup, sign in, pick a backup, enter the password if encrypted, then restore through the existing staging + one-transaction path.
+- Keep the last 7 timeline snapshots; delete Drive media files no kept snapshot references.
+
+Design (adjust only with a written reason):
+- Store everything in the hidden app folder (`appDataFolder`, scope `https://www.googleapis.com/auth/drive.appdata`). Request no other scope.
+- Incremental like WhatsApp: upload each media file once, keyed by its immutable filename plus a SHA-256 of its bytes. Each backup uploads a new snapshot (manifest + timeline, the same data the export builds) that lists the media names and hashes it needs. Reuse the export's data-gathering code rather than copying it; refactor it into a shared function if needed. A changed hash for an existing name must re-upload (a safety net in case files ever stop being immutable).
+- Encryption when on: AES-256-GCM per file with a random nonce; key from the user's backup password via a slow KDF (Argon2id if a maintained RN library supports it, otherwise PBKDF2-SHA256 with a high iteration count; state the choice). Store the KDF salt and parameters in an unencrypted header file; keep the derived key in `expo-secure-store` on this phone only (exclude it from Android backup, as the existing rules already do for SecureStore). Offer a one-time recovery code. A forgotten password cannot be recovered: say so plainly in the UI. When off, files are stored plain but still checksummed.
+- Verify on restore: check every downloaded file against its SHA-256 before it is used, and fail with a clear message on mismatch. Use Drive's `md5Checksum` too where it helps.
+- Use resumable uploads for large files, retry with backoff, and make a backup safe to interrupt and resume (never leave a snapshot that references media that is not uploaded: upload media first, write the snapshot last).
+- Never run a backup during an import, or an import during a backup (reuse the gates in `src/services/backup/utils`).
+
+Libraries: check the latest docs and versions yourself before choosing; do not trust these notes blindly. Candidates seen today: `@react-native-google-signin/google-signin` 17.0.0 (check how it requests the Drive scope on Android today: Credential Manager sign-in plus the Google Identity authorization API), `expo-background-task` (SDK 57 line is 57.0.x; it runs on WorkManager), `expo-crypto` (check whether its SDK 57 version has AES-GCM) or `react-native-quick-crypto` 1.1.x. Call the Drive REST v3 API with `fetch`; do not add the large `googleapis` package. Install with `npx expo install` so versions match SDK 57. Add config plugins as needed and say what native rebuild is required.
+
+Config: read the Web client ID from an env var (for example `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`) and add it to `.env.example` if one exists. Without the env var, the Drive row shows "Not set up in this build" instead of crashing.
+
+## 3. Also fix
+- After any restore (file or Drive), reload settings and preferences so theme, font and so on apply without a restart. Confirm the gap exists first.
+
+## Tests and checks (no phone)
+- Unit-test the pure parts in `scripts/test-*.mjs`: snapshot diffing (what to upload or delete), the retention rule, encryption round-trip and tamper detection if the crypto can run in Node, and the header format.
+- Run `pnpm typecheck`, Biome and `pnpm test`. Also run `npx expo prebuild --platform android --clean` (or a Gradle compile) in the background to prove the native setup builds, if that is practical; report if it is not.
+- Then have one reviewer subagent audit the diff for bugs and hacks and one for repo conventions, verify their findings, and fix what holds up.
+
+## Done means
+- Both parts work in code with checks green. Make a commit per part with a short professional message and no attribution, but do not push until the user says so.
+- Finish with a short report: what was built, what was not verified (nothing was run on a phone), and the exact list of what the user must provide (Google Cloud project with the Drive API on, OAuth consent screen, Android OAuth clients for both app IDs with their SHA-1s, one Web client ID, a privacy policy update, a Play Data safety update), with step-by-step instructions for each. Read the debug keystore SHA-1 yourself if you can, and say which values are not secret.
+
+Shared notes folder for this group of sessions (outside the repo; read siblings' notes there, leave hand-over notes or large findings there instead of pasting them into messages): /Users/rwitesh/Library/Application Support/Claude/side-session-notes/local_bcead735-c6cc-46b7-9a30-dadcc308302a
