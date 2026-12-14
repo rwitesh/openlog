@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_01Ku7Uwze1W3KgEhr8PZXmjQ",
+  "agent_id": "ac6c693e7841d0b7b",
+  "subagent_type": "general-purpose",
+  "task_description": "Bug review of backup changes",
+  "token_usage": {
+    "input_tokens": 42,
+    "cache_creation_tokens": 93658,
+    "cache_read_tokens": 1859137,
+    "output_tokens": 19700,
+    "api_call_count": 21
+  },
+  "started_at": "2026-12-15T02:11:53.614926+05:30",
+  "completed_at": "2026-12-15T02:15:41.943311+05:30"
+}

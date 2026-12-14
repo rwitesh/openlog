@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_01Wim613ecv32bfaEjniyBZa",
+  "agent_id": "ad14b1576e277546e",
+  "subagent_type": "general-purpose",
+  "task_description": "Review changes against AGENTS.md rules",
+  "token_usage": {
+    "input_tokens": 46,
+    "cache_creation_tokens": 153464,
+    "cache_read_tokens": 3023413,
+    "output_tokens": 18395,
+    "api_call_count": 23
+  },
+  "started_at": "2026-12-15T02:11:53.514906+05:30",
+  "completed_at": "2026-12-15T02:15:21.420829+05:30"
+}
