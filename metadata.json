@@ -1,0 +1,49 @@
+{
+  "cli_version": "0.13.6",
+  "checkpoint_id": "01M9TN6Z6J4XQACE5HET5XH7GW",
+  "strategy": "manual-commit",
+  "branch": "feat/openlog-plus-transcription",
+  "checkpoints_count": 6,
+  "files_touched": [
+    "src/modules/compose/components/ComposeEditor.tsx",
+    "src/modules/compose/components/ComposeFooterBar.tsx",
+    "src/modules/compose/components/DictateButton.tsx",
+    "src/modules/compose/hooks/useDictation.ts",
+    "src/modules/compose/hooks/useVoiceTranscription.ts",
+    "src/modules/compose/index.ts",
+    "src/screens/compose/Compose.tsx",
+    "src/services/audio/useRecording.ts",
+    "src/services/purchases/purchases.ts",
+    "src/services/transcription/transcription.ts"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 126,
+    "cache_creation_tokens": 193554,
+    "cache_read_tokens": 14867264,
+    "output_tokens": 46270,
+    "api_call_count": 56
+  },
+  "redaction": {
+    "replacements": 108,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 22,
+      "credentialed_uri": 0,
+      "entropy": 25,
+      "key_context": 63,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
