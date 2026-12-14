@@ -1,0 +1,73 @@
+just reove that purcahse from the test dev i iwl lcheck he ui. and blue start you can use accent color that user is hcoosing filld color good
+
+---
+
+i am curious is not that wat if user says i will downlaod run model locally and why pay then just asking hwo the asnwer wil be or if i am wrong with this business model whats wrong, atohut it iwllnot be the only fature on plus
+
+---
+
+you canlist down those items with quality f business odel in /docs in simple words. on this repo. dont push
+
+---
+
+dont name is bisiness model but openlog+ plan
+
+---
+
+is that PR final or complete or what to do to start the revenue cat or playstore billing
+
+---
+
+why1.1. requires block test key we will use production only right
+
+---
+
+ok you can add then and tell me how to add actual key setup for production where to add how to create
+
+---
+
+hwt do what to do
+
+---
+
+curios can u cehck have i created any service account for expo release but forget fom which email or cloud account
+
+---
+
+check github variables
+
+---
+
+<pasted_content id="0905">
+Service account key creation is disabled
+An Organization Policy that blocks service accounts key creation has been enforced on your organization.
+Enforced Organization Policy IDs:
+
+* iam.disableServiceAccountKeyCreation
+
+Possible Causes: Your Organization Policy Administrator enforced the Organization Policy to prevent security incidents related to Service Account keys. Alternatively, your organization may have been automatically enforced with the policy as part of [Secure by Default enforcements.](https://cloud.google.com/resource-manager/docs/secure-by-default-organizations?authuser=1)
+Recommended Next Steps: Service account keys are a security risk if not managed correctly. You should choose [a more secure alternative ](https://cloud.google.com/docs/authentication?authuser=1#auth-decision-tree)whenever possible. If you must authenticate with a service account key, an administrator with the "Organization Policy Administrator" (roles/orgpolicy.policyAdmin) role on the organization needs to [disable ](https://cloud.google.com/resource-manager/docs/secure-by-default-organizations?authuser=1#disable_organization_policies)the constraints mentioned above.
+Tracking number: c2176130672949504
+</pasted_content id="0905">
+
+  I got this
+
+---
+
+check waht tod o
+
+---
+
+I did do i have to wait, its under personlap roject only
+
+---
+
+key created and uploaded, what next
+
+---
+
+its there
+
+---
+
+commit and push the test key guard
