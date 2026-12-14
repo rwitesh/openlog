@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_01UAybZi88UZDUNetrpU1CAr",
+  "agent_id": "adbfbf7c70580cb5c",
+  "subagent_type": "general-purpose",
+  "task_description": "Audit Drive backup for bugs",
+  "token_usage": {
+    "input_tokens": 38,
+    "cache_creation_tokens": 128783,
+    "cache_read_tokens": 1799059,
+    "output_tokens": 13269,
+    "api_call_count": 18
+  },
+  "started_at": "2026-12-15T01:51:58.426784+05:30",
+  "completed_at": "2026-12-15T01:56:20.653103+05:30"
+}
