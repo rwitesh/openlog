@@ -1,0 +1,61 @@
+right now its focused too on single model but the idea is we can add mre models if i found so  
+
+<pasted_content id="0905">
+*/
+const REPOSITORY = "csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8";
+const REVISION = "47ae16ffe8296c615b38407145d645adf5f9e8c0";
+const MODEL_FILES = [
+  {
+    name: "encoder.int8.onnx",
+    bytes: 653_312_901,
+    sha256: "269c3819b33395c9a85b68afa6378d76cb52ccb2f38cb9e657285c23e0a1ebe8",
+  },
+  {
+    name: "decoder.int8.onnx",
+    bytes: 11_845_274,
+    sha256: "0222a86147299d4dee90edf95b6d13827edb42ad8b7c9cf0b2582f030937c0b5",
+  },
+  {
+    name: "joiner.int8.onnx",
+    bytes: 6_355_277,
+    sha256: "cbd02f3696e9944970111fb439d9c3fd365a80374565f13f2b9c7007d253fc98",
+  },
+  {
+    name: "tokens.txt",
+    bytes: 93_939,
+    sha256: "d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d",
+  },
+] as const;
+type ModelFile = (typeof MODEL_FILES)[number];
+
+const TOTAL_BYTES = MODEL_FILES.reduce((total, file) => total + file.bytes, 0);
+
+export const TRANSCRIPTION_MODEL_LABEL = "Parakeet TDT 0.6B v3 by NVIDIA";
+export const TRANSCRIPTION_MODEL_SIZE_LABEL = "About 670 MB";
+</pasted_content id="0905">
+
+ dont hardcode about mb create a clean list of items orfindbest polace ot add it, if u think json is good or in code any catalgo with checksum name title or what to download and bytes then use that everywhere to display model related data. not like hardocding at various places. keep downladp ath at top or at correct place. or if u think you can keep on .env as well if no one can rever engineer and get the url or whatever is best. and curios to addwhisper large v3 turbo as well. and acgive model will show green dot on right or whateve is best colored or wil lshow gree active text, make it more interesting or good, not cringe altout, if there is nay rate limti orthrottle for hugging face i am not sure yo acn let e know or if this silution works go ahead ath the end share the stasus
+
+---
+
+no need to donwload I will test but important is that not everytime we need to load model on memory we can turn off trasncribe features too. i am not sre how model works here is it always loaded on app load, or how does it work
+
+---
+
+no need to donwload I will test but important is that not everytime we need to load model on memory we can turn off trasncribe features too. i am not sre how model works here is it always loaded on app load, or how does it wor
+
+---
+
+how does this model active stores where wea are storing the dta, we will not backup it on export file.
+
+---
+
+i am curoos where yu store active model name, i am sure we are storing more data on key value pair is it
+
+---
+
+use active_model or active wa dont use - is that file name or what
+
+---
+
+commit the changes
