@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_01NtWU61V9jyQGskXBkiuUNk",
+  "agent_id": "a9388e0ee8bef8e6b",
+  "subagent_type": "general-purpose",
+  "task_description": "Audit dictation for bugs and hacks",
+  "token_usage": {
+    "input_tokens": 10,
+    "cache_creation_tokens": 83330,
+    "cache_read_tokens": 276039,
+    "output_tokens": 8496,
+    "api_call_count": 5
+  },
+  "started_at": "2026-12-14T21:42:32.75222+05:30",
+  "completed_at": "2026-12-14T21:43:55.874141+05:30"
+}

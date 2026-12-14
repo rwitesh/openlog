@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_01RpwPfJ7gC4HC87Z4n4sQ8e",
+  "agent_id": "a30bb0b53da6ce2d4",
+  "subagent_type": "general-purpose",
+  "task_description": "Audit dictation for conventions",
+  "token_usage": {
+    "input_tokens": 26,
+    "cache_creation_tokens": 100336,
+    "cache_read_tokens": 993656,
+    "output_tokens": 6768,
+    "api_call_count": 13
+  },
+  "started_at": "2026-12-14T21:42:32.804931+05:30",
+  "completed_at": "2026-12-14T21:43:38.131289+05:30"
+}
