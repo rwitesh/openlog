@@ -12,6 +12,7 @@ export type RootStackParamList = {
   SettingsAppearance: undefined;
   SettingsAccessibility: undefined;
   SettingsPrivacy: undefined;
+  SettingsTranscription: undefined;
   SettingsAbout: undefined;
   /* Appearance editors — pushed screens so each concern gets full room. */
   SettingsTheme: undefined;

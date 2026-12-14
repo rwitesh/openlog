@@ -1,0 +1,97 @@
+import { useSyncExternalStore } from "react";
+import { Platform } from "react-native";
+import Purchases, { type CustomerInfo, LOG_LEVEL } from "react-native-purchases";
+import RevenueCatUI, { PAYWALL_RESULT } from "react-native-purchases-ui";
+import { analytics } from "@/config/analytics";
+import { reportError } from "@/shared/utils/devLog";
+
+/** The RevenueCat entitlement that OpenLog+ grants. It must match the dashboard identifier. */
+export const PLUS_ENTITLEMENT = "plus";
+
+// Public SDK keys are safe in the bundle. A build without a key runs with purchases off.
+const apiKey = Platform.select({
+  android: process.env.EXPO_PUBLIC_REVENUECAT_ANDROID_KEY,
+  ios: process.env.EXPO_PUBLIC_REVENUECAT_IOS_KEY,
+});
+
+/** `unknown` lasts until the first customer info arrives, and stays when this build has no key. */
+export type PlusStatus = "unknown" | "active" | "inactive";
+
+let configured = false;
+let status: PlusStatus = "unknown";
+const listeners = new Set<() => void>();
+
+function applyCustomerInfo(info: CustomerInfo) {
+  const next = info.entitlements.active[PLUS_ENTITLEMENT] !== undefined ? "active" : "inactive";
+  if (next === status) return;
+  status = next;
+  for (const listener of listeners) listener();
+}
+
+/** Configures the SDK once per process. Returns false when this build has no key. */
+export function configurePurchases(): boolean {
+  if (configured) return true;
+  if (!apiKey) return false;
+  if (__DEV__) void Purchases.setLogLevel(LOG_LEVEL.DEBUG);
+  // No app user ID: RevenueCat keeps an anonymous ID, so no account or personal data is needed.
+  Purchases.configure({ apiKey });
+  configured = true;
+  // One SDK listener for the whole app. It also fires after a purchase, restore or renewal.
+  Purchases.addCustomerInfoUpdateListener(applyCustomerInfo);
+  Purchases.getCustomerInfo()
+    .then(applyCustomerInfo)
+    .catch((error) => reportError("purchases:customerInfo", error));
+  return true;
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+const getStatus = () => status;
+
+/** Live OpenLog+ status, shared by every screen. */
+export function usePlusStatus(): PlusStatus {
+  return useSyncExternalStore(subscribe, getStatus);
+}
+
+/**
+ * Shows the paywall unless OpenLog+ is already active. `source` names the place that asked,
+ * so analytics can show which entry point leads to a purchase.
+ * `unavailable` means this build has no RevenueCat key.
+ */
+export async function unlockPlus({
+  source,
+}: {
+  source: "voice_note" | "settings";
+}): Promise<"unlocked" | "dismissed" | "unavailable"> {
+  if (!configurePurchases()) return "unavailable";
+  if (status === "active") return "unlocked";
+  analytics.capture("paywall_opened", { source });
+  const result = await RevenueCatUI.presentPaywallIfNeeded({
+    requiredEntitlementIdentifier: PLUS_ENTITLEMENT,
+  });
+  const unlocked =
+    result === PAYWALL_RESULT.NOT_PRESENTED ||
+    result === PAYWALL_RESULT.PURCHASED ||
+    result === PAYWALL_RESULT.RESTORED;
+  analytics.capture(unlocked ? "paywall_unlocked" : "paywall_dismissed", { source });
+  return unlocked ? "unlocked" : "dismissed";
+}
+
+/** Restores earlier purchases. Call this only from a user action. */
+export async function restorePlus(): Promise<boolean> {
+  if (!configurePurchases()) return false;
+  const info = await Purchases.restorePurchases();
+  applyCustomerInfo(info);
+  return status === "active";
+}
+
+/** Opens the RevenueCat Customer Center to manage or cancel the subscription. */
+export async function managePlus(): Promise<void> {
+  if (!configurePurchases()) return;
+  await RevenueCatUI.presentCustomerCenter();
+}

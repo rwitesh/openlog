@@ -112,6 +112,7 @@
         }
       ],
       "expo-localization",
+      "@kesha-antonov/react-native-background-downloader",
       "./plugins/withAndroidBackupRules"
     ],
     "extra": {

@@ -10,3 +10,4 @@ export { AppearanceSettingsScreen as SettingsAppearance } from "./AppearanceSett
 export { PrivacySettingsScreen as SettingsPrivacy } from "./PrivacySettings";
 export { ProfileSettingsScreen as SettingsProfile } from "./ProfileSettings";
 export { SettingsScreen as Settings } from "./Settings";
+export { TranscriptionSettingsScreen as SettingsTranscription } from "./TranscriptionSettings";

@@ -1,5 +1,5 @@
 import Feather from "@expo/vector-icons/Feather";
-import { Pressable, StyleSheet, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 import { usePlayback } from "@/services/audio/usePlayback";
 import { AudioWaveform } from "@/shared/components/AudioWaveform";
 import { ThemedText } from "@/shared/components/ThemedText";
@@ -9,10 +9,23 @@ interface DraftPreviewProps {
   uri: string;
   levels?: number[];
   onRemove?: () => void;
+  /** Shows a button that writes the voice note as text. */
+  onTranscribe?: () => void;
+  /** Marks the button as an OpenLog+ feature for people without it. */
+  transcribeLocked?: boolean;
+  /** Fraction done while this note is being transcribed. */
+  transcribeProgress?: number;
 }
 
 /** Inline preview of a recorded voice note inside the composer. */
-export function AudioDraftPreview({ uri, levels, onRemove }: DraftPreviewProps) {
+export function AudioDraftPreview({
+  uri,
+  levels,
+  onRemove,
+  onTranscribe,
+  transcribeLocked = false,
+  transcribeProgress,
+}: DraftPreviewProps) {
   const { colors } = useTheme().theme;
   const { progress, isPlaying, toggle, timeLabel } = usePlayback(uri);
 
@@ -41,9 +54,41 @@ export function AudioDraftPreview({ uri, levels, onRemove }: DraftPreviewProps) 
       <View style={styles.waveCol}>
         <AudioWaveform levels={levels} seed={uri} progress={progress} height={22} />
         <ThemedText style={[typography.caption, { color: colors.textSecondary }]}>
-          {timeLabel}
+          {transcribeProgress === undefined
+            ? timeLabel
+            : `Transcribing ${Math.round(transcribeProgress * 100)}%`}
         </ThemedText>
       </View>
+
+      {transcribeProgress !== undefined ? (
+        <View style={styles.removeBtn}>
+          <ActivityIndicator size="small" color={colors.marker} />
+        </View>
+      ) : onTranscribe ? (
+        <Pressable
+          onPress={onTranscribe}
+          hitSlop={space.xs}
+          style={({ pressed }) => [
+            styles.transcribeBtn,
+            { borderColor: colors.separator },
+            pressed && press,
+          ]}
+          accessibilityRole="button"
+          accessibilityLabel={
+            transcribeLocked ? "Transcribe voice note, OpenLog+ feature" : "Transcribe voice note"
+          }
+        >
+          <Feather name="type" size={metrics.iconXs} color={colors.textSecondary} />
+          <ThemedText weight="medium" style={[styles.transcribeText, { color: colors.text }]}>
+            Transcribe
+          </ThemedText>
+          {transcribeLocked ? (
+            <ThemedText weight="medium" style={[styles.plusTag, { color: colors.marker }]}>
+              PLUS
+            </ThemedText>
+          ) : null}
+        </Pressable>
+      ) : null}
 
       {onRemove ? (
         <Pressable
@@ -81,6 +126,17 @@ const styles = StyleSheet.create({
     gap: space.xs,
     minWidth: 0,
   },
+  transcribeBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.xs,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: radius.sm,
+    paddingHorizontal: space.sm,
+    paddingVertical: space.xs,
+  },
+  transcribeText: { fontSize: 13, lineHeight: 18 },
+  plusTag: { fontSize: 10, lineHeight: 14, letterSpacing: 0.6 },
   removeBtn: {
     width: metrics.btnSm,
     height: metrics.btnSm,

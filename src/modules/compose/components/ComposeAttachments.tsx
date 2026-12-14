@@ -14,6 +14,10 @@ interface AttachmentsProps {
   onRemoveImage: (index: number) => void;
   audioUris?: string[];
   onRemoveAudio?: (index: number) => void;
+  onTranscribeAudio?: (uri: string) => void;
+  transcribeLocked?: boolean;
+  /** The voice note being transcribed, with the fraction done. */
+  transcribing?: { uri: string; progress: number } | null;
   attachments?: Attachment[];
   onRemoveAttachment?: (index: number) => void;
   readOnly?: boolean;
@@ -24,6 +28,9 @@ export function ComposeAttachments({
   onRemoveImage,
   audioUris = [],
   onRemoveAudio,
+  onTranscribeAudio,
+  transcribeLocked,
+  transcribing,
   attachments = [],
   onRemoveAttachment,
   readOnly = false,
@@ -124,6 +131,11 @@ export function ComposeAttachments({
                 key={uri}
                 uri={uri}
                 onRemove={readOnly || !onRemoveAudio ? undefined : () => onRemoveAudio(index)}
+                onTranscribe={
+                  readOnly || !onTranscribeAudio ? undefined : () => onTranscribeAudio(uri)
+                }
+                transcribeLocked={transcribeLocked}
+                transcribeProgress={transcribing?.uri === uri ? transcribing.progress : undefined}
               />
             ))}
           </View>

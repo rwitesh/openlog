@@ -4,6 +4,8 @@ import { useProfile } from "@/modules/profile";
 import { SettingsGroup, SettingsRow, SettingsScreenScroll } from "@/modules/settings";
 import type { RootStackParamList } from "@/navigation/types";
 import { useBiometricLock } from "@/services/auth";
+import { usePlusStatus } from "@/services/purchases/purchases";
+import { ThemedText } from "@/shared/components/ThemedText";
 import { APP_VERSION } from "@/shared/utils";
 import { ACCENT_OPTIONS, type ThemeMode, usePreferences, useTheme } from "@/theme";
 
@@ -26,6 +28,7 @@ export function SettingsScreen({ navigation }: Props) {
   const { preferences } = usePreferences();
   const { name } = useProfile();
   const { enabled: biometricLock } = useBiometricLock();
+  const hasPlus = usePlusStatus() === "active";
   const { colors } = theme;
 
   const { appearance } = preferences;
@@ -66,6 +69,20 @@ export function SettingsScreen({ navigation }: Props) {
         />
 
         <SettingsRow
+          icon="mic"
+          title="Voice Transcription"
+          subtitle="Turn voice notes into text on this phone"
+          badge={
+            hasPlus ? undefined : (
+              <ThemedText weight="medium" style={[styles.plusTag, { color: colors.marker }]}>
+                PLUS
+              </ThemedText>
+            )
+          }
+          onPress={() => navigation.navigate("SettingsTranscription")}
+        />
+
+        <SettingsRow
           icon="lock"
           title="Privacy & Data"
           subtitle={biometricLock ? "App lock on" : "App lock off"}
@@ -84,6 +101,7 @@ export function SettingsScreen({ navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
+  plusTag: { fontSize: 11, letterSpacing: 0.8 },
   accentSwatch: {
     width: 22,
     height: 22,

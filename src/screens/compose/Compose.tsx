@@ -12,11 +12,13 @@ import {
   TagPicker,
   useComposeDraft,
   useMediaAttachments,
+  useVoiceTranscription,
 } from "@/modules/compose";
 import { EntryDetailsModal, TagChip, useEntries, useEntry } from "@/modules/entry";
 import type { RootStackParamList } from "@/navigation/types";
 import type { DraftSnapshot } from "@/services/drafts/snapshot";
 import { loadDraft, NEW_ENTRY_DRAFT } from "@/services/drafts/store";
+import { usePlusStatus } from "@/services/purchases/purchases";
 import { ScreenHeader, ThemedText } from "@/shared/components";
 import { Layout, useKeepFocus } from "@/shared/components/Layout";
 import { CalendarPicker, TimePicker } from "@/shared/pickers";
@@ -139,6 +141,12 @@ function ComposeContent({ navigation, route, existing, restored }: ComposeConten
     initialTagId: route.params?.initialTagId,
   });
   const { location } = draft;
+  const plusStatus = usePlusStatus();
+  const voice = useVoiceTranscription({
+    onText: (text) =>
+      draft.setText((prev) => (prev.trim() ? `${prev.trimEnd()}\n\n${text}` : text)),
+    onModelMissing: () => navigation.navigate("SettingsTranscription"),
+  });
 
   // Write before the screen animates away: a compose opened meanwhile reads the draft at once.
   useEffect(
@@ -324,6 +332,9 @@ function ComposeContent({ navigation, route, existing, restored }: ComposeConten
               onRemoveImage={media.removeImage}
               audioUris={media.audios}
               onRemoveAudio={media.removeAudio}
+              onTranscribeAudio={voice.transcribe}
+              transcribeLocked={plusStatus !== "active"}
+              transcribing={voice.transcribing}
               attachments={media.attachments}
               onRemoveAttachment={media.removeAttachment}
               readOnly={false}

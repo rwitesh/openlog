@@ -8,6 +8,7 @@ export * from "./components/LocationBadge";
 export * from "./components/TagPicker";
 export * from "./hooks/useComposeDraft";
 export * from "./hooks/useMediaAttachments";
+export * from "./hooks/useVoiceTranscription";
 export * from "./styles/ChipStyles";
 export * from "./types";
 export * from "./utils/DraftTransform";
