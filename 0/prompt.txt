@@ -1,0 +1,1 @@
+dont use claude attirbutes, in fact chagne any setings josn so claude never attirbute itself
