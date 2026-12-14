@@ -5,13 +5,13 @@ import { useSyncExternalStore } from "react";
 import { reportError } from "@/shared/utils/devLog";
 
 /**
- * Drive backup state that belongs to this phone only. It lives in the documents folder, which
+ * Drive backup state that belongs to this device only. It lives in the documents folder, which
  * Android Auto Backup leaves out, and never in the settings table, which a restore replaces.
  */
 export interface DriveBackupConfig {
   enabled: boolean;
   accountEmail: string | null;
-  /** The header id of the backup that this phone writes to. */
+  /** The header id of the backup that this device writes to. */
   backupId: string | null;
   encrypted: boolean;
   wifiOnly: boolean;
@@ -22,7 +22,7 @@ export interface DriveBackupConfig {
 /** Work that is safe to lose: without it the next backup hashes and downloads more. */
 interface DriveBackupCache {
   hashes: Record<string, { size: number; modified: number; sha256: string }>;
-  /** The media objects of each snapshot that this phone wrote. */
+  /** The media objects of each snapshot that this device wrote. */
   snapshotMedia: Record<string, string[]>;
 }
 
@@ -136,7 +136,7 @@ export function useDriveActivity(): DriveActivity {
   return useSyncExternalStore(subscribeDriveBackup, getDriveActivity);
 }
 
-/** The key stays on this phone. The Android backup rules leave SecureStore out. */
+/** The key stays on this device. The Android backup rules leave SecureStore out. */
 export async function saveDataKey(key: string | null): Promise<void> {
   if (key === null) await SecureStore.deleteItemAsync(DATA_KEY_ITEM);
   else await SecureStore.setItemAsync(DATA_KEY_ITEM, key);

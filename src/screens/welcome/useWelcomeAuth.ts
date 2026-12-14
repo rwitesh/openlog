@@ -30,12 +30,14 @@ export function useWelcomeAuth(navigation: Navigation) {
   const [name, setNameInput] = useState("");
 
   // A restore started from Welcome brings back the profile, so onboarding is then complete.
+  // A backup without a name still asks for one.
   useEffect(
     () =>
       subscribeSettingsReplaced(() => {
         void getUserName().then(
           (restoredName) => {
             if (restoredName) completeOnboarding(navigation);
+            else setStep("name");
           },
           (error) => reportError("welcome:restoredName", error)
         );

@@ -10,7 +10,7 @@ import {
 } from "@/services/backup/utils";
 import { getBackupStatus } from "@/services/backup/utils/status";
 import { mediaDirectory } from "@/services/media/storage";
-import { logDevWarning } from "@/shared/utils/devLog";
+import { logDevWarning, reportError } from "@/shared/utils/devLog";
 import { backupCrypto, hashFile, openSealedFile } from "./crypto";
 import {
   cancelledError,
@@ -49,11 +49,15 @@ function cacheFile(name: string): File {
   );
 }
 
-async function downloadBytes(
-  session: DriveSession,
-  file: DriveFile,
-  maxBytes: number
-): Promise<Uint8Array> {
+async function downloadBytes({
+  session,
+  file,
+  maxBytes,
+}: {
+  session: DriveSession;
+  file: DriveFile;
+  maxBytes: number;
+}): Promise<Uint8Array> {
   const temp = cacheFile("read");
   try {
     await downloadAppFile({ session, file, destination: temp, maxBytes });
@@ -72,7 +76,11 @@ export async function readBackupHeader(input: {
   const headers = input.files.filter((file) => file.name === HEADER_OBJECT);
   if (headers.length === 0) return null;
   if (headers.length > 1) throw new BackupIntegrityError("The backup header is damaged.");
-  const bytes = await downloadBytes(input.session, headers[0], HEADER_MAX_BYTES);
+  const bytes = await downloadBytes({
+    session: input.session,
+    file: headers[0],
+    maxBytes: HEADER_MAX_BYTES,
+  });
   return parseBackupHeader(fromUtf8(bytes));
 }
 
@@ -82,7 +90,11 @@ export async function readSnapshot(input: {
   keys: BackupKeys | null;
 }): Promise<DriveSnapshot> {
   const { file, keys } = input;
-  const stored = await downloadBytes(input.session, file, SNAPSHOT_MAX_BYTES);
+  const stored = await downloadBytes({
+    session: input.session,
+    file,
+    maxBytes: SNAPSHOT_MAX_BYTES,
+  });
   const expected = file.appProperties?.sha256;
   if (expected) {
     const hash = backupCrypto.createSha256();
@@ -125,7 +137,7 @@ export async function unlockDriveBackup(
   header: DriveBackupHeader,
   secret: string
 ): Promise<Uint8Array> {
-  if (!header.encryption) throw new Error("This backup is not encrypted.");
+  if (!header.encryption) throw new BackupIntegrityError("This backup is not encrypted.");
   return unlockDataKey({ crypto: backupCrypto, encryption: header.encryption, secret });
 }
 
@@ -138,7 +150,7 @@ export function cancelDriveRestore(): void {
 /**
  * Downloads a snapshot and its media into a staging folder, checks each file against its
  * SHA-256, and then replaces the timeline through the same path as a file import. Afterwards
- * this phone backs up to the restored backup.
+ * this device backs up to the restored backup.
  */
 export async function restoreFromDrive(input: {
   session: DriveSession;
@@ -146,7 +158,7 @@ export async function restoreFromDrive(input: {
   snapshot: DriveFile;
   /** Null when the backup is not encrypted. */
   dataKey: Uint8Array | null;
-}): Promise<{ entries: number }> {
+}): Promise<{ entries: number; backupResumed: boolean }> {
   const { listing, dataKey } = input;
   if (getDriveActivity().kind !== "idle") {
     throw new DriveBackupError("server", "A backup or restore is already running.");
@@ -162,6 +174,7 @@ export async function restoreFromDrive(input: {
   const keys = dataKey ? deriveBackupKeys(backupCrypto, dataKey) : null;
   const staging = new Directory(Paths.cache, `openlog-drive-restore-${Date.now()}`);
   setDriveActivity({ kind: "restore", phase: "preparing", done: 0, total: 0 });
+  let committed = false;
   try {
     const snapshot = await readSnapshot({ session, file: input.snapshot, keys });
     staging.create({ idempotent: true, intermediates: true });
@@ -185,7 +198,7 @@ export async function restoreFromDrive(input: {
     if (Paths.availableDiskSpace > 0 && Paths.availableDiskSpace < required) {
       throw new DriveBackupError(
         "server",
-        "There is not enough free storage on this phone to restore."
+        "There is not enough free storage on this device to restore."
       );
     }
 
@@ -236,8 +249,15 @@ export async function restoreFromDrive(input: {
 
     if (controller.signal.aborted) throw cancelledError();
     setDriveActivity({ kind: "restore", phase: "restoring", done: 0, total: 0 });
-    await waitForExportGate();
-    acquireImportGate();
+    for (;;) {
+      await waitForExportGate();
+      try {
+        acquireImportGate();
+        break;
+      } catch {
+        // An export took the gate between the wait and the acquire. Wait for it again.
+      }
+    }
     try {
       await commitStagedRestore({
         stagedMedia,
@@ -247,18 +267,27 @@ export async function restoreFromDrive(input: {
     } finally {
       releaseImportGate();
     }
+    committed = true;
 
-    await saveDataKey(dataKey ? toBase64(dataKey) : null);
-    updateDriveConfig({
-      enabled: true,
-      accountEmail: session.accountEmail,
-      backupId: listing.header.backupId,
-      encrypted: listing.header.encryption !== null,
-      lastError: null,
-    });
-    return { entries: snapshot.manifest.counts.entry };
+    // The timeline is now replaced. A failure from here on must not report a failed restore.
+    try {
+      await saveDataKey(dataKey ? toBase64(dataKey) : null);
+      updateDriveConfig({
+        enabled: true,
+        accountEmail: session.accountEmail,
+        backupId: listing.header.backupId,
+        encrypted: listing.header.encryption !== null,
+        // The next automatic run backs up this device without waiting a day.
+        lastBackup: null,
+        lastError: null,
+      });
+    } catch (error) {
+      reportError("driveBackup:resumeAfterRestore", error);
+      return { entries: snapshot.manifest.counts.entry, backupResumed: false };
+    }
+    return { entries: snapshot.manifest.counts.entry, backupResumed: true };
   } catch (error) {
-    if (controller.signal.aborted) throw cancelledError();
+    if (controller.signal.aborted && !committed) throw cancelledError();
     throw error;
   } finally {
     restoreController = null;

@@ -15,7 +15,7 @@ import {
   setSettingsBatch,
   subscribeSettingsReplaced,
 } from "@/services/db/settings";
-import { fontManager } from "@/services/fonts";
+import { FONT_LOAD_TIMEOUT_MS, fontManager } from "@/services/fonts";
 import { reportError } from "@/shared/utils/devLog";
 import {
   ACCESSIBILITY_KEYS,
@@ -158,7 +158,7 @@ async function reloadPreferences(): Promise<UserPreferences> {
   if (font !== DEFAULT_FONT_FAMILY) {
     await Promise.race([
       fontManager.load(font).catch((error) => reportError("preferences:reloadFont", error)),
-      new Promise((resolve) => setTimeout(resolve, 2000)),
+      new Promise((resolve) => setTimeout(resolve, FONT_LOAD_TIMEOUT_MS)),
     ]);
   }
   return preferences;

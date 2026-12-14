@@ -5,11 +5,11 @@ import { Platform } from "react-native";
 import { DRIVE_BACKUP_SCOPE } from "./format";
 
 interface DriveAuthorizationModule {
-  authorizeAsync(
-    scopes: string[],
-    accountEmail: string | null,
-    interactive: boolean
-  ): Promise<{ accessToken: string; grantedScopes: string[] }>;
+  authorizeAsync(options: {
+    scopes: string[];
+    accountEmail: string | null;
+    interactive: boolean;
+  }): Promise<{ accessToken: string; grantedScopes: string[] }>;
   clearTokenAsync(token: string): Promise<void>;
   revokeAccessAsync(scopes: string[], accountEmail: string): Promise<void>;
 }
@@ -19,16 +19,19 @@ const nativeAuthorization =
     ? requireOptionalNativeModule<DriveAuthorizationModule>("DriveAuthorization")
     : null;
 
-export type DriveBackupAvailability = "available" | "not-configured" | "unsupported";
+export type DriveBackupAvailability = "available" | "unsupported";
 
-/**
- * The one gate for Drive backup. A build turns it on with EXPO_PUBLIC_GOOGLE_DRIVE_BACKUP=on after
- * its Google Cloud project has OAuth clients for the app. A paid plan check also belongs here.
- */
+/** The one gate for Drive backup: Android builds that include the authorization module. */
 export function getDriveBackupAvailability(): DriveBackupAvailability {
-  if (!nativeAuthorization) return "unsupported";
-  if (process.env.EXPO_PUBLIC_GOOGLE_DRIVE_BACKUP !== "on") return "not-configured";
-  return "available";
+  return nativeAuthorization ? "available" : "unsupported";
+}
+
+/** A media file was deleted after the backup listed it. The next run backs up the new timeline. */
+export function timelineChangedError(): DriveBackupError {
+  return new DriveBackupError(
+    "server",
+    "Your timeline changed during the backup. OpenLog will try again."
+  );
 }
 
 /** A message that the Data & backup screen can show as it is. */
@@ -64,11 +67,11 @@ async function accessToken(session: DriveSession): Promise<string> {
   if (session.token) return session.token;
   if (!nativeAuthorization) throw new DriveBackupError("auth", "Google Drive is not available.");
   try {
-    const result = await nativeAuthorization.authorizeAsync(
-      [DRIVE_BACKUP_SCOPE],
-      session.accountEmail,
-      session.interactive
-    );
+    const result = await nativeAuthorization.authorizeAsync({
+      scopes: [DRIVE_BACKUP_SCOPE],
+      accountEmail: session.accountEmail,
+      interactive: session.interactive,
+    });
     if (!result.grantedScopes.includes(DRIVE_BACKUP_SCOPE)) {
       throw new DriveBackupError("auth", "OpenLog needs access to its Google Drive folder.");
     }
@@ -84,7 +87,7 @@ async function accessToken(session: DriveSession): Promise<string> {
         "Google needs you to allow access again. Tap Back up now."
       );
     }
-    throw new DriveBackupError("auth", "OpenLog could not connect to your Google account.");
+    throw new DriveBackupError("auth", "OpenLog cannot connect to your Google account.");
   }
 }
 
@@ -119,17 +122,18 @@ function isRetryableStatus(status: number): boolean {
 }
 
 async function backoff(attempt: number, signal?: AbortSignal): Promise<void> {
+  if (signal?.aborted) throw cancelledError();
   const delay = Math.min(32_000, 1000 * 2 ** attempt) + Math.random() * 1000;
   await new Promise<void>((resolve, reject) => {
-    const timer = setTimeout(resolve, delay);
-    signal?.addEventListener(
-      "abort",
-      () => {
-        clearTimeout(timer);
-        reject(cancelledError());
-      },
-      { once: true }
-    );
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(cancelledError());
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, delay);
+    signal?.addEventListener("abort", onAbort, { once: true });
   });
 }
 
@@ -151,11 +155,15 @@ async function errorForResponse(response: Response): Promise<DriveBackupError> {
 }
 
 /** Retries network errors, rate limits and server errors with backoff. Gets a new token once on 401. */
-async function withRetry<T>(
-  session: DriveSession,
-  run: (token: string) => Promise<T | Response>,
-  isDone: (value: T | Response) => value is T
-): Promise<T> {
+async function withRetry<T>({
+  session,
+  run,
+  isDone,
+}: {
+  session: DriveSession;
+  run: (token: string) => Promise<T | Response>;
+  isDone: (value: T | Response) => value is T;
+}): Promise<T> {
   let refreshed = false;
   for (let attempt = 0; ; attempt++) {
     if (session.signal?.aborted) throw cancelledError();
@@ -165,7 +173,8 @@ async function withRetry<T>(
       result = await run(token);
     } catch (error) {
       if (session.signal?.aborted) throw cancelledError();
-      if (error instanceof DriveBackupError) throw error;
+      // A bad response body does not get better with a retry.
+      if (error instanceof DriveBackupError || error instanceof SyntaxError) throw error;
       if (attempt + 1 >= MAX_ATTEMPTS) {
         throw new DriveBackupError(
           "network",
@@ -191,16 +200,16 @@ async function withRetry<T>(
 }
 
 function driveFetch(session: DriveSession, url: string, init: RequestInit = {}): Promise<Response> {
-  return withRetry<Response>(
+  return withRetry<Response>({
     session,
-    (token) =>
+    run: (token) =>
       fetch(url, {
         ...init,
         signal: session.signal,
         headers: { ...(init.headers as Record<string, string>), Authorization: `Bearer ${token}` },
       }),
-    (response): response is Response => (response as Response).ok
-  );
+    isDone: (response): response is Response => (response as Response).ok,
+  });
 }
 
 export interface DriveFile {
@@ -209,9 +218,10 @@ export interface DriveFile {
   size?: string;
   md5Checksum?: string;
   appProperties?: Record<string, string>;
+  createdTime?: string;
 }
 
-const FILE_FIELDS = "id,name,size,md5Checksum,appProperties";
+const FILE_FIELDS = "id,name,size,md5Checksum,appProperties,createdTime";
 
 export async function listAppFiles(session: DriveSession): Promise<DriveFile[]> {
   const files: DriveFile[] = [];
@@ -235,9 +245,9 @@ export async function listAppFiles(session: DriveSession): Promise<DriveFile[]> 
 }
 
 export async function deleteAppFile(session: DriveSession, fileId: string): Promise<void> {
-  await withRetry<true>(
+  await withRetry<true>({
     session,
-    async (token) => {
+    run: async (token) => {
       const response = await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}`, {
         method: "DELETE",
         signal: session.signal,
@@ -246,8 +256,8 @@ export async function deleteAppFile(session: DriveSession, fileId: string): Prom
       // A file that is already gone is the result that the caller wants.
       return response.ok || response.status === 404 ? true : response;
     },
-    (value): value is true => value === true
-  );
+    isDone: (value): value is true => value === true,
+  });
 }
 
 /** Downloads a file and rejects it if its MD5 does not match the one that Drive stores. */
@@ -261,9 +271,9 @@ export async function downloadAppFile(input: {
   if (Number(file.size ?? 0) > input.maxBytes) {
     throw new DriveBackupError("server", "A backup file is larger than OpenLog allows.");
   }
-  await withRetry<true>(
+  await withRetry<true>({
     session,
-    async (token) => {
+    run: async (token) => {
       if (destination.exists) destination.delete();
       try {
         await File.downloadFileAsync(
@@ -279,8 +289,8 @@ export async function downloadAppFile(input: {
         throw error;
       }
     },
-    (value): value is true => value === true
-  );
+    isDone: (value): value is true => value === true,
+  });
   const info = destination.info({ md5: true });
   if (file.md5Checksum && info.md5 !== file.md5Checksum) {
     destination.delete();
@@ -312,11 +322,15 @@ function copyTail(source: File, offset: number): File {
 }
 
 /** Asks Drive how much of a resumable upload it holds. Returns the file when it is complete. */
-async function uploadStatus(
-  session: DriveSession,
-  sessionUrl: string,
-  size: number
-): Promise<{ done: DriveFile } | { offset: number } | { expired: true }> {
+async function uploadStatus({
+  session,
+  sessionUrl,
+  size,
+}: {
+  session: DriveSession;
+  sessionUrl: string;
+  size: number;
+}): Promise<{ done: DriveFile } | { offset: number } | { expired: true }> {
   const response = await fetch(sessionUrl, {
     method: "PUT",
     signal: session.signal,
@@ -352,9 +366,9 @@ export async function uploadAppFile(input: {
   let sessionUrl: string | null = null;
 
   const startSession = () =>
-    withRetry<string>(
+    withRetry<string>({
       session,
-      async (token) => {
+      run: async (token) => {
         const response = await fetch(
           `https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=${FILE_FIELDS}`,
           {
@@ -376,15 +390,16 @@ export async function uploadAppFile(input: {
         const location = response.ok ? response.headers.get("Location") : null;
         return location ?? response;
       },
-      (value): value is string => typeof value === "string"
-    );
+      isDone: (value): value is string => typeof value === "string",
+    });
 
-  const uploaded = await withRetry<DriveFile>(
+  const uploaded = await withRetry<DriveFile>({
     session,
-    async () => {
+    run: async () => {
+      if (!source.exists) throw timelineChangedError();
       let offset = 0;
       if (sessionUrl) {
-        const status = await uploadStatus(session, sessionUrl, size);
+        const status = await uploadStatus({ session, sessionUrl, size });
         if ("done" in status) return status.done;
         if ("expired" in status) sessionUrl = null;
         else offset = status.offset;
@@ -414,8 +429,8 @@ export async function uploadAppFile(input: {
         if (body !== source && body.exists) body.delete();
       }
     },
-    (value): value is DriveFile => !(value instanceof Response)
-  );
+    isDone: (value): value is DriveFile => !(value instanceof Response),
+  });
 
   if (localMd5 && uploaded.md5Checksum && uploaded.md5Checksum !== localMd5) {
     await deleteAppFile(session, uploaded.id);

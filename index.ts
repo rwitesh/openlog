@@ -1,5 +1,5 @@
 import { registerRootComponent } from "expo";
-import { syncDriveBackupSchedule } from "@/services/driveBackup/background";
+import { syncDriveBackupSchedule } from "@/services/googleDrive/background";
 import App from "./App";
 
 // registerRootComponent calls AppRegistry.registerComponent('main', () => App)

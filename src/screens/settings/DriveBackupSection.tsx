@@ -12,38 +12,51 @@ import {
 
 import { SettingsGroup, SettingsRow, ToggleRow } from "@/modules/settings";
 import { hasLocalContentForImport } from "@/services/backup/import";
-import { syncDriveBackupSchedule } from "@/services/driveBackup/background";
+import { syncDriveBackupSchedule } from "@/services/googleDrive/background";
 import {
   cancelDriveBackup,
   connectForDriveBackup,
   runDriveBackup,
   startNewDriveBackup,
   turnOffDriveBackup,
-} from "@/services/driveBackup/backup";
+} from "@/services/googleDrive/backup";
 import {
   DriveBackupError,
   type DriveFile,
   type DriveSession,
   getDriveBackupAvailability,
-} from "@/services/driveBackup/drive";
-import { fromBase64, WrongBackupSecretError } from "@/services/driveBackup/format";
+} from "@/services/googleDrive/drive";
+import {
+  BackupIntegrityError,
+  fromBase64,
+  WrongBackupSecretError,
+} from "@/services/googleDrive/format";
 import {
   cancelDriveRestore,
   type DriveBackupListing,
   restoreFromDrive,
   unlockDriveBackup,
-} from "@/services/driveBackup/restore";
+} from "@/services/googleDrive/restore";
 import {
   type DriveActivity,
   loadDataKey,
   updateDriveConfig,
   useDriveActivity,
   useDriveBackupConfig,
-} from "@/services/driveBackup/state";
+} from "@/services/googleDrive/state";
 import { Sheet, ThemedText } from "@/shared/components";
 import { formatBytes } from "@/shared/utils/appInfo";
 import { reportError } from "@/shared/utils/devLog";
-import { fontFamily, metrics, press, radius, space, typography, useTheme } from "@/theme";
+import {
+  FONT_SIZE,
+  fontFamily,
+  metrics,
+  press,
+  radius,
+  space,
+  typography,
+  useTheme,
+} from "@/theme";
 
 const MIN_PASSWORD_LENGTH = 8;
 
@@ -65,7 +78,7 @@ function isCancelled(error: unknown): boolean {
 function messageFor(error: unknown, fallback: string): string {
   if (error instanceof DriveBackupError || error instanceof WrongBackupSecretError)
     return error.message;
-  if (error instanceof Error && error.name === "BackupIntegrityError") return error.message;
+  if (error instanceof BackupIntegrityError) return error.message;
   return fallback;
 }
 
@@ -106,11 +119,7 @@ export function DriveBackupSection() {
         <SettingsRow
           icon="cloud-off"
           title="Google Drive backup"
-          subtitle={
-            availability === "not-configured"
-              ? "Not set up in this build"
-              : "Not available on this device"
-          }
+          subtitle="Not available on this device"
           showChevron={false}
           onPress={() => undefined}
         />
@@ -123,7 +132,7 @@ export function DriveBackupSection() {
       await runDriveBackup({ trigger: "manual" });
     } catch (error) {
       if (isCancelled(error)) return;
-      Alert.alert("Backup failed", messageFor(error, "The backup could not finish. Try again."));
+      Alert.alert("Backup failed", messageFor(error, "The backup did not finish. Try again."));
     }
   };
 
@@ -167,7 +176,7 @@ export function DriveBackupSection() {
     } catch (error) {
       if (isCancelled(error)) return;
       reportError("driveBackup:connect", error);
-      Alert.alert("Can’t connect", messageFor(error, "OpenLog could not reach Google Drive."));
+      Alert.alert("Can’t connect", messageFor(error, "OpenLog cannot connect to Google Drive."));
     } finally {
       setConnecting(false);
     }
@@ -196,57 +205,74 @@ export function DriveBackupSection() {
     } catch (error) {
       if (isCancelled(error)) return;
       reportError("driveBackup:connect", error);
-      Alert.alert("Can’t connect", messageFor(error, "OpenLog could not reach Google Drive."));
+      Alert.alert("Can’t connect", messageFor(error, "OpenLog cannot connect to Google Drive."));
     } finally {
       setConnecting(false);
     }
   };
 
-  const pickSnapshot = async (
-    session: DriveSession,
-    listing: DriveBackupListing,
-    snapshot: DriveFile
-  ) => {
+  const pickSnapshot = async ({
+    session,
+    listing,
+    snapshot,
+  }: {
+    session: DriveSession;
+    listing: DriveBackupListing;
+    snapshot: DriveFile;
+  }) => {
     if (!listing.header.encryption) {
       setFlow({ step: "idle" });
-      await confirmRestore(session, listing, snapshot, null);
+      await confirmRestore({ session, listing, snapshot, dataKey: null });
       return;
     }
-    // This phone already holds the key of the backup that it writes to.
+    // This device already holds the key of the backup that it writes to.
     const stored = config.backupId === listing.header.backupId ? await loadDataKey() : null;
     if (stored) {
       setFlow({ step: "idle" });
-      await confirmRestore(session, listing, snapshot, fromBase64(stored));
+      await confirmRestore({ session, listing, snapshot, dataKey: fromBase64(stored) });
       return;
     }
     setFlow({ step: "unlock", session, listing, snapshot });
   };
 
-  const confirmRestore = async (
-    session: DriveSession,
-    listing: DriveBackupListing,
-    snapshot: DriveFile,
-    dataKey: Uint8Array | null
-  ) => {
+  const confirmRestore = async ({
+    session,
+    listing,
+    snapshot,
+    dataKey,
+  }: {
+    session: DriveSession;
+    listing: DriveBackupListing;
+    snapshot: DriveFile;
+    dataKey: Uint8Array | null;
+  }) => {
     const createdAt =
       listing.snapshots.find((item) => item.file.id === snapshot.id)?.createdAt ?? 0;
     const run = async () => {
       try {
-        const { entries } = await restoreFromDrive({ session, listing, snapshot, dataKey });
+        const { entries, backupResumed } = await restoreFromDrive({
+          session,
+          listing,
+          snapshot,
+          dataKey,
+        });
         await syncDriveBackupSchedule();
+        const restored = `${entries.toLocaleString()} ${entries === 1 ? "entry" : "entries"} restored.`;
         Alert.alert(
           "Restore complete",
-          `${entries.toLocaleString()} ${entries === 1 ? "entry" : "entries"} restored. OpenLog now backs up to this Google account.`
+          backupResumed
+            ? `${restored} OpenLog now backs up to this Google account.`
+            : `${restored} Drive backup is off. Turn it on to back up this device.`
         );
       } catch (error) {
         if (isCancelled(error)) {
-          Alert.alert("Restore stopped", "Your timeline was not changed.");
+          Alert.alert("Restore stopped", "OpenLog did not change your timeline.");
           return;
         }
         reportError("driveBackup:restore", error);
         Alert.alert(
           "Can’t restore",
-          `${messageFor(error, "The restore could not finish.")} Your timeline was not changed.`
+          `${messageFor(error, "The restore did not finish.")} OpenLog did not change your timeline.`
         );
       }
     };
@@ -254,7 +280,7 @@ export function DriveBackupSection() {
     Alert.alert(
       "Restore this backup?",
       replaces
-        ? `Backup from ${formatDate(createdAt)}.\n\nRestoring permanently deletes your current entries and media, then adds the backup. This cannot be undone.`
+        ? `Backup from ${formatDate(createdAt)}.\n\nThe restore permanently deletes your current entries and media. Then it adds the backup. You cannot undo this.`
         : `Backup from ${formatDate(createdAt)}.`,
       [
         { text: "Cancel", style: "cancel" },
@@ -270,12 +296,15 @@ export function DriveBackupSection() {
         await syncDriveBackupSchedule();
       } catch (error) {
         reportError("driveBackup:turnOff", error);
-        Alert.alert("Can’t delete the backup", messageFor(error, "Try again when you are online."));
+        Alert.alert(
+          deleteFromDrive ? "Can’t delete the backup" : "Can’t turn off Drive backup",
+          messageFor(error, deleteFromDrive ? "Try again when you are online." : "Try again.")
+        );
       }
     };
     Alert.alert(
       "Turn off Drive backup?",
-      "OpenLog stops backing up to Google Drive. You can keep the backup there or delete it.",
+      "OpenLog stops all backups to Google Drive. You can keep the backup there or delete it.",
       [
         { text: "Cancel", style: "cancel" },
         {
@@ -363,7 +392,7 @@ export function DriveBackupSection() {
           <SettingsRow
             icon="cloud"
             title="Back up to Google Drive"
-            subtitle="Off. Only your Google account can see the backup."
+            subtitle="Off. The backup goes to a hidden OpenLog folder in your Google account."
             badge={connecting ? spinner : undefined}
             onPress={() => void startSetup()}
           />
@@ -424,7 +453,9 @@ export function DriveBackupSection() {
           <SnapshotPicker
             listing={flow.listing}
             onCancel={() => setFlow({ step: "idle" })}
-            onPick={(snapshot) => void pickSnapshot(flow.session, flow.listing, snapshot)}
+            onPick={(snapshot) =>
+              void pickSnapshot({ session: flow.session, listing: flow.listing, snapshot })
+            }
           />
         ) : null}
       </Sheet>
@@ -440,7 +471,12 @@ export function DriveBackupSection() {
             onSubmit={async (secret) => {
               const dataKey = await unlockDriveBackup(flow.listing.header, secret);
               setFlow({ step: "idle" });
-              await confirmRestore(flow.session, flow.listing, flow.snapshot, dataKey);
+              await confirmRestore({
+                session: flow.session,
+                listing: flow.listing,
+                snapshot: flow.snapshot,
+                dataKey,
+              });
             }}
           />
         ) : null}
@@ -582,7 +618,7 @@ function SetupForm({
       reportError("driveBackup:setup", error);
       Alert.alert(
         "Can’t turn on backup",
-        messageFor(error, "OpenLog could not reach Google Drive.")
+        messageFor(error, "OpenLog cannot connect to Google Drive.")
       );
     } finally {
       setBusy(false);
@@ -593,7 +629,7 @@ function SetupForm({
     <View style={styles.sheet}>
       <SheetTitle
         title="Back up to Google Drive"
-        body="OpenLog backs up to a hidden folder that only OpenLog can open in your Google account."
+        body="OpenLog backs up to a hidden folder in your Google account. Only OpenLog can open this folder."
       />
       <View style={styles.switchRow}>
         <ThemedText style={[typography.settingLabel, styles.switchLabel, { color: colors.text }]}>
@@ -772,7 +808,7 @@ const styles = StyleSheet.create({
   },
   body: {
     fontSize: typography.caption.fontSize,
-    lineHeight: 18,
+    lineHeight: typography.caption.lineHeight,
   },
   switchRow: {
     flexDirection: "row",
@@ -793,7 +829,7 @@ const styles = StyleSheet.create({
   input: {
     flex: 1,
     paddingVertical: space.sm,
-    fontSize: 15,
+    fontSize: FONT_SIZE.lg,
   },
   codeBox: {
     borderRadius: radius.md,
@@ -801,7 +837,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   code: {
-    fontSize: 17,
+    fontSize: FONT_SIZE.xl,
     letterSpacing: 1,
     textAlign: "center",
   },

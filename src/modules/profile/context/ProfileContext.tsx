@@ -34,19 +34,21 @@ interface ProfileProviderProps {
 export function ProfileProvider({ children, initialName }: ProfileProviderProps) {
   const [name, setNameState] = useState<string | null>(initialName);
 
-  useEffect(
-    () =>
-      subscribeSettingsReplaced(() => {
-        void getUserName().then(setNameState, (error) => reportError("profile:reload", error));
-      }),
-    []
-  );
-
   const debouncedPersist = useDebouncedCallback((next: string) => {
     void persistUserName(next).catch((error) => {
       reportError("profile:persistName", error);
     });
   }, 400);
+
+  useEffect(
+    () =>
+      subscribeSettingsReplaced(() => {
+        // A name typed before the restore must not overwrite the restored one.
+        debouncedPersist.cancel();
+        void getUserName().then(setNameState, (error) => reportError("profile:reload", error));
+      }),
+    [debouncedPersist]
+  );
 
   const setName = useCallback(
     (next: string) => {

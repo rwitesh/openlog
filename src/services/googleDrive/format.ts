@@ -26,7 +26,7 @@ const HEADER_FORMAT = "openlog-drive-backup";
 const SNAPSHOT_FORMAT = "openlog-drive-snapshot";
 const FORMAT_VERSION = 1;
 
-/** RFC 9106 second recommended option, reduced to one lane so phones with little memory finish. */
+/** RFC 9106 second recommended option, reduced to one lane so devices with little memory finish. */
 export const ARGON2ID_DEFAULTS = { memoryKiB: 64 * 1024, passes: 3, parallelism: 1 } as const;
 // A header from Drive is untrusted. These bounds stop a changed header from exhausting memory.
 const ARGON2ID_LIMITS = { minMemoryKiB: 19 * 1024, maxMemoryKiB: 256 * 1024, maxPasses: 10 };
@@ -44,7 +44,7 @@ export const SEALED_OVERHEAD_BYTES = SEALED_PREFIX_BYTES + TAG_BYTES;
 export interface BackupCrypto {
   randomBytes(size: number): Uint8Array;
   createSha256(): { update(chunk: Uint8Array): void; hex(): string };
-  hmacSha256(key: Uint8Array, data: Uint8Array): Uint8Array;
+  hmacSha256(input: { key: Uint8Array; data: Uint8Array }): Uint8Array;
   hkdfSha256(input: { key: Uint8Array; info: string; length: number }): Uint8Array;
   argon2id(input: {
     password: Uint8Array;
@@ -94,7 +94,7 @@ export interface DriveBackupHeader {
   encryption: EncryptionHeader | null;
 }
 
-/** The keys that open one backup. Derived from the data key, so the password never stays on the phone. */
+/** The keys that open one backup. Derived from the data key, so the password never stays on the device. */
 export interface BackupKeys {
   fileKey: Uint8Array;
   nameKey: Uint8Array;
@@ -259,11 +259,15 @@ function recoveryWrappingKey(crypto: BackupCrypto, code: Uint8Array): Uint8Array
   return crypto.hkdfSha256({ key: code, info: "openlog recovery key v1", length: KEY_BYTES });
 }
 
-async function passwordWrappingKey(
-  crypto: BackupCrypto,
-  password: string,
-  kdf: KdfParams
-): Promise<Uint8Array> {
+async function passwordWrappingKey({
+  crypto,
+  password,
+  kdf,
+}: {
+  crypto: BackupCrypto;
+  password: string;
+  kdf: KdfParams;
+}): Promise<Uint8Array> {
   return crypto.argon2id({
     password: utf8(password.normalize("NFKC")),
     salt: fromBase64(kdf.salt),
@@ -311,7 +315,7 @@ export async function createBackupHeader(input: {
   const recoveryBytes = crypto.randomBytes(RECOVERY_CODE_BYTES);
   const passwordKey = sealSmall({
     crypto,
-    key: await passwordWrappingKey(crypto, password, kdf),
+    key: await passwordWrappingKey({ crypto, password, kdf }),
     aad: PASSWORD_KEY_AAD,
     plaintext: dataKey,
   });
@@ -361,7 +365,7 @@ export async function unlockDataKey(input: {
   }
   return openSmall({
     crypto,
-    key: await passwordWrappingKey(crypto, secret, encryption.kdf),
+    key: await passwordWrappingKey({ crypto, password: secret, kdf: encryption.kdf }),
     aad: PASSWORD_KEY_AAD,
     sealed: fromBase64(encryption.passwordKey),
   });
@@ -406,7 +410,7 @@ export function parseBackupHeader(text: string): DriveBackupHeader {
     throw new BackupIntegrityError("The backup header is damaged.");
   }
   if (typeof data.version !== "number" || data.version > FORMAT_VERSION) {
-    throw new Error("This backup was made by a newer version of OpenLog. Update OpenLog.");
+    throw new BackupIntegrityError("A newer version of OpenLog made this backup. Update OpenLog.");
   }
   if (typeof data.backupId !== "string" || !/^[0-9a-f]{32}$/.test(data.backupId)) {
     throw new BackupIntegrityError("The backup header is damaged.");
@@ -446,7 +450,7 @@ export function mediaObjectName(input: {
   sha256: string;
 }): string {
   const key = input.keys?.nameKey ?? utf8("openlog drive name key v1 (plain)");
-  const mac = input.crypto.hmacSha256(key, utf8(`${input.name}\n${input.sha256}`));
+  const mac = input.crypto.hmacSha256({ key, data: utf8(`${input.name}\n${input.sha256}`) });
   return `${MEDIA_PREFIX}${toHex(mac.subarray(0, 20))}`;
 }
 
@@ -589,7 +593,7 @@ export function parseSnapshot(input: {
     throw new BackupIntegrityError();
   }
   if (typeof data.version !== "number" || data.version > FORMAT_VERSION) {
-    throw new Error("This backup was made by a newer version of OpenLog. Update OpenLog.");
+    throw new BackupIntegrityError("A newer version of OpenLog made this backup. Update OpenLog.");
   }
   assertBackupManifest(data.manifest);
   assertBackupTimelineData(data.timeline);
@@ -628,7 +632,7 @@ export function parseSnapshot(input: {
     totalBytes += item.size as number;
   }
   if (totalBytes > BACKUP_LIMITS.uncompressedBytes) {
-    throw new Error("This backup is too large to restore.");
+    throw new BackupIntegrityError("This backup is too large to restore.");
   }
   assertBackupCounts({ manifest: data.manifest, timeline: data.timeline, mediaCount: names.size });
   assertBackupMediaReferences(data.timeline.entries, names);
@@ -638,7 +642,15 @@ export function parseSnapshot(input: {
 export interface RemoteObject {
   id: string;
   name: string;
+  /** RFC 3339 time from Drive. */
+  createdTime?: string;
 }
+
+/**
+ * Unreferenced media younger than this stays. Another device that writes to the same backup
+ * can upload media before it uploads the snapshot that uses it.
+ */
+export const MEDIA_REMOVAL_GRACE_MS = 48 * 60 * 60 * 1000;
 
 /** Media that a new snapshot needs and Drive does not hold yet. Each object is listed once. */
 export function planMediaUploads(input: {
@@ -680,6 +692,7 @@ export function planSnapshotRetention(
 export function planMediaRemoval(input: {
   remote: readonly RemoteObject[];
   referenced: ReadonlySet<string>;
+  now: number;
 }): RemoteObject[] {
   const seen = new Set<string>();
   const remove: RemoteObject[] = [];
@@ -687,8 +700,12 @@ export function planMediaRemoval(input: {
     .filter((object) => object.name.startsWith(MEDIA_PREFIX))
     .sort((a, b) => (a.id < b.id ? -1 : 1));
   for (const object of media) {
-    if (!input.referenced.has(object.name) || seen.has(object.name)) remove.push(object);
+    const duplicate = seen.has(object.name);
     seen.add(object.name);
+    if (input.referenced.has(object.name) && !duplicate) continue;
+    const created = object.createdTime ? Date.parse(object.createdTime) : Number.NaN;
+    if (!duplicate && !(input.now - created >= MEDIA_REMOVAL_GRACE_MS)) continue;
+    remove.push(object);
   }
   return remove;
 }

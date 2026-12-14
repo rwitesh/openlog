@@ -12,9 +12,17 @@ import com.google.android.gms.common.api.Scope
 import expo.modules.kotlin.Promise
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
+import expo.modules.kotlin.records.Field
+import expo.modules.kotlin.records.Record
 
 private const val REQUEST_CODE = 0x0D51
 private const val GOOGLE_ACCOUNT_TYPE = "com.google"
+
+class AuthorizeOptions : Record {
+  @Field val scopes: List<String> = emptyList()
+  @Field val accountEmail: String? = null
+  @Field val interactive: Boolean = false
+}
 
 /**
  * Gets OAuth access tokens with the Google Identity authorization API. This API asks only for
@@ -29,9 +37,9 @@ class DriveAuthorizationModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("DriveAuthorization")
 
-    AsyncFunction("authorizeAsync") { scopes: List<String>, accountEmail: String?, interactive: Boolean, promise: Promise ->
-      val builder = AuthorizationRequest.builder().setRequestedScopes(scopes.map { Scope(it) })
-      if (accountEmail != null) builder.setAccount(Account(accountEmail, GOOGLE_ACCOUNT_TYPE))
+    AsyncFunction("authorizeAsync") { options: AuthorizeOptions, promise: Promise ->
+      val builder = AuthorizationRequest.builder().setRequestedScopes(options.scopes.map { Scope(it) })
+      options.accountEmail?.let { builder.setAccount(Account(it, GOOGLE_ACCOUNT_TYPE)) }
       Identity.getAuthorizationClient(context)
         .authorize(builder.build())
         .addOnSuccessListener { result ->
@@ -40,12 +48,8 @@ class DriveAuthorizationModule : Module() {
             return@addOnSuccessListener
           }
           val activity = appContext.currentActivity
-          if (!interactive || activity == null) {
+          if (!options.interactive || activity == null) {
             promise.reject("ERR_AUTH_REQUIRED", "Google needs the person to allow access again.", null)
-            return@addOnSuccessListener
-          }
-          if (pendingPromise != null) {
-            promise.reject("ERR_AUTH_IN_PROGRESS", "An authorization is already in progress.", null)
             return@addOnSuccessListener
           }
           val intent = result.pendingIntent
@@ -53,6 +57,9 @@ class DriveAuthorizationModule : Module() {
             promise.reject("ERR_AUTH_FAILED", "Google did not return an authorization screen.", null)
             return@addOnSuccessListener
           }
+          // JS starts one interactive request at a time. A request that is still pending lost its
+          // result, for example when Android recreated the activity, so it ends here.
+          pendingPromise?.reject("ERR_AUTH_CANCELLED", "A new authorization replaced this one.", null)
           pendingPromise = promise
           try {
             activity.startIntentSenderForResult(intent.intentSender, REQUEST_CODE, null, 0, 0, 0, null)

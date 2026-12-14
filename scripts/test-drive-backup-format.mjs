@@ -26,7 +26,7 @@ import {
   unlockDataKey,
   utf8,
   WrongBackupSecretError,
-} from "../src/services/driveBackup/format.ts";
+} from "../src/services/googleDrive/format.ts";
 
 /** The same adapter shape as the app's quick-crypto adapter, over node:crypto. */
 const crypto = {
@@ -35,7 +35,7 @@ const crypto = {
     const hash = nodeCrypto.createHash("sha256");
     return { update: (chunk) => hash.update(chunk), hex: () => hash.digest("hex") };
   },
-  hmacSha256: (key, data) =>
+  hmacSha256: ({ key, data }) =>
     new Uint8Array(nodeCrypto.createHmac("sha256", key).update(data).digest()),
   hkdfSha256: ({ key, info, length }) =>
     new Uint8Array(nodeCrypto.hkdfSync("sha256", key, new Uint8Array(0), info, length)),
@@ -328,14 +328,20 @@ test("retention keeps the newest seven snapshots", () => {
   assert.equal(planSnapshotRetention(remote.slice(0, 3)).remove.length, 0);
 });
 
-test("media removal deletes unreferenced files and extra copies only", () => {
+test("media removal deletes old unreferenced files and extra copies only", () => {
+  const now = Date.parse("2026-12-15T12:00:00Z");
+  const old = "2026-12-10T00:00:00Z";
+  const recent = "2026-12-15T00:00:00Z";
   const remote = [
-    { id: "1", name: "media-a" },
-    { id: "2", name: "media-a" },
-    { id: "3", name: "media-b" },
-    { id: "4", name: "media-c" },
-    { id: "5", name: "snapshot-000000000000001-ab" },
+    { id: "1", name: "media-a", createdTime: old },
+    { id: "2", name: "media-a", createdTime: recent },
+    { id: "3", name: "media-b", createdTime: old },
+    { id: "4", name: "media-c", createdTime: old },
+    { id: "5", name: "snapshot-000000000000001-ab", createdTime: old },
+    // Another device may still put these in a snapshot.
+    { id: "6", name: "media-d", createdTime: recent },
+    { id: "7", name: "media-e" },
   ];
-  const removed = planMediaRemoval({ remote, referenced: new Set(["media-a", "media-c"]) });
+  const removed = planMediaRemoval({ remote, referenced: new Set(["media-a", "media-c"]), now });
   assert.deepEqual(removed.map((o) => o.id).sort(), ["2", "3"]);
 });

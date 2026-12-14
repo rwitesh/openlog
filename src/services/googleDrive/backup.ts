@@ -20,9 +20,11 @@ import {
   getDriveBackupAvailability,
   listAppFiles,
   revokeDriveAccess,
+  timelineChangedError,
   uploadAppFile,
 } from "./drive";
 import {
+  BackupIntegrityError,
   type BackupKeys,
   createBackupHeader,
   createSnapshot,
@@ -34,12 +36,14 @@ import {
   planMediaRemoval,
   planMediaUploads,
   planSnapshotRetention,
+  SNAPSHOT_PREFIX,
   type SnapshotMedia,
   sealBytes,
   snapshotObjectName,
   toBase64,
   toHex,
   utf8,
+  WrongBackupSecretError,
 } from "./format";
 import {
   type DriveBackupListing,
@@ -65,6 +69,7 @@ export type BackupTrigger = "automatic" | "manual";
 const AUTOMATIC_INTERVAL_MS = 20 * 60 * 60 * 1000;
 
 let activeController: AbortController | null = null;
+let activeRun: Promise<unknown> | null = null;
 
 export function cancelDriveBackup(): void {
   activeController?.abort();
@@ -105,12 +110,33 @@ export async function runDriveBackup({ trigger }: { trigger: BackupTrigger }): P
   }
   if (trigger === "automatic") {
     const due = !config.lastBackup || Date.now() - config.lastBackup.at >= AUTOMATIC_INTERVAL_MS;
-    if (!due || !(await isAllowedNetwork(config.wifiOnly))) return false;
+    if (!due) return false;
   }
 
+  // The activity is set before the first await, so a second run cannot start in between.
   const controller = new AbortController();
   activeController = controller;
   setDriveActivity({ kind: "backup", phase: "preparing", done: 0, total: 0 });
+  const run = runBackup({ trigger, controller });
+  activeRun = run;
+  try {
+    return await run;
+  } finally {
+    if (activeRun === run) activeRun = null;
+    if (activeController === controller) activeController = null;
+    setDriveActivity({ kind: "idle" });
+  }
+}
+
+async function runBackup({
+  trigger,
+  controller,
+}: {
+  trigger: BackupTrigger;
+  controller: AbortController;
+}): Promise<boolean> {
+  const config = getDriveConfig();
+  if (trigger === "automatic" && !(await isAllowedNetwork(config.wifiOnly))) return false;
   try {
     const session: DriveSession = {
       accountEmail: config.accountEmail,
@@ -126,16 +152,15 @@ export async function runDriveBackup({ trigger }: { trigger: BackupTrigger }): P
     return true;
   } catch (error) {
     if (controller.signal.aborted) throw cancelledError();
-    if (!(error instanceof DriveBackupError)) reportError("driveBackup:run", error);
-    const message =
-      error instanceof DriveBackupError || error instanceof Error
-        ? error.message
-        : "The backup could not finish.";
+    const known =
+      error instanceof DriveBackupError ||
+      error instanceof WrongBackupSecretError ||
+      error instanceof BackupIntegrityError;
+    if (!known) reportError("driveBackup:run", error);
+    // Only messages written for people are stored and shown. Others can hold file paths.
+    const message = known ? error.message : "The backup did not finish.";
     updateDriveConfig({ lastError: { at: Date.now(), message } });
     throw error;
-  } finally {
-    activeController = null;
-    setDriveActivity({ kind: "idle" });
   }
 }
 
@@ -165,9 +190,20 @@ async function backUp(input: {
   const cache = readDriveCache();
   let snapshot: DriveSnapshot;
 
-  // The gate keeps media files in place while they are read. A restore waits until it opens.
-  await waitForImportGate();
-  acquireExportGate();
+  // The gate keeps media files in place while they are listed and hashed. It opens before the
+  // uploads, which can take hours, so a delete or an import does not wait for them. A file that
+  // goes away after this ends the run without a snapshot.
+  for (;;) {
+    await waitForImportGate();
+    try {
+      acquireExportGate();
+      break;
+    } catch {
+      // An import took the gate between the wait and the acquire. Wait for it again.
+    }
+  }
+  let media: SnapshotMedia[];
+  const filesByObject = new Map<string, File>();
   try {
     const collected = await collectBackupSnapshot({ createdAt });
     const mediaSizes = collected.mediaFiles.map((file) => file.info().size ?? 0);
@@ -177,8 +213,7 @@ async function backUp(input: {
       mediaBytes: mediaSizes,
     });
 
-    const media: SnapshotMedia[] = [];
-    const filesByObject = new Map<string, File>();
+    media = [];
     const hashes: typeof cache.hashes = {};
     for (const [index, file] of collected.mediaFiles.entries()) {
       setDriveActivity({
@@ -203,23 +238,6 @@ async function backUp(input: {
     }
     cache.hashes = hashes;
     writeDriveCache(cache);
-
-    const uploads = planMediaUploads({ media, remote });
-    for (const [index, item] of uploads.entries()) {
-      if (session.signal?.aborted) throw cancelledError();
-      setDriveActivity({ kind: "backup", phase: "uploading", done: index, total: uploads.length });
-      const source = filesByObject.get(item.object);
-      if (!source) continue;
-      const body = keys
-        ? await sealFile({ source, keys, objectName: item.object, signal: session.signal })
-        : source;
-      try {
-        const uploaded = await uploadAppFile({ session, source: body, name: item.object });
-        remote = [...remote, uploaded];
-      } finally {
-        if (body !== source && body.exists) body.delete();
-      }
-    }
     snapshot = createSnapshot({
       manifest: collected.manifest,
       timeline: collected.timeline,
@@ -228,6 +246,17 @@ async function backUp(input: {
   } finally {
     releaseExportGate();
   }
+
+  remote = await uploadMissingMedia({ session, keys, media, filesByObject, remote });
+  // Another device that writes to this backup can delete media while this run uploads. A new
+  // list just before the snapshot catches that, so the snapshot never names a missing file.
+  remote = await uploadMissingMedia({
+    session,
+    keys,
+    media,
+    filesByObject,
+    remote: await listAppFiles(session),
+  });
 
   setDriveActivity({ kind: "backup", phase: "finishing", done: 0, total: 0 });
   const snapshotName = snapshotObjectName(createdAt, toHex(backupCrypto.randomBytes(4)));
@@ -253,10 +282,39 @@ async function backUp(input: {
   cache.snapshotMedia[snapshotName] = snapshot.media.map((item) => item.object);
   writeDriveCache(cache);
 
-  await removeOldFiles({ session, keys, remote, cache });
+  // A new list sees snapshots that another device uploaded during this run.
+  await removeOldFiles({ session, keys, remote: await listAppFiles(session), cache });
   const finalFiles = await listAppFiles(session);
   const bytes = finalFiles.reduce((sum, file) => sum + Number(file.size ?? 0), 0);
   return { at: createdAt, bytes, entries: snapshot.manifest.counts.entry };
+}
+
+async function uploadMissingMedia(input: {
+  session: DriveSession;
+  keys: BackupKeys | null;
+  media: SnapshotMedia[];
+  filesByObject: Map<string, File>;
+  remote: DriveFile[];
+}): Promise<DriveFile[]> {
+  const { session, keys } = input;
+  let remote = input.remote;
+  const uploads = planMediaUploads({ media: input.media, remote });
+  for (const [index, item] of uploads.entries()) {
+    if (session.signal?.aborted) throw cancelledError();
+    setDriveActivity({ kind: "backup", phase: "uploading", done: index, total: uploads.length });
+    const source = input.filesByObject.get(item.object);
+    if (!source?.exists) throw timelineChangedError();
+    const body = keys
+      ? await sealFile({ source, keys, objectName: item.object, signal: session.signal })
+      : source;
+    try {
+      const uploaded = await uploadAppFile({ session, source: body, name: item.object });
+      remote = [...remote, uploaded];
+    } finally {
+      if (body !== source && body.exists) body.delete();
+    }
+  }
+  return remote;
 }
 
 /**
@@ -299,7 +357,7 @@ async function removeOldFiles(input: {
   }
   writeDriveCache(cache);
 
-  for (const object of planMediaRemoval({ remote, referenced })) {
+  for (const object of planMediaRemoval({ remote, referenced, now: Date.now() })) {
     if (session.signal?.aborted) throw cancelledError();
     await deleteAppFile(session, object.id);
   }
@@ -351,17 +409,34 @@ export async function startNewDriveBackup(input: {
   return { recoveryCode: created.recoveryCode };
 }
 
-/** Stops backups on this phone. With deleteFromDrive, also deletes the backup in the account. */
+/**
+ * Stops backups on this device. With deleteFromDrive, also deletes the backup in the account.
+ * Snapshots go first and the header last. A delete that stops partway leaves no snapshot that
+ * names deleted media, and the header still opens the backup.
+ */
 export async function turnOffDriveBackup({
   deleteFromDrive,
 }: {
   deleteFromDrive: boolean;
 }): Promise<void> {
   cancelDriveBackup();
+  // A cancelled run can still finish an upload. Wait for it, so the delete sees that file.
+  await activeRun?.catch(() => undefined);
   const { accountEmail } = getDriveConfig();
   if (deleteFromDrive && accountEmail) {
     const session: DriveSession = { accountEmail, interactive: true };
-    for (const file of await listAppFiles(session)) await deleteAppFile(session, file.id);
+    // A run that starts during the delete would upload files that the list below misses.
+    updateDriveConfig({ enabled: false });
+    try {
+      const files = await listAppFiles(session);
+      const rank = (file: DriveFile) =>
+        file.name === HEADER_OBJECT ? 2 : file.name.startsWith(SNAPSHOT_PREFIX) ? 0 : 1;
+      const ordered = [...files].sort((a, b) => rank(a) - rank(b));
+      for (const file of ordered) await deleteAppFile(session, file.id);
+    } catch (error) {
+      updateDriveConfig({ enabled: true });
+      throw error;
+    }
     await revokeDriveAccess(accountEmail).catch((error) =>
       reportError("driveBackup:revoke", error)
     );

@@ -35,7 +35,7 @@ export const backupCrypto: BackupCrypto = {
       hex: () => hash.digest("hex"),
     };
   },
-  hmacSha256: (key, data) => bytes(createHmac("sha256", key).update(data).digest()),
+  hmacSha256: ({ key, data }) => bytes(createHmac("sha256", key).update(data).digest()),
   hkdfSha256: ({ key, info, length }) =>
     bytes(hkdfSync("sha256", key, Buffer.alloc(0), Buffer.from(info, "utf8"), length)),
   argon2id: (input) =>
