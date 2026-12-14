@@ -1,0 +1,84 @@
+{
+  "cli_version": "0.13.6",
+  "checkpoint_id": "01M9TCQ3JGTG50KPQB0J0RAVB6",
+  "session_id": "f2f308b5-ea44-4ca8-80e1-2675f3b9e43e",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-14T13:43:48.445073Z",
+  "branch": "feat/openlog-plus-transcription",
+  "checkpoints_count": 2,
+  "save_step_count": 1,
+  "files_touched": [
+    "src/screens/settings/TranscriptionSettings.tsx"
+  ],
+  "agent": "Claude Code",
+  "model": "claude-opus-5-5",
+  "turn_id": "4907ff5073ff",
+  "checkpoint_transcript_start": 2857,
+  "transcript_lines_at_start": 2857,
+  "compact_transcript_start": 394,
+  "token_usage": {
+    "input_tokens": 20,
+    "cache_creation_tokens": 10970,
+    "cache_read_tokens": 2093801,
+    "output_tokens": 3789,
+    "api_call_count": 8
+  },
+  "session_token_usage": {
+    "input_tokens": 750,
+    "cache_creation_tokens": 832059,
+    "cache_read_tokens": 74414176,
+    "output_tokens": 190683,
+    "api_call_count": 329
+  },
+  "redaction": {
+    "replacements": 61,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 13,
+      "credentialed_uri": 0,
+      "entropy": 25,
+      "key_context": 25,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "skill_events_version": 1,
+  "skill_events": [
+    {
+      "id": "claude-skill-toolu_013TUDnzqa1ECSrsM5Yamruf",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "update-config"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "a91be41ea8cf",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 711,
+        "end": 712,
+        "entry_ids": [
+          "7519ef96-03f6-47d6-9587-59e3130ed0f9"
+        ],
+        "tool_use_id": "toolu_013TUDnzqa1ECSrsM5Yamruf"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_013TUDnzqa1ECSrsM5Yamruf"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: update-config",
+        "default_collapsed": true
+      }
+    }
+  ],
+  "session_metrics": {
+    "turn_count": 28
+  }
+}
