@@ -1,0 +1,18 @@
+{
+  "tool_use_id": "toolu_01P6h5FgwCn9gqNo96d8T9GT",
+  "agent_id": "abf03d92f388370d7",
+  "subagent_type": "web-fetch",
+  "task_description": "Read sherpa-onnx RN docs",
+  "files": [
+    "AGENTS.md"
+  ],
+  "token_usage": {
+    "input_tokens": 8,
+    "cache_creation_tokens": 123824,
+    "cache_read_tokens": 180798,
+    "output_tokens": 8355,
+    "api_call_count": 4
+  },
+  "started_at": "2026-12-14T17:32:31.638775+05:30",
+  "completed_at": "2026-12-14T17:32:31.639492+05:30"
+}

@@ -1,0 +1,80 @@
+{
+  "cli_version": "0.13.6",
+  "checkpoint_id": "01M9T7P3G304HX516N8PEQB06B",
+  "session_id": "5f41e548-7286-4fe3-bfaa-d77743134072",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-14T12:15:52.335405Z",
+  "branch": "feat/openlog-plus-transcription",
+  "checkpoints_count": 9,
+  "save_step_count": 9,
+  "files_touched": [
+    ".env.example",
+    "AGENTS.md",
+    "App.tsx",
+    "app.json",
+    "package.json",
+    "pnpm-lock.yaml",
+    "scripts/test-transcription-segments.mjs",
+    "src/modules/compose/components/AudioDraftPreview.tsx",
+    "src/modules/compose/components/ComposeAttachments.tsx",
+    "src/modules/compose/hooks/useVoiceTranscription.ts",
+    "src/modules/compose/index.ts",
+    "src/navigation/types.ts",
+    "src/screens/compose/Compose.tsx",
+    "src/screens/settings/Settings.tsx",
+    "src/screens/settings/index.ts",
+    "src/services/purchases/purchases.ts",
+    "src/services/transcription/transcription.ts"
+  ],
+  "agent": "Claude Code",
+  "model": "claude-opus-5-5",
+  "turn_id": "ff09c096e131",
+  "compact_transcript_start": 0,
+  "token_usage": {
+    "input_tokens": 184,
+    "cache_creation_tokens": 177169,
+    "cache_read_tokens": 12248738,
+    "output_tokens": 50520,
+    "api_call_count": 80,
+    "subagent_tokens": {
+      "input_tokens": 16,
+      "cache_creation_tokens": 206660,
+      "cache_read_tokens": 307968,
+      "output_tokens": 18141,
+      "api_call_count": 8
+    },
+    "subagent_tokens_complete": true
+  },
+  "session_token_usage": {
+    "input_tokens": 184,
+    "cache_creation_tokens": 177169,
+    "cache_read_tokens": 12248738,
+    "output_tokens": 50520,
+    "api_call_count": 80,
+    "subagent_tokens": {
+      "input_tokens": 16,
+      "cache_creation_tokens": 206660,
+      "cache_read_tokens": 307968,
+      "output_tokens": 18141,
+      "api_call_count": 8
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 23,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 4,
+      "credentialed_uri": 0,
+      "entropy": 10,
+      "key_context": 9,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 9
+  }
+}

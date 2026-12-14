@@ -1,0 +1,18 @@
+{
+  "tool_use_id": "toolu_01HPfCMGEcWp6SMzm5sXDjnF",
+  "agent_id": "a63af71fcbdea5a11",
+  "subagent_type": "web-fetch",
+  "task_description": "Read RevenueCat RN/Expo docs",
+  "files": [
+    "AGENTS.md"
+  ],
+  "token_usage": {
+    "input_tokens": 8,
+    "cache_creation_tokens": 82836,
+    "cache_read_tokens": 127170,
+    "output_tokens": 9786,
+    "api_call_count": 4
+  },
+  "started_at": "2026-12-14T17:32:39.303132+05:30",
+  "completed_at": "2026-12-14T17:32:39.303339+05:30"
+}
