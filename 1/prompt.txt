@@ -1,0 +1,5 @@
+I am  curious for voice trasnsicriont yu can keep voice as settings item or settings+ whats best to attract, how free user will get to see but wihtout access. make sure you are following best react practices. not unncessary useeffect if there or use best code practice, run temporary tests and final update. and latest expo whatever latest required do pdate
+
+---
+
+commit. and next ask is i have conncted my device with usb, oyu have to give build nmae openlog dev like you can change so the app can be installed using adb or whatever on my phone with different name and doesnt affect the actual one during test. and i have connected so build and isntall on my device. if u eed any help ask me
