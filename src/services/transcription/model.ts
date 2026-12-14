@@ -109,14 +109,19 @@ function configureDownloader() {
   if (downloaderConfigured) return;
   downloaderConfigured = true;
   // Android shows a notification while the download runs, so it can continue in the background.
+  // A model is several files that download at once. "summaryOnly" groups them by model into one
+  // notification with the combined progress, instead of one notification per file.
   setConfig({
     showNotificationsEnabled: true,
     notificationsGrouping: {
-      enabled: false,
+      enabled: true,
+      mode: "summaryOnly",
       texts: {
         downloadTitle: "Voice model",
         downloadStarting: "Starting download",
         downloadProgress: "Downloading {progress}%",
+        groupTitle: "Voice model",
+        groupText: "Downloading",
       },
     },
   });
@@ -149,6 +154,8 @@ function downloadFile(
         id: taskId(model, file),
         url: modelFileUrl(model, file),
         destination: partPath,
+        groupId: model.id,
+        groupName: model.name,
       });
     const stop = () => {
       task.stop().catch(() => {});

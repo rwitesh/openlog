@@ -75,7 +75,7 @@ export function usePlusStatus(): PlusStatus {
 export async function unlockPlus({
   source,
 }: {
-  source: "voice_note" | "settings" | "plus_settings";
+  source: "voice_note" | "home" | "settings" | "plus_settings";
 }): Promise<"unlocked" | "dismissed" | "unavailable"> {
   if (!configurePurchases()) return "unavailable";
   if (status === "active") return "unlocked";

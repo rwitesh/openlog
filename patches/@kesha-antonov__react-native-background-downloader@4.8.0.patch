@@ -1,0 +1,173 @@
+diff --git a/android/src/main/java/com/eko/UIDTDownloadJobService.kt b/android/src/main/java/com/eko/UIDTDownloadJobService.kt
+index e06b40b17b46147df2208631855fa738ca4be3ac..ec62e651c5169cdbc72783affbb2bc9366f6159e 100644
+--- a/android/src/main/java/com/eko/UIDTDownloadJobService.kt
++++ b/android/src/main/java/com/eko/UIDTDownloadJobService.kt
+@@ -251,7 +251,12 @@ class UIDTDownloadJobService : JobService() {
+         RNBackgroundDownloaderModuleImpl.logD(UIDTConstants.TAG, "onStartJob: configId=$configId, startByte=$startByte, headers=${headers.size}")
+ 
+         // Create notification for UIDT job (required)
+-        val notificationId = UIDTNotificationManager.getNotificationIdForConfig(configId)
++        // OpenLog patch: a group shares one notification in summaryOnly mode
++        val notificationId = if (UIDTNotificationManager.sharesGroupNotification(groupId)) {
++            UIDTNotificationManager.groupNotificationId(groupId)
++        } else {
++            UIDTNotificationManager.getNotificationIdForConfig(configId)
++        }
+         val notification = UIDTNotificationManager.createDownloadNotification(this, configId, groupId, groupName, customTitle)
+ 
+         // Set the notification for this job (required for UIDT)
+@@ -472,7 +477,9 @@ class UIDTDownloadJobService : JobService() {
+ 
+                 // Use setNotification with REMOVE policy to tell Android to remove the UIDT-controlled notification
+                 // This is required because UIDT notifications are managed by the system, not NotificationManager
+-                if (notificationId != null) {
++                // OpenLog patch: leave a shared notification alone while other jobs of the group run
++                val keepShared = remainingInGroup > 0 && UIDTNotificationManager.sharesGroupNotification(groupId)
++                if (notificationId != null && !keepShared) {
+                     val emptyNotification = UIDTNotificationManager.createEmptyNotification(this@UIDTDownloadJobService)
+                     setNotification(params, notificationId, emptyNotification, JOB_END_NOTIFICATION_POLICY_REMOVE)
+                     RNBackgroundDownloaderModuleImpl.logD(UIDTConstants.TAG, "Set REMOVE policy for notification $notificationId")
+@@ -522,7 +529,9 @@ class UIDTDownloadJobService : JobService() {
+                 }
+ 
+                 // Use setNotification with REMOVE policy to tell Android to remove the UIDT-controlled notification
+-                if (notificationId != null) {
++                // OpenLog patch: leave a shared notification alone while other jobs of the group run
++                val keepShared = remainingInGroup > 0 && UIDTNotificationManager.sharesGroupNotification(groupId)
++                if (notificationId != null && !keepShared) {
+                     val emptyNotification = UIDTNotificationManager.createEmptyNotification(this@UIDTDownloadJobService)
+                     setNotification(params, notificationId, emptyNotification, JOB_END_NOTIFICATION_POLICY_REMOVE)
+                     RNBackgroundDownloaderModuleImpl.logD(UIDTConstants.TAG, "Set REMOVE policy for notification $notificationId (error)")
+diff --git a/android/src/main/java/com/eko/uidt/UIDTJobManager.kt b/android/src/main/java/com/eko/uidt/UIDTJobManager.kt
+index 56b406216f23f7b8f420dc4a323158c3c495131e..c5a2e563debf0379ba47feba4a4f65c1385a62cd 100644
+--- a/android/src/main/java/com/eko/uidt/UIDTJobManager.kt
++++ b/android/src/main/java/com/eko/uidt/UIDTJobManager.kt
+@@ -345,9 +345,15 @@ object UIDTJobManager {
+             jobState.resumableDownloader.cancel(configId)
+             RNBackgroundDownloaderModuleImpl.logD(UIDTConstants.TAG, "Cancelled ResumableDownloader for $configId")
+ 
++            // OpenLog patch: a shared group notification stays while other jobs of the group run
++            val keepShared = UIDTNotificationManager.sharesGroupNotification(jobState.groupId) &&
++                UIDTJobRegistry.activeJobs.any { (id, other) -> id != configId && other.groupId == jobState.groupId }
++
+             // Use setNotification with REMOVE policy to properly dismiss the notification
+             val service = UIDTJobRegistry.serviceInstance
+-            if (service != null) {
++            if (service != null && keepShared) {
++                service.jobFinished(jobState.params, false)
++            } else if (service != null) {
+                 RNBackgroundDownloaderModuleImpl.logD(UIDTConstants.TAG, "Using setNotification with REMOVE policy for $configId")
+                 val emptyNotification = UIDTNotificationManager.createEmptyNotification(context)
+                 service.setNotification(
+@@ -361,7 +367,7 @@ object UIDTJobManager {
+             }
+ 
+             // Also cancel via NotificationManager as a fallback
+-            UIDTNotificationManager.cancelNotification(context, jobState.notificationId)
++            if (!keepShared) UIDTNotificationManager.cancelNotification(context, jobState.notificationId)
+             // Its notification is gone, so the ID offset can go back to the pool
+             UIDTNotificationIds.release(configId)
+             RNBackgroundDownloaderModuleImpl.logD(UIDTConstants.TAG, "Cancelled notification ${jobState.notificationId} for $configId")
+diff --git a/android/src/main/java/com/eko/uidt/UIDTNotificationManager.kt b/android/src/main/java/com/eko/uidt/UIDTNotificationManager.kt
+index 23bec308cb6e75428a372957dcd1f25e5e118a87..f2a2a70d55fc84b5c6280a244a3ad6e0e1623416 100644
+--- a/android/src/main/java/com/eko/uidt/UIDTNotificationManager.kt
++++ b/android/src/main/java/com/eko/uidt/UIDTNotificationManager.kt
+@@ -44,6 +44,19 @@ object UIDTNotificationManager {
+     fun getFinishedNotificationIdForConfig(configId: String): Int =
+         UIDTNotificationIds.finishedIdFor(configId)
+ 
++    /**
++     * OpenLog patch: in summaryOnly mode every download of a group shares one notification,
++     * so the shade shows one progress row instead of one row per file. Android keeps a shared
++     * job notification until the last job that uses it ends.
++     */
++    fun sharesGroupNotification(groupId: String): Boolean =
++        config.showNotificationsEnabled && config.groupingEnabled &&
++            config.mode == NotificationGroupingMode.SUMMARY_ONLY && groupId.isNotEmpty()
++
++    /** The notification ID that all downloads of a group share in summaryOnly mode. */
++    fun groupNotificationId(groupId: String): Int =
++        UIDTConstants.SUMMARY_NOTIFICATION_ID + groupId.hashCode()
++
+     /**
+      * Create notification channels for UIDT jobs.
+      * Must be called before showing any notifications (typically in service onCreate).
+@@ -170,18 +183,18 @@ object UIDTNotificationManager {
+                 .build()
+         }
+ 
+-        // In summaryOnly mode with grouping, create minimal individual notifications
++        // OpenLog patch: in summaryOnly mode the group's downloads share this one visible
++        // notification. Progress updates replace it under the same ID.
+         if (isSummaryOnlyMode && config.groupingEnabled && groupId.isNotEmpty()) {
+-            val groupKey = "${UIDTConstants.NOTIFICATION_GROUP_KEY}_$groupId"
+-            return NotificationCompat.Builder(context, channelId)
+-                .setContentTitle("")
+-                .setContentText("")
++            return NotificationCompat.Builder(context, UIDTConstants.NOTIFICATION_CHANNEL_ID)
++                .setContentTitle(groupName.ifEmpty { config.getText("groupTitle") })
++                .setContentText(config.getText("downloadStarting"))
+                 .setSmallIcon(android.R.drawable.stat_sys_download)
+-                .setPriority(NotificationCompat.PRIORITY_MIN)
++                .setPriority(NotificationCompat.PRIORITY_LOW)
+                 .setOngoing(true)
+-                .setSilent(true)
+-                .setGroup(groupKey)
+-                .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_SUMMARY)
++                .setOnlyAlertOnce(true)
++                .setShowWhen(false)
++                .setProgress(0, 0, true)
+                 .build()
+         }
+ 
+@@ -456,7 +469,6 @@ object UIDTNotificationManager {
+             }
+         }
+ 
+-        val groupKey = "${UIDTConstants.NOTIFICATION_GROUP_KEY}_$groupId"
+         val title = groupName.ifEmpty { config.getText("groupTitle") }
+ 
+         // Calculate progress percentage
+@@ -469,9 +481,9 @@ object UIDTNotificationManager {
+ 
+         RNBackgroundDownloaderModuleImpl.logD(UIDTConstants.TAG, "Summary progress: downloaded=$totalBytesDownloaded, total=$totalBytesTotal, progress=$progress%, indeterminate=$indeterminate")
+ 
+-        // Build progress text
++        // OpenLog patch: show the configured progress text, without a file count
+         val text = if (hasKnownTotal && totalBytesTotal > 0) {
+-            "$progress% - $groupDownloads file${if (groupDownloads != 1) "s" else ""}"
++            config.getText("downloadProgress", "progress" to progress)
+         } else {
+             config.getText("groupText", "count" to groupDownloads)
+         }
+@@ -490,25 +502,9 @@ object UIDTNotificationManager {
+             .setProgress(100, progress, indeterminate)
+             .build()
+ 
++        // OpenLog patch: this is the notification the group's jobs share, so no hidden
++        // group summary is needed.
+         notificationManager.notify(summaryNotificationId, progressNotification)
+-
+-        // Create a hidden group summary to collapse all individual UIDT notifications
+-        // This prevents individual notifications from cluttering the notification shade
+-        val hiddenGroupSummaryId = summaryNotificationId + 1
+-        val hiddenGroupSummary = NotificationCompat.Builder(context, UIDTConstants.NOTIFICATION_CHANNEL_ULTRA_SILENT_ID)
+-            .setContentTitle("")
+-            .setContentText("")
+-            .setSmallIcon(android.R.drawable.stat_sys_download)
+-            .setPriority(NotificationCompat.PRIORITY_MIN)
+-            .setGroup(groupKey)
+-            .setGroupSummary(true)
+-            .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_SUMMARY)
+-            .setSilent(true)
+-            .setOngoing(true)
+-            .setVisibility(NotificationCompat.VISIBILITY_SECRET)
+-            .build()
+-
+-        notificationManager.notify(hiddenGroupSummaryId, hiddenGroupSummary)
+     }
+ 
+     /**
+diff --git a/plugin/package.json b/plugin/package.json
+deleted file mode 100644
+index 12570ba2083832d54760ee1df0518d1bfba6de20..0000000000000000000000000000000000000000

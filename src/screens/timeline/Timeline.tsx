@@ -7,7 +7,9 @@ import { useTimelineEntries } from "@/modules/entry";
 import { TimelineSearchLayer } from "@/modules/search";
 import { AddEntryFab, FAB_CLEARANCE, TimelineFeed, TimelineHeader } from "@/modules/timeline";
 import type { RootStackParamList } from "@/navigation/types";
+import { openPaywall } from "@/screens/settings/plusActions";
 import { requestNotificationPermission } from "@/services/notifications";
+import { usePlusStatus } from "@/services/purchases/purchases";
 import { CalendarPicker } from "@/shared/pickers";
 import { startOfDay } from "@/shared/utils/dates";
 import { useTheme } from "@/theme";
@@ -23,6 +25,9 @@ export function TimelineScreen({ navigation }: { navigation: Nav }) {
 
   const [dayPickerOpen, setDayPickerOpen] = useState(false);
   const [searchActive, setSearchActive] = useState(false);
+  // Only people without OpenLog+ see the diamond. "unknown" also hides it, so it never flashes
+  // for subscribers and builds without purchases never show it.
+  const showPlus = usePlusStatus() === "inactive";
 
   const permissionAskedRef = useRef(false);
 
@@ -69,6 +74,7 @@ export function TimelineScreen({ navigation }: { navigation: Nav }) {
   return (
     <View style={[styles.flex, { backgroundColor: colors.background }]}>
       <TimelineHeader
+        onOpenPlus={showPlus ? () => void openPaywall("home") : undefined}
         onOpenSearch={() => setSearchActive(true)}
         onOpenCalendar={() => setDayPickerOpen(true)}
         onOpenSettings={() => navigation.navigate("Settings")}
