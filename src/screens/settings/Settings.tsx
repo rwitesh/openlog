@@ -88,9 +88,16 @@ export function SettingsScreen({ navigation }: Props) {
 
         <SettingsRow
           icon="lock"
-          title="Privacy & Data"
+          title="Privacy"
           subtitle={biometricLock ? "App lock on" : "App lock off"}
           onPress={() => navigation.navigate("SettingsPrivacy")}
+        />
+
+        <SettingsRow
+          icon="hard-drive"
+          title="Data & backup"
+          subtitle="Back up, restore, or delete your timeline"
+          onPress={() => navigation.navigate("SettingsDataBackup")}
         />
 
         <SettingsRow

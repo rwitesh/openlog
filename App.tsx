@@ -20,6 +20,7 @@ import {
   SettingsAccent,
   SettingsAccessibility,
   SettingsAppearance,
+  SettingsDataBackup,
   SettingsPlus,
   SettingsPrivacy,
   SettingsProfile,
@@ -211,7 +212,12 @@ function AppNavigator({
       <Stack.Screen
         name="SettingsPrivacy"
         component={SettingsPrivacy}
-        options={{ title: "Privacy & Data", headerShadowVisible: false }}
+        options={{ title: "Privacy", headerShadowVisible: false }}
+      />
+      <Stack.Screen
+        name="SettingsDataBackup"
+        component={SettingsDataBackup}
+        options={{ title: "Data & backup", headerShadowVisible: false }}
       />
       <Stack.Screen
         name="SettingsTranscription"
