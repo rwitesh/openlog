@@ -25,10 +25,6 @@ import { ThemedText } from "@/shared/components/ThemedText";
 import { reportError } from "@/shared/utils/devLog";
 import { press, radius, space, typography, useTheme } from "@/theme";
 
-const LICENSES = TRANSCRIPTION_MODELS.map(
-  (model) => `${model.name} by ${model.maker} (${model.license})`
-).join(", ");
-
 function modelSubtitle(model: TranscriptionModel, state: ModelStatus): string {
   switch (state.status) {
     case "missing":
@@ -107,28 +103,22 @@ export function TranscriptionSettingsScreen() {
     const { status } = statuses[model.id];
     if (status === "ready") {
       const isActive = model.id === activeId;
-      Alert.alert(
-        model.name,
-        isActive
-          ? `Transcribes your voice notes. It uses ${formatModelSize(model)} on this phone.`
-          : `On this phone · ${formatModelSize(model)}`,
-        [
-          ...(isActive
-            ? []
-            : [
-                {
-                  text: "Use for transcription",
-                  onPress: () => {
-                    setActiveTranscriptionModel(model.id).catch((error) =>
-                      reportError("transcription:setActiveModel", error)
-                    );
-                  },
+      Alert.alert(model.name, `By ${model.maker} · ${model.license} · ${formatModelSize(model)}`, [
+        ...(isActive
+          ? []
+          : [
+              {
+                text: "Use for transcription",
+                onPress: () => {
+                  setActiveTranscriptionModel(model.id).catch((error) =>
+                    reportError("transcription:setActiveModel", error)
+                  );
                 },
-              ]),
-          { text: "Remove", style: "destructive", onPress: () => confirmRemove(model) },
-          { text: "Cancel", style: "cancel" },
-        ]
-      );
+              },
+            ]),
+        { text: "Remove", style: "destructive", onPress: () => confirmRemove(model) },
+        { text: "Cancel", style: "cancel" },
+      ]);
       return;
     }
     if (status !== "missing" && status !== "failed") return;
@@ -226,8 +216,7 @@ export function TranscriptionSettingsScreen() {
           />
         ))}
         <ThemedText style={[typography.caption, styles.caption, { color: colors.textSecondary }]}>
-          Transcription runs on this phone, so your voice notes are never uploaded. Each model
-          downloads once and is checked before use. {LICENSES}.
+          Runs on your phone. Voice notes are never uploaded.
         </ThemedText>
       </SettingsGroup>
 
