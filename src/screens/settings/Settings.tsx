@@ -5,7 +5,7 @@ import { SettingsGroup, SettingsRow, SettingsScreenScroll } from "@/modules/sett
 import type { RootStackParamList } from "@/navigation/types";
 import { useBiometricLock } from "@/services/auth";
 import { usePlusStatus } from "@/services/purchases/purchases";
-import { ThemedText } from "@/shared/components/ThemedText";
+import { PlusTag } from "@/shared/components/PlusTag";
 import { APP_VERSION } from "@/shared/utils";
 import { ACCENT_OPTIONS, type ThemeMode, usePreferences, useTheme } from "@/theme";
 
@@ -82,13 +82,7 @@ export function SettingsScreen({ navigation }: Props) {
           icon="mic"
           title="Transcription"
           subtitle="Voice notes to text"
-          badge={
-            hasPlus ? undefined : (
-              <ThemedText weight="medium" style={[styles.plusTag, { color: colors.marker }]}>
-                PLUS
-              </ThemedText>
-            )
-          }
+          badge={hasPlus ? undefined : <PlusTag />}
           onPress={() => navigation.navigate("SettingsTranscription")}
         />
 
@@ -111,7 +105,6 @@ export function SettingsScreen({ navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
-  plusTag: { fontSize: 11, letterSpacing: 0.8 },
   accentSwatch: {
     width: 22,
     height: 22,

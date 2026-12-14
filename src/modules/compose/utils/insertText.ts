@@ -1,6 +1,3 @@
-/** The editor's character limit. */
-export const MAX_ENTRY_LENGTH = 2000;
-
 export interface TextSelection {
   start: number;
   end: number;
@@ -15,7 +12,7 @@ export function insertAtSelection(
   text: string,
   spoken: string,
   selection: TextSelection | null,
-  maxLength = MAX_ENTRY_LENGTH
+  maxLength: number
 ): { text: string; caret: number } {
   const start = Math.min(Math.max(selection?.start ?? text.length, 0), text.length);
   const end = Math.min(Math.max(selection?.end ?? start, start), text.length);

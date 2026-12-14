@@ -7,6 +7,7 @@ import {
   SettingsRow,
   SettingsScreenScroll,
 } from "@/modules/settings";
+import { openPaywall } from "@/services/purchases/plusActions";
 import { usePlusStatus } from "@/services/purchases/purchases";
 import {
   formatModelSize,
@@ -24,7 +25,6 @@ import {
 import { ThemedText } from "@/shared/components/ThemedText";
 import { reportError } from "@/shared/utils/devLog";
 import { press, radius, space, typography, useTheme } from "@/theme";
-import { openPaywall } from "./plusActions";
 
 function modelSubtitle(model: TranscriptionModel, state: ModelStatus): string {
   switch (state.status) {

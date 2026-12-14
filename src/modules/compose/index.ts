@@ -3,8 +3,6 @@ export * from "./components/ComposeAttachments";
 export * from "./components/ComposeEditor";
 export * from "./components/ComposeFooterBar";
 export * from "./components/DateTimeBadges";
-export * from "./components/DictateButton";
-export * from "./components/DictationBar";
 export * from "./components/LiveRecordingBar";
 export * from "./components/LocationBadge";
 export * from "./components/TagPicker";

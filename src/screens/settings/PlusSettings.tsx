@@ -1,10 +1,10 @@
 import { StyleSheet } from "react-native";
 import { SettingsGroup, SettingsRow, SettingsScreenScroll } from "@/modules/settings";
+import { openPaywall, restorePurchases } from "@/services/purchases/plusActions";
 import { managePlus, usePlusStatus } from "@/services/purchases/purchases";
 import { ThemedText } from "@/shared/components/ThemedText";
 import { reportError } from "@/shared/utils/devLog";
 import { space, typography, useTheme } from "@/theme";
-import { openPaywall, restorePurchases } from "./plusActions";
 
 /** OpenLog+ subscription: buy, manage or restore it. */
 export function PlusSettingsScreen() {

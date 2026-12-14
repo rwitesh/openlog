@@ -1,9 +1,11 @@
 import { Alert } from "react-native";
-import { restorePlus, unlockPlus } from "@/services/purchases/purchases";
 import { reportError } from "@/shared/utils/devLog";
+import { restorePlus, unlockPlus } from "./purchases";
 
 /** Shows the paywall and tells the person when it cannot open. Resolves true when OpenLog+ is active. */
-export async function openPaywall(source: "home" | "settings" | "plus_settings"): Promise<boolean> {
+export async function openPaywall(
+  source: Parameters<typeof unlockPlus>[0]["source"]
+): Promise<boolean> {
   try {
     const access = await unlockPlus({ source });
     if (access === "unavailable") {

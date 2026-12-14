@@ -2,13 +2,13 @@ import type { RefObject } from "react";
 import { ScrollView, StyleSheet, TextInput } from "react-native";
 
 import { space, useTheme, useWritingPreferences } from "@/theme";
-import { MAX_ENTRY_LENGTH, type TextSelection } from "../utils/insertText";
+import { MAX_ENTRY_LENGTH } from "../types";
+import type { TextSelection } from "../utils/insertText";
 
 interface EditorProps {
   inputRef?: RefObject<TextInput | null>;
   value: string;
   onChangeText?: (text: string) => void;
-  /** Reports the caret, so dictated words can go where the person is writing. */
   onSelectionChange?: (selection: TextSelection) => void;
   placeholder?: string;
   readOnly?: boolean;

@@ -2,6 +2,7 @@ import Feather from "@expo/vector-icons/Feather";
 import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 import { usePlayback } from "@/services/audio/usePlayback";
 import { AudioWaveform } from "@/shared/components/AudioWaveform";
+import { PlusTag } from "@/shared/components/PlusTag";
 import { ThemedText } from "@/shared/components/ThemedText";
 import { metrics, press, radius, space, typography, useTheme } from "@/theme";
 
@@ -82,11 +83,7 @@ export function AudioDraftPreview({
           <ThemedText weight="medium" style={[styles.transcribeText, { color: colors.text }]}>
             Transcribe
           </ThemedText>
-          {transcribeLocked ? (
-            <ThemedText weight="medium" style={[styles.plusTag, { color: colors.marker }]}>
-              PLUS
-            </ThemedText>
-          ) : null}
+          {transcribeLocked ? <PlusTag /> : null}
         </Pressable>
       ) : null}
 
@@ -136,7 +133,6 @@ const styles = StyleSheet.create({
     paddingVertical: space.xs,
   },
   transcribeText: { fontSize: 13, lineHeight: 18 },
-  plusTag: { fontSize: 10, lineHeight: 14, letterSpacing: 0.6 },
   removeBtn: {
     width: metrics.btnSm,
     height: metrics.btnSm,

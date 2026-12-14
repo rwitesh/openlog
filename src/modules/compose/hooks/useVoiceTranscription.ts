@@ -1,18 +1,27 @@
 import { useRef, useState } from "react";
 import { Alert } from "react-native";
 import { analytics } from "@/config/analytics";
-import { unlockPlus } from "@/services/purchases/purchases";
+import { openPaywall } from "@/services/purchases/plusActions";
 import {
   TranscriptionModelMissingError,
   transcribeAudio,
 } from "@/services/transcription/transcription";
 import { reportError } from "@/shared/utils/devLog";
-import {
-  alertModelMissing,
-  alertPaywallFailed,
-  alertPurchasesUnavailable,
-  alertTranscriptionFailed,
-} from "./transcriptionAlerts";
+
+export function alertModelMissing(onOpenSettings: () => void) {
+  Alert.alert(
+    "Download the voice model",
+    "Transcription runs on this phone. Download the voice model once to use it.",
+    [
+      { text: "Not now", style: "cancel" },
+      { text: "Open settings", onPress: onOpenSettings },
+    ]
+  );
+}
+
+export function alertTranscriptionFailed() {
+  Alert.alert("Couldn’t transcribe", "Try again. If it fails again, restart the app.");
+}
 
 /**
  * Turns a voice note into text on the device and gives the text to `onText`.
@@ -33,19 +42,7 @@ export function useVoiceTranscription({
     if (busyRef.current) return;
     busyRef.current = true;
     try {
-      let access: Awaited<ReturnType<typeof unlockPlus>>;
-      try {
-        access = await unlockPlus({ source: "voice_note" });
-      } catch (error) {
-        reportError("transcription:paywall", error);
-        alertPaywallFailed();
-        return;
-      }
-      if (access === "unavailable") {
-        alertPurchasesUnavailable();
-        return;
-      }
-      if (access === "dismissed") return;
+      if (!(await openPaywall("voice_note"))) return;
 
       setTranscribing({ uri, progress: 0 });
       const text = await transcribeAudio({

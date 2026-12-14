@@ -1,13 +1,16 @@
 import Feather from "@expo/vector-icons/Feather";
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useEffect, useRef, useState } from "react";
-import { Animated, Easing, Pressable, StyleSheet, View } from "react-native";
+import { Animated, type GestureResponderEvent, Pressable, StyleSheet, View } from "react-native";
+import { PlusTag } from "@/shared/components/PlusTag";
 import { Toolbar } from "@/shared/components/Toolbar";
 import { metrics, press, space, useTheme } from "@/theme";
-import type { DictationPhase } from "../hooks/useDictation";
+import type { Dictation } from "../hooks/useDictation";
 import { MAX_ATTACHMENTS, MAX_IMAGES } from "../types";
-import { DictateButton } from "./DictateButton";
-import { DictationBar } from "./DictationBar";
-import { LiveRecordingBar } from "./LiveRecordingBar";
+import { LiveRecordingBar, type RecordingBarStatus } from "./LiveRecordingBar";
+
+/** How far the finger must slide away from the Dictate button to cancel a take. */
+const CANCEL_DISTANCE = 60;
 
 interface FooterBarProps {
   imageCount: number;
@@ -16,16 +19,7 @@ interface FooterBarProps {
   canSave: boolean;
   recordingDurationMs: number;
   recordingLevels?: number[];
-  dictation: {
-    phase: DictationPhase;
-    hint: string | null;
-    durationMs: number;
-    levels: number[];
-    /** No OpenLog+: the button shows PLUS and opens the paywall. */
-    locked: boolean;
-  };
-  onDictateBegin: () => void;
-  onDictateEnd: (cancelled: boolean) => void;
+  dictation: Dictation;
   onPickImage: () => void;
   onPickAttachments: () => void;
   onToggleRecording: () => void;
@@ -40,8 +34,6 @@ export function ComposeFooterBar({
   recordingDurationMs,
   recordingLevels,
   dictation,
-  onDictateBegin,
-  onDictateEnd,
   onPickImage,
   onPickAttachments,
   onToggleRecording,
@@ -53,7 +45,7 @@ export function ComposeFooterBar({
   const [cancelArmed, setCancelArmed] = useState(false);
   const dictating = dictation.phase !== "idle";
 
-  // While dictating, the left tools fold away and the dictation bar takes their place, so the
+  // While dictating, the left tools fold away and the strip takes their place, so the
   // Dictate button under the finger stays where it is.
   const fold = useRef(new Animated.Value(0)).current;
   const [toolsWidth, setToolsWidth] = useState<number | null>(null);
@@ -62,21 +54,35 @@ export function ComposeFooterBar({
     if (dictating) setToolsHidden(true);
     const animation = Animated.timing(fold, {
       toValue: dictating ? 1 : 0,
-      duration: motion.level === "reduced" ? 0 : 200,
-      easing: Easing.out(Easing.cubic),
+      duration: motion.fast,
+      easing: motion.easeOut,
       useNativeDriver: false,
     });
     animation.start(({ finished }) => {
       if (finished && !dictating) setToolsHidden(false);
     });
     return () => animation.stop();
-  }, [dictating, fold, motion.level]);
+  }, [dictating, fold, motion.fast, motion.easeOut]);
+
+  const status: RecordingBarStatus | null = isRecording
+    ? { kind: "recording", durationMs: recordingDurationMs, levels: recordingLevels ?? [] }
+    : dictation.phase === "listening"
+      ? {
+          kind: "recording",
+          durationMs: dictation.durationMs,
+          levels: dictation.levels,
+          cancelArmed,
+        }
+      : dictation.phase === "writing"
+        ? { kind: "writing" }
+        : dictation.hint
+          ? { kind: "hint", text: dictation.hint }
+          : null;
 
   return (
     <Toolbar>
       <Animated.View
         pointerEvents={dictating ? "none" : "auto"}
-        accessibilityElementsHidden={toolsHidden}
         importantForAccessibility={toolsHidden ? "no-hide-descendants" : "auto"}
         style={[
           styles.toolsClip,
@@ -160,36 +166,12 @@ export function ComposeFooterBar({
         </View>
       </Animated.View>
 
-      {isRecording ? (
-        <View style={styles.recording}>
-          <LiveRecordingBar
-            isRecording={isRecording}
-            durationMs={recordingDurationMs}
-            levels={recordingLevels ?? []}
-          />
-        </View>
-      ) : dictating || dictation.hint ? (
-        <View style={styles.recording}>
-          <DictationBar
-            phase={dictation.phase}
-            cancelArmed={cancelArmed}
-            durationMs={dictation.durationMs}
-            levels={dictation.levels}
-            hint={dictation.hint}
-          />
-        </View>
-      ) : (
-        <View style={styles.spacer} />
-      )}
+      <View style={styles.strip}>{status ? <LiveRecordingBar status={status} /> : null}</View>
 
       {!isRecording ? (
         <DictateButton
-          listening={dictation.phase === "listening"}
-          disabled={dictation.phase === "writing"}
-          locked={dictation.locked}
+          dictation={dictation}
           cancelArmed={cancelArmed}
-          onBegin={onDictateBegin}
-          onEnd={onDictateEnd}
           onCancelArmedChange={setCancelArmed}
         />
       ) : null}
@@ -199,7 +181,7 @@ export function ComposeFooterBar({
         disabled={!canSave}
         hitSlop={space.sm}
         style={({ pressed }) => [
-          styles.sendBtn,
+          styles.toolBtn,
           canSave && { backgroundColor: colors.marker },
           pressed && canSave && press,
         ]}
@@ -212,6 +194,76 @@ export function ComposeFooterBar({
         />
       </Pressable>
     </Toolbar>
+  );
+}
+
+/**
+ * Hold to dictate. It uses the responder system instead of Pressable, so a finger that slides
+ * away can cancel the take.
+ */
+function DictateButton({
+  dictation,
+  cancelArmed,
+  onCancelArmedChange,
+}: {
+  dictation: Dictation;
+  cancelArmed: boolean;
+  onCancelArmedChange: (armed: boolean) => void;
+}) {
+  const { colors } = useTheme().theme;
+  const origin = useRef({ x: 0, y: 0 });
+  const armed = useRef(false);
+  const writing = dictation.phase === "writing";
+  const active = dictation.phase === "listening" && !cancelArmed;
+
+  const setArmed = (next: boolean) => {
+    if (armed.current === next) return;
+    armed.current = next;
+    onCancelArmedChange(next);
+  };
+
+  const release = (cancelled: boolean) => {
+    const wasArmed = armed.current;
+    setArmed(false);
+    dictation.end(cancelled || wasArmed);
+  };
+
+  return (
+    <View
+      onStartShouldSetResponder={() => !writing}
+      // Keep the press when the finger slides over other views.
+      onResponderTerminationRequest={() => false}
+      onResponderGrant={(event: GestureResponderEvent) => {
+        origin.current = { x: event.nativeEvent.pageX, y: event.nativeEvent.pageY };
+        setArmed(false);
+        void dictation.begin();
+      }}
+      onResponderMove={(event: GestureResponderEvent) => {
+        const dx = event.nativeEvent.pageX - origin.current.x;
+        const dy = event.nativeEvent.pageY - origin.current.y;
+        setArmed(Math.hypot(dx, dy) > CANCEL_DISTANCE);
+      }}
+      onResponderRelease={() => release(false)}
+      onResponderTerminate={() => release(true)}
+      style={[
+        styles.toolBtn,
+        active && { backgroundColor: colors.marker, transform: [{ scale: 1.12 }] },
+        writing && styles.toolBtnDisabled,
+      ]}
+      accessible
+      accessibilityRole="button"
+      accessibilityLabel={dictation.locked ? "Dictate, OpenLog+ feature" : "Dictate"}
+      accessibilityHint="Hold and talk. Let go to write the words down."
+    >
+      <MaterialIcons
+        name={cancelArmed ? "close" : "graphic-eq"}
+        size={metrics.iconMd}
+        color={active ? "#FFFFFF" : cancelArmed ? colors.destructive : colors.textSecondary}
+      />
+      {dictation.locked ? (
+        <PlusTag style={[styles.plusBadge, { backgroundColor: colors.background }]} />
+      ) : null}
+    </View>
   );
 }
 
@@ -237,17 +289,14 @@ const styles = StyleSheet.create({
   toolBtnDisabled: {
     opacity: 0.45,
   },
-  sendBtn: {
-    width: BUTTON_SIZE,
-    height: BUTTON_SIZE,
-    borderRadius: BUTTON_SIZE / 2,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  recording: {
+  strip: {
     flex: 1,
   },
-  spacer: {
-    flex: 1,
+  plusBadge: {
+    position: "absolute",
+    top: -space.xs,
+    right: -space.sm,
+    borderRadius: space.sm,
+    paddingHorizontal: space.xs,
   },
 });

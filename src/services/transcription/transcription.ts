@@ -36,8 +36,8 @@ function loadEngine(model: TranscriptionModel): Promise<Engine> {
 
 /*
  * A model takes about 1 GB of memory, so a voice note loads it for one request and releases it
- * after. Dictation keeps it "warm" between short clips instead, so a clip does not wait for the
- * model to load. A warm model is released after a minute without use, or when dictation ends.
+ * after. Dictation keeps it "warm" between clips instead, so a clip does not wait for the model
+ * to load. It stays loaded while a clip is recorded and is released a minute after the last use.
  */
 let warm: {
   modelId: string;
@@ -79,18 +79,21 @@ async function dropWarm() {
   await engine.then((loaded) => loaded.destroy()).catch(() => {});
 }
 
-/** Starts loading the active model in the background, so the next clip starts at once. */
+/** Loads the active model in the background and keeps it until `scheduleTranscriberRelease`. */
 export function warmTranscriber(): void {
   void serial(async () => {
     const model = await getActiveTranscriptionModel();
     if (!model) return;
     if (warm && warm.modelId !== model.id) await dropWarm();
+    clearTimeout(warm?.timer);
     void ensureWarm(model);
-    scheduleRelease();
   });
 }
 
-/** Frees a warm model now. */
+export function scheduleTranscriberRelease(): void {
+  void serial(async () => scheduleRelease());
+}
+
 export function releaseTranscriber(): Promise<void> {
   return serial(dropWarm);
 }
