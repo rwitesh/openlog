@@ -9,10 +9,16 @@ import { reportError } from "@/shared/utils/devLog";
 export const PLUS_ENTITLEMENT = "openlog_pro";
 
 // Public SDK keys are safe in the bundle. A build without a key runs with purchases off.
-const apiKey = Platform.select({
+const configuredKey = Platform.select({
   android: process.env.EXPO_PUBLIC_REVENUECAT_ANDROID_KEY,
   ios: process.env.EXPO_PUBLIC_REVENUECAT_IOS_KEY,
 });
+
+/**
+ * A Test Store key ("test_…") unlocks OpenLog+ without payment. Only debug builds may use one,
+ * so a release build that picks it up from a local .env runs with purchases off instead.
+ */
+const apiKey = !__DEV__ && configuredKey?.startsWith("test_") ? undefined : configuredKey;
 
 /** `unknown` lasts until the first customer info arrives, and stays when this build has no key. */
 export type PlusStatus = "unknown" | "active" | "inactive";
