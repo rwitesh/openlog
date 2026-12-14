@@ -40,6 +40,16 @@ export function SettingsScreen({ navigation }: Props) {
     <SettingsScreenScroll>
       <SettingsGroup>
         <SettingsRow
+          icon="star"
+          title="OpenLog+"
+          subtitle={hasPlus ? "Active" : "Transcribe voice notes on your phone"}
+          tint={colors.marker}
+          onPress={() => navigation.navigate("SettingsPlus")}
+        />
+      </SettingsGroup>
+
+      <SettingsGroup>
+        <SettingsRow
           icon="user"
           title="Profile"
           subtitle={name?.trim() || "Your local profile"}

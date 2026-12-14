@@ -7,7 +7,7 @@ import {
   SettingsRow,
   SettingsScreenScroll,
 } from "@/modules/settings";
-import { managePlus, restorePlus, unlockPlus, usePlusStatus } from "@/services/purchases/purchases";
+import { usePlusStatus } from "@/services/purchases/purchases";
 import {
   formatModelSize,
   TRANSCRIPTION_MODELS,
@@ -24,6 +24,7 @@ import {
 import { ThemedText } from "@/shared/components/ThemedText";
 import { reportError } from "@/shared/utils/devLog";
 import { press, radius, space, typography, useTheme } from "@/theme";
+import { openPaywall } from "./plusActions";
 
 function modelSubtitle(model: TranscriptionModel, state: ModelStatus): string {
   switch (state.status) {
@@ -37,35 +38,6 @@ function modelSubtitle(model: TranscriptionModel, state: ModelStatus): string {
       return model.summary;
     case "failed":
       return "Download failed. Tap to try again.";
-  }
-}
-
-async function openPaywall(): Promise<boolean> {
-  try {
-    const access = await unlockPlus({ source: "settings" });
-    if (access === "unavailable") {
-      Alert.alert("OpenLog+ is not available", "This version of the app cannot make purchases.");
-    }
-    return access === "unlocked";
-  } catch (error) {
-    reportError("purchases:paywall", error);
-    Alert.alert("Couldn’t open OpenLog+", "Check your connection and try again.");
-    return false;
-  }
-}
-
-async function restore() {
-  try {
-    const restored = await restorePlus();
-    Alert.alert(
-      restored ? "OpenLog+ restored" : "Nothing to restore",
-      restored
-        ? "Your purchase is active on this phone."
-        : "No OpenLog+ purchase was found for this Google account."
-    );
-  } catch (error) {
-    reportError("purchases:restore", error);
-    Alert.alert("Couldn’t restore", "Check your connection and try again.");
   }
 }
 
@@ -83,10 +55,11 @@ export function TranscriptionSettingsScreen() {
     return status === "downloading" || status === "verifying";
   })?.id;
 
+  /** The only dialog for a downloaded model: Cancel and Remove sit at opposite ends. */
   const confirmRemove = (model: TranscriptionModel) => {
     confirmDestructive(
       `Remove ${model.name}?`,
-      `This frees ${formatModelSize(model)} of storage. Download it again to use it.`,
+      `By ${model.maker} · ${model.license}. This frees ${formatModelSize(model)}.`,
       "Remove",
       async () => {
         try {
@@ -102,23 +75,14 @@ export function TranscriptionSettingsScreen() {
   const handleModelPress = async (model: TranscriptionModel) => {
     const { status } = statuses[model.id];
     if (status === "ready") {
-      const isActive = model.id === activeId;
-      Alert.alert(model.name, `By ${model.maker} · ${model.license} · ${formatModelSize(model)}`, [
-        ...(isActive
-          ? []
-          : [
-              {
-                text: "Use for transcription",
-                onPress: () => {
-                  setActiveTranscriptionModel(model.id).catch((error) =>
-                    reportError("transcription:setActiveModel", error)
-                  );
-                },
-              },
-            ]),
-        { text: "Remove", style: "destructive", onPress: () => confirmRemove(model) },
-        { text: "Cancel", style: "cancel" },
-      ]);
+      // A tap switches to a downloaded model. Tapping the model in use offers to remove it.
+      if (model.id === activeId) {
+        confirmRemove(model);
+        return;
+      }
+      setActiveTranscriptionModel(model.id).catch((error) =>
+        reportError("transcription:setActiveModel", error)
+      );
       return;
     }
     if (status !== "missing" && status !== "failed") return;
@@ -126,7 +90,7 @@ export function TranscriptionSettingsScreen() {
       Alert.alert("One download at a time", "Wait for the other model to finish, or stop it.");
       return;
     }
-    if (!hasPlus && !(await openPaywall())) return;
+    if (!hasPlus && !(await openPaywall("settings"))) return;
     analytics.capture("voice_model_download_started", { model: model.id });
     await downloadTranscriptionModel(model.id);
   };
@@ -187,7 +151,7 @@ export function TranscriptionSettingsScreen() {
             them like any other text.
           </ThemedText>
           <Pressable
-            onPress={() => void openPaywall()}
+            onPress={() => void openPaywall("settings")}
             style={({ pressed }) => [
               styles.introButton,
               { backgroundColor: colors.marker },
@@ -211,6 +175,9 @@ export function TranscriptionSettingsScreen() {
             subtitle={modelSubtitle(model, statuses[model.id])}
             badge={modelBadge(model)}
             onPress={() => void handleModelPress(model)}
+            onLongPress={
+              statuses[model.id].status === "ready" ? () => confirmRemove(model) : undefined
+            }
             showChevron={false}
             accessibilityLabel={`${model.name} by ${model.maker}, ${modelSubtitle(model, statuses[model.id])}${model.id === activeId ? ", in use" : ""}`}
           />
@@ -218,26 +185,6 @@ export function TranscriptionSettingsScreen() {
         <ThemedText style={[typography.caption, styles.caption, { color: colors.textSecondary }]}>
           Runs on your phone. Voice notes are never uploaded.
         </ThemedText>
-      </SettingsGroup>
-
-      <SettingsGroup label="SUBSCRIPTION">
-        {hasPlus ? (
-          <SettingsRow
-            icon="star"
-            title="OpenLog+ is active"
-            subtitle="Manage your subscription"
-            onPress={() => {
-              managePlus().catch((error) => reportError("purchases:customerCenter", error));
-            }}
-          />
-        ) : null}
-        <SettingsRow
-          icon="rotate-ccw"
-          title="Restore purchases"
-          subtitle="Use OpenLog+ that you bought before"
-          onPress={() => void restore()}
-          showChevron={false}
-        />
       </SettingsGroup>
     </SettingsScreenScroll>
   );
