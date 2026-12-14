@@ -8,9 +8,12 @@ import {
   ComposeEditor,
   ComposeFooterBar,
   DateTimeBadges,
+  insertAtSelection,
   isDraftWorthKeeping,
   TagPicker,
+  type TextSelection,
   useComposeDraft,
+  useDictation,
   useMediaAttachments,
   useVoiceTranscription,
 } from "@/modules/compose";
@@ -145,6 +148,18 @@ function ComposeContent({ navigation, route, existing, restored }: ComposeConten
   const voice = useVoiceTranscription({
     onText: (text) =>
       draft.setText((prev) => (prev.trim() ? `${prev.trimEnd()}\n\n${text}` : text)),
+    onModelMissing: () => navigation.navigate("SettingsTranscription"),
+  });
+  // The caret, kept so dictated words land where the person is writing.
+  const selectionRef = useRef<TextSelection | null>(null);
+  const dictation = useDictation({
+    plusActive: plusStatus === "active",
+    onText: (spoken) =>
+      draft.setText((prev) => {
+        const result = insertAtSelection(prev, spoken, selectionRef.current);
+        selectionRef.current = { start: result.caret, end: result.caret };
+        return result.text;
+      }),
     onModelMissing: () => navigation.navigate("SettingsTranscription"),
   });
 
@@ -309,6 +324,9 @@ function ComposeContent({ navigation, route, existing, restored }: ComposeConten
             inputRef={inputRef}
             value={draft.text}
             onChangeText={draft.setText}
+            onSelectionChange={(selection) => {
+              selectionRef.current = selection;
+            }}
             readOnly={isReadOnly}
           >
             {isReadOnly ? (
@@ -346,6 +364,15 @@ function ComposeContent({ navigation, route, existing, restored }: ComposeConten
               canSave={draft.canSave}
               recordingDurationMs={media.recordingDurationMs}
               recordingLevels={media.recordingLevels}
+              dictation={{
+                phase: dictation.phase,
+                hint: dictation.hint,
+                durationMs: dictation.durationMs,
+                levels: dictation.levels,
+                locked: plusStatus !== "active",
+              }}
+              onDictateBegin={() => void dictation.begin()}
+              onDictateEnd={dictation.end}
               onPickImage={async () => {
                 await media.pickImage();
                 keepFocus();

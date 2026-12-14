@@ -7,6 +7,12 @@ import {
   transcribeAudio,
 } from "@/services/transcription/transcription";
 import { reportError } from "@/shared/utils/devLog";
+import {
+  alertModelMissing,
+  alertPaywallFailed,
+  alertPurchasesUnavailable,
+  alertTranscriptionFailed,
+} from "./transcriptionAlerts";
 
 /**
  * Turns a voice note into text on the device and gives the text to `onText`.
@@ -32,11 +38,11 @@ export function useVoiceTranscription({
         access = await unlockPlus({ source: "voice_note" });
       } catch (error) {
         reportError("transcription:paywall", error);
-        Alert.alert("Couldn’t open OpenLog+", "Check your connection and try again.");
+        alertPaywallFailed();
         return;
       }
       if (access === "unavailable") {
-        Alert.alert("OpenLog+ is not available", "This version of the app cannot make purchases.");
+        alertPurchasesUnavailable();
         return;
       }
       if (access === "dismissed") return;
@@ -51,19 +57,12 @@ export function useVoiceTranscription({
       else Alert.alert("No speech found", "This voice note has no words to write down.");
     } catch (error) {
       if (error instanceof TranscriptionModelMissingError) {
-        Alert.alert(
-          "Download the voice model",
-          "Transcription runs on this phone. Download the voice model once to use it.",
-          [
-            { text: "Not now", style: "cancel" },
-            { text: "Open settings", onPress: onModelMissing },
-          ]
-        );
+        alertModelMissing(onModelMissing);
         return;
       }
       reportError("transcription:transcribe", error);
       analytics.capture("voice_note_transcription_failed");
-      Alert.alert("Couldn’t transcribe", "Try again. If it fails again, restart the app.");
+      alertTranscriptionFailed();
     } finally {
       busyRef.current = false;
       setTranscribing(null);

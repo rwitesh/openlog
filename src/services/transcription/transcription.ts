@@ -1,10 +1,16 @@
 import { fileModelPath } from "react-native-sherpa-onnx";
 import { decodeAudioFileToFloatSamples } from "react-native-sherpa-onnx/audio";
 import { createSTT } from "react-native-sherpa-onnx/stt";
+import type { TranscriptionModel } from "./catalog";
 import { getActiveTranscriptionModel, modelDir } from "./model";
 import { splitAtPauses } from "./segments";
 
 const SAMPLE_RATE = 16_000;
+
+/** How long a warm model stays in memory after its last use. */
+const WARM_IDLE_MS = 60_000;
+
+type Engine = Awaited<ReturnType<typeof createSTT>>;
 
 export class TranscriptionModelMissingError extends Error {
   constructor() {
@@ -17,26 +23,8 @@ function toFilePath(uri: string): string {
   return uri.startsWith("file://") ? decodeURIComponent(uri.slice("file://".length)) : uri;
 }
 
-/**
- * Transcribes a voice note on the device. Audio never leaves the phone.
- * Resolves to an empty string when the note holds no speech.
- */
-export async function transcribeAudio({
-  uri,
-  onProgress,
-}: {
-  uri: string;
-  onProgress?: (fraction: number) => void;
-}): Promise<string> {
-  const model = await getActiveTranscriptionModel();
-  if (!model) throw new TranscriptionModelMissingError();
-
-  const { samples, sampleRate } = await decodeAudioFileToFloatSamples(toFilePath(uri), SAMPLE_RATE);
-  const ranges = splitAtPauses({ samples, sampleRate, maxSeconds: model.maxSegmentSeconds });
-  if (ranges.length === 0) return "";
-
-  // A model takes about 1 GB of memory, so it is loaded for each request and released after.
-  const engine = await createSTT({
+function loadEngine(model: TranscriptionModel): Promise<Engine> {
+  return createSTT({
     modelPath: fileModelPath(modelDir(model)),
     modelType: model.engine,
     preferInt8: true,
@@ -44,16 +32,118 @@ export async function transcribeAudio({
     // An empty language lets Whisper find the spoken language itself. Other models ignore this.
     modelOptions: { whisper: { language: "", task: "transcribe" } },
   });
-  try {
-    const parts: string[] = [];
-    for (const [index, { start, end }] of ranges.entries()) {
-      const result = await engine.transcribeSamples(samples.slice(start, end), sampleRate);
-      const text = result.text.trim();
-      if (text) parts.push(text);
-      onProgress?.((index + 1) / ranges.length);
+}
+
+/*
+ * A model takes about 1 GB of memory, so a voice note loads it for one request and releases it
+ * after. Dictation keeps it "warm" between short clips instead, so a clip does not wait for the
+ * model to load. A warm model is released after a minute without use, or when dictation ends.
+ */
+let warm: {
+  modelId: string;
+  engine: Promise<Engine>;
+  timer?: ReturnType<typeof setTimeout>;
+} | null = null;
+
+/** Transcriptions run one at a time, so two never share an engine or hold two models. */
+let queue: Promise<unknown> = Promise.resolve();
+
+function serial<T>(task: () => Promise<T>): Promise<T> {
+  const run = queue.then(task, task);
+  queue = run.catch(() => {});
+  return run;
+}
+
+/** The warm engine for `model`, loading it if needed. A failed load leaves the slot empty. */
+function ensureWarm(model: TranscriptionModel): Promise<Engine> {
+  if (warm?.modelId === model.id) return warm.engine;
+  const slot = { modelId: model.id, engine: loadEngine(model) };
+  warm = slot;
+  slot.engine.catch(() => {
+    if (warm === slot) warm = null;
+  });
+  return slot.engine;
+}
+
+function scheduleRelease() {
+  if (!warm) return;
+  clearTimeout(warm.timer);
+  warm.timer = setTimeout(() => void releaseTranscriber(), WARM_IDLE_MS);
+}
+
+async function dropWarm() {
+  if (!warm) return;
+  const { engine, timer } = warm;
+  clearTimeout(timer);
+  warm = null;
+  await engine.then((loaded) => loaded.destroy()).catch(() => {});
+}
+
+/** Starts loading the active model in the background, so the next clip starts at once. */
+export function warmTranscriber(): void {
+  void serial(async () => {
+    const model = await getActiveTranscriptionModel();
+    if (!model) return;
+    if (warm && warm.modelId !== model.id) await dropWarm();
+    void ensureWarm(model);
+    scheduleRelease();
+  });
+}
+
+/** Frees a warm model now. */
+export function releaseTranscriber(): Promise<void> {
+  return serial(dropWarm);
+}
+
+/**
+ * Transcribes a voice note on the device. Audio never leaves the phone.
+ * Resolves to an empty string when the note holds no speech.
+ * With `keepWarm`, the model stays loaded for the next clip, as `warmTranscriber` does.
+ */
+export function transcribeAudio({
+  uri,
+  onProgress,
+  keepWarm = false,
+}: {
+  uri: string;
+  onProgress?: (fraction: number) => void;
+  keepWarm?: boolean;
+}): Promise<string> {
+  return serial(async () => {
+    const model = await getActiveTranscriptionModel();
+    if (!model) throw new TranscriptionModelMissingError();
+
+    const { samples, sampleRate } = await decodeAudioFileToFloatSamples(
+      toFilePath(uri),
+      SAMPLE_RATE
+    );
+    const ranges = splitAtPauses({ samples, sampleRate, maxSeconds: model.maxSegmentSeconds });
+    if (ranges.length === 0) {
+      scheduleRelease();
+      return "";
     }
-    return parts.join(" ");
-  } finally {
-    await engine.destroy();
-  }
+
+    // A warm engine of another model is released first, so two models are never in memory.
+    if (warm && warm.modelId !== model.id) await dropWarm();
+    const shared = keepWarm || warm?.modelId === model.id;
+    let engine: Engine | undefined;
+    try {
+      engine = shared ? await ensureWarm(model) : await loadEngine(model);
+      const parts: string[] = [];
+      for (const [index, { start, end }] of ranges.entries()) {
+        const result = await engine.transcribeSamples(samples.slice(start, end), sampleRate);
+        const text = result.text.trim();
+        if (text) parts.push(text);
+        onProgress?.((index + 1) / ranges.length);
+      }
+      return parts.join(" ");
+    } catch (error) {
+      // A broken engine is not kept for the next clip.
+      if (shared) await dropWarm();
+      throw error;
+    } finally {
+      if (!shared) await engine?.destroy();
+      else scheduleRelease();
+    }
+  });
 }
