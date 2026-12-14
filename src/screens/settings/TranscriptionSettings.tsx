@@ -1,3 +1,4 @@
+import Feather from "@expo/vector-icons/Feather";
 import { ActivityIndicator, Alert, Pressable, StyleSheet, View } from "react-native";
 import { analytics } from "@/config/analytics";
 import {
@@ -8,30 +9,36 @@ import {
 } from "@/modules/settings";
 import { managePlus, restorePlus, unlockPlus, usePlusStatus } from "@/services/purchases/purchases";
 import {
+  formatModelSize,
+  TRANSCRIPTION_MODELS,
+  type TranscriptionModel,
+} from "@/services/transcription/catalog";
+import {
   downloadTranscriptionModel,
-  type ModelState,
+  type ModelStatus,
   removeTranscriptionModel,
+  setActiveTranscriptionModel,
   stopTranscriptionModelDownload,
-  TRANSCRIPTION_MODEL_LABEL,
-  TRANSCRIPTION_MODEL_SIZE_LABEL,
-  useTranscriptionModelState,
-} from "@/services/transcription/transcription";
+  useTranscriptionModels,
+} from "@/services/transcription/model";
 import { ThemedText } from "@/shared/components/ThemedText";
 import { reportError } from "@/shared/utils/devLog";
 import { press, radius, space, typography, useTheme } from "@/theme";
 
-function modelSubtitle(state: ModelState): string {
+const LICENSES = TRANSCRIPTION_MODELS.map(
+  (model) => `${model.name} by ${model.maker} (${model.license})`
+).join(", ");
+
+function modelSubtitle(model: TranscriptionModel, state: ModelStatus): string {
   switch (state.status) {
-    case "checking":
-      return "Checking";
     case "missing":
-      return `Download once · ${TRANSCRIPTION_MODEL_SIZE_LABEL}`;
+      return `${model.summary} · ${formatModelSize(model)}`;
     case "downloading":
-      return `Downloading ${state.percent}%`;
+      return `Downloading ${state.percent}% of ${formatModelSize(model)}`;
     case "verifying":
       return "Checking the download";
     case "ready":
-      return "Ready on this phone";
+      return model.summary;
     case "failed":
       return "Download failed. Tap to try again.";
   }
@@ -74,29 +81,103 @@ export function TranscriptionSettingsScreen() {
   const { colors } = useTheme().theme;
   const plusStatus = usePlusStatus();
   const hasPlus = plusStatus === "active";
-  const modelState = useTranscriptionModelState();
+  const { activeId, statuses } = useTranscriptionModels();
+  const downloadingId = TRANSCRIPTION_MODELS.find((model) => {
+    const { status } = statuses[model.id];
+    return status === "downloading" || status === "verifying";
+  })?.id;
 
-  const handleModelPress = async () => {
-    if (modelState.status === "ready") {
-      confirmDestructive(
-        "Remove voice model?",
-        "This frees about 670 MB of storage. Download it again to transcribe voice notes.",
-        "Remove",
-        async () => {
-          try {
-            await removeTranscriptionModel();
-          } catch (error) {
-            reportError("transcription:removeModel", error);
-            Alert.alert("Couldn’t remove", "Try again.");
-          }
+  const confirmRemove = (model: TranscriptionModel) => {
+    confirmDestructive(
+      `Remove ${model.name}?`,
+      `This frees ${formatModelSize(model)} of storage. Download it again to use it.`,
+      "Remove",
+      async () => {
+        try {
+          await removeTranscriptionModel(model.id);
+        } catch (error) {
+          reportError("transcription:removeModel", error);
+          Alert.alert("Couldn’t remove", "Try again.");
         }
+      }
+    );
+  };
+
+  const handleModelPress = async (model: TranscriptionModel) => {
+    const { status } = statuses[model.id];
+    if (status === "ready") {
+      const isActive = model.id === activeId;
+      Alert.alert(
+        model.name,
+        isActive
+          ? `Transcribes your voice notes. It uses ${formatModelSize(model)} on this phone.`
+          : `On this phone · ${formatModelSize(model)}`,
+        [
+          ...(isActive
+            ? []
+            : [
+                {
+                  text: "Use for transcription",
+                  onPress: () => {
+                    setActiveTranscriptionModel(model.id).catch((error) =>
+                      reportError("transcription:setActiveModel", error)
+                    );
+                  },
+                },
+              ]),
+          { text: "Remove", style: "destructive", onPress: () => confirmRemove(model) },
+          { text: "Cancel", style: "cancel" },
+        ]
       );
       return;
     }
-    if (modelState.status !== "missing" && modelState.status !== "failed") return;
+    if (status !== "missing" && status !== "failed") return;
+    if (downloadingId) {
+      Alert.alert("One download at a time", "Wait for the other model to finish, or stop it.");
+      return;
+    }
     if (!hasPlus && !(await openPaywall())) return;
-    analytics.capture("voice_model_download_started");
-    await downloadTranscriptionModel();
+    analytics.capture("voice_model_download_started", { model: model.id });
+    await downloadTranscriptionModel(model.id);
+  };
+
+  const modelBadge = (model: TranscriptionModel) => {
+    const { status } = statuses[model.id];
+    if (status === "downloading" || status === "verifying") {
+      return (
+        <View style={styles.badgeRow}>
+          <ActivityIndicator size="small" color={colors.marker} />
+          {status === "downloading" ? (
+            <Pressable
+              onPress={stopTranscriptionModelDownload}
+              hitSlop={8}
+              style={({ pressed }) => pressed && press}
+              accessibilityRole="button"
+              accessibilityLabel={`Stop downloading ${model.name}`}
+            >
+              <ThemedText weight="medium" style={{ color: colors.marker }}>
+                Stop
+              </ThemedText>
+            </Pressable>
+          ) : null}
+        </View>
+      );
+    }
+    if (status === "ready" && model.id === activeId) {
+      return (
+        <View
+          style={[styles.activePill, { borderColor: colors.success }]}
+          accessibilityLabel="In use"
+        >
+          <View style={[styles.activeDot, { backgroundColor: colors.success }]} />
+          <ThemedText weight="medium" style={[styles.activeText, { color: colors.success }]}>
+            In use
+          </ThemedText>
+        </View>
+      );
+    }
+    if (status === "ready") return null;
+    return <Feather name="download" size={18} color={colors.textTertiary} />;
   };
 
   return (
@@ -131,35 +212,22 @@ export function TranscriptionSettingsScreen() {
         </View>
       )}
 
-      <SettingsGroup label="VOICE MODEL">
-        <SettingsRow
-          icon="mic"
-          title={TRANSCRIPTION_MODEL_LABEL}
-          subtitle={modelSubtitle(modelState)}
-          badge={
-            modelState.status === "downloading" ? (
-              <View style={styles.inFlightRow}>
-                <ActivityIndicator size="small" color={colors.marker} />
-                <Pressable
-                  onPress={stopTranscriptionModelDownload}
-                  hitSlop={8}
-                  style={({ pressed }) => pressed && press}
-                  accessibilityRole="button"
-                  accessibilityLabel="Stop download"
-                >
-                  <ThemedText weight="medium" style={{ color: colors.marker }}>
-                    Stop
-                  </ThemedText>
-                </Pressable>
-              </View>
-            ) : undefined
-          }
-          onPress={() => void handleModelPress()}
-          showChevron={false}
-        />
+      <SettingsGroup label="VOICE MODELS">
+        {TRANSCRIPTION_MODELS.map((model) => (
+          <SettingsRow
+            key={model.id}
+            icon="mic"
+            title={model.name}
+            subtitle={modelSubtitle(model, statuses[model.id])}
+            badge={modelBadge(model)}
+            onPress={() => void handleModelPress(model)}
+            showChevron={false}
+            accessibilityLabel={`${model.name} by ${model.maker}, ${modelSubtitle(model, statuses[model.id])}${model.id === activeId ? ", in use" : ""}`}
+          />
+        ))}
         <ThemedText style={[typography.caption, styles.caption, { color: colors.textSecondary }]}>
-          Transcription runs on this phone, so your voice notes are never uploaded. The model reads
-          25 European languages, including English. NVIDIA made it available under CC BY 4.0.
+          Transcription runs on this phone, so your voice notes are never uploaded. Each model
+          downloads once and is checked before use. {LICENSES}.
         </ThemedText>
       </SettingsGroup>
 
@@ -204,11 +272,22 @@ const styles = StyleSheet.create({
     borderRadius: radius.sm,
   },
   introButtonText: { color: "#FFFFFF" },
-  inFlightRow: {
+  badgeRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: space.sm,
   },
+  activePill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: space.sm,
+    paddingVertical: 3,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  activeDot: { width: 7, height: 7, borderRadius: 4 },
+  activeText: { fontSize: 12, lineHeight: 16 },
   caption: {
     paddingHorizontal: space.xs,
   },

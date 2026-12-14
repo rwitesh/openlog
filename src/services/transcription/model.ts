@@ -4,6 +4,7 @@ import {
   hash,
   mkdir,
   moveFile,
+  readFile,
   unlink,
   writeFile,
 } from "@dr.pogodin/react-native-fs";
@@ -16,84 +17,92 @@ import {
 } from "@kesha-antonov/react-native-background-downloader";
 import { useSyncExternalStore } from "react";
 import { reportError } from "@/shared/utils/devLog";
+import {
+  findTranscriptionModel,
+  type ModelFile,
+  modelBytes,
+  modelFileUrl,
+  TRANSCRIPTION_MODELS,
+  type TranscriptionModel,
+} from "./catalog";
 
-/**
- * NVIDIA Parakeet TDT 0.6B v3, int8, as converted for sherpa-onnx by its author (CC-BY-4.0).
- * The files come from one commit of the Hugging Face repository, so they cannot change after
- * this code ships. Each file must match its SHA-256 before the app uses it.
- */
-const REPOSITORY = "csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8";
-const REVISION = "47ae16ffe8296c615b38407145d645adf5f9e8c0";
-const MODEL_FILES = [
-  {
-    name: "encoder.int8.onnx",
-    bytes: 653_312_901,
-    sha256: "269c3819b33395c9a85b68afa6378d76cb52ccb2f38cb9e657285c23e0a1ebe8",
-  },
-  {
-    name: "decoder.int8.onnx",
-    bytes: 11_845_274,
-    sha256: "0222a86147299d4dee90edf95b6d13827edb42ad8b7c9cf0b2582f030937c0b5",
-  },
-  {
-    name: "joiner.int8.onnx",
-    bytes: 6_355_277,
-    sha256: "cbd02f3696e9944970111fb439d9c3fd365a80374565f13f2b9c7007d253fc98",
-  },
-  {
-    name: "tokens.txt",
-    bytes: 93_939,
-    sha256: "d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d",
-  },
-] as const;
-type ModelFile = (typeof MODEL_FILES)[number];
-
-const TOTAL_BYTES = MODEL_FILES.reduce((total, file) => total + file.bytes, 0);
-
-export const TRANSCRIPTION_MODEL_LABEL = "Parakeet TDT 0.6B v3 by NVIDIA";
-export const TRANSCRIPTION_MODEL_SIZE_LABEL = "About 670 MB";
-
-/** The folder name holds the revision, so files of two revisions never mix. */
-export const TRANSCRIPTION_MODEL_DIR = `${DocumentDirectoryPath}/transcription/parakeet-tdt-0.6b-v3-int8-${REVISION.slice(0, 8)}`;
-/** Written last, after every file matched its checksum. */
-const READY_MARKER = `${TRANSCRIPTION_MODEL_DIR}/.ready`;
+/** Every model has its own folder here. The folder name holds the revision, so versions never mix. */
+const MODELS_ROOT = `${DocumentDirectoryPath}/transcription`;
+/** Holds the ID of the model that transcribes. It is kept on the phone, as the files are. */
+const ACTIVE_MODEL_FILE = `${MODELS_ROOT}/active_model`;
 const TASK_ID_PREFIX = "transcription-model:";
 
-export type ModelState =
-  | { status: "checking" }
+export function modelDir(model: TranscriptionModel): string {
+  return `${MODELS_ROOT}/${model.id}-${model.revision.slice(0, 8)}`;
+}
+
+/** Written last, after every file of the model matched its checksum. */
+function readyMarker(model: TranscriptionModel): string {
+  return `${modelDir(model)}/.ready`;
+}
+
+function taskId(model: TranscriptionModel, file: ModelFile): string {
+  return `${TASK_ID_PREFIX}${model.id}:${model.revision}:${file.name}`;
+}
+
+export type ModelStatus =
   | { status: "missing" }
   | { status: "downloading"; percent: number }
   | { status: "verifying" }
   | { status: "ready" }
   | { status: "failed" };
 
+export interface ModelsState {
+  /** False until the files on the phone were read once. */
+  loaded: boolean;
+  /** The model that transcribes. It is always a ready model, or null when none is ready. */
+  activeId: string | null;
+  statuses: Readonly<Record<string, ModelStatus>>;
+}
+
 // Module state, so a download keeps going when the screen that started it closes.
-let modelState: ModelState = { status: "checking" };
-let downloadRunning = false;
+let state: ModelsState = {
+  loaded: false,
+  activeId: null,
+  statuses: Object.fromEntries(
+    TRANSCRIPTION_MODELS.map((model) => [model.id, { status: "missing" }])
+  ),
+};
+let loading: Promise<void> | null = null;
+/** Only one model downloads at a time, so it gets the whole connection. */
+let downloadingId: string | null = null;
+let stopRequested = false;
 /** Stops each file download that is running. */
 const stopFileDownloads = new Set<() => void>();
-let stopRequested = false;
 let downloaderConfigured = false;
 const listeners = new Set<() => void>();
 
-function setModelState(next: ModelState) {
-  modelState = next;
+function update(next: Partial<ModelsState>) {
+  state = { ...state, ...next };
   for (const listener of listeners) listener();
 }
 
-class DownloadStoppedError extends Error {
-  constructor() {
-    super("The model download was stopped.");
-    this.name = "DownloadStoppedError";
+function setStatus(model: TranscriptionModel, status: ModelStatus) {
+  update({ statuses: { ...state.statuses, [model.id]: status } });
+}
+
+function isReady(id: string | null): boolean {
+  return id !== null && state.statuses[id]?.status === "ready";
+}
+
+async function saveActiveModel(id: string | null) {
+  update({ activeId: id });
+  if (id === null) {
+    if (await exists(ACTIVE_MODEL_FILE)) await unlink(ACTIVE_MODEL_FILE);
+    return;
   }
+  await mkdir(MODELS_ROOT);
+  await writeFile(ACTIVE_MODEL_FILE, id, "utf8");
 }
 
-function taskId(file: ModelFile): string {
-  return `${TASK_ID_PREFIX}${REVISION}:${file.name}`;
-}
-
-function fileUrl(file: ModelFile): string {
-  return `https://huggingface.co/${REPOSITORY}/resolve/${REVISION}/${file.name}`;
+/** The first ready model in catalog order, for when the active model is gone. */
+function firstReadyId(): string | null {
+  return TRANSCRIPTION_MODELS.find((model) => isReady(model.id))?.id ?? null;
 }
 
 function configureDownloader() {
@@ -113,12 +122,16 @@ function configureDownloader() {
   });
 }
 
-export async function isTranscriptionModelReady(): Promise<boolean> {
-  return exists(READY_MARKER);
+class DownloadStoppedError extends Error {
+  constructor() {
+    super("The model download was stopped.");
+    this.name = "DownloadStoppedError";
+  }
 }
 
 /** Downloads one file to a temporary path. It resolves when the file is complete. */
 function downloadFile(
+  model: TranscriptionModel,
   file: ModelFile,
   partPath: string,
   running: DownloadTask | undefined,
@@ -132,7 +145,11 @@ function downloadFile(
     }
     const task =
       running ??
-      createDownloadTask({ id: taskId(file), url: fileUrl(file), destination: partPath });
+      createDownloadTask({
+        id: taskId(model, file),
+        url: modelFileUrl(model, file),
+        destination: partPath,
+      });
     const stop = () => {
       task.stop().catch(() => {});
       reject(new DownloadStoppedError());
@@ -166,37 +183,41 @@ async function verifyAndPlace(file: ModelFile, partPath: string, targetPath: str
 }
 
 /**
- * Downloads the model, or joins a download that is already running. Files that are already in
+ * Downloads a model, or joins its download when one is already running. Files that are already in
  * place were checked before they were moved, so they are not downloaded again.
  */
-export async function downloadTranscriptionModel(): Promise<void> {
-  if (downloadRunning) return;
-  downloadRunning = true;
+export async function downloadTranscriptionModel(id: string): Promise<void> {
+  const model = findTranscriptionModel(id);
+  if (!model || downloadingId !== null) return;
+  downloadingId = model.id;
   stopRequested = false;
   configureDownloader();
-  setModelState({ status: "downloading", percent: 0 });
+  setStatus(model, { status: "downloading", percent: 0 });
 
+  const totalBytes = modelBytes(model);
   const received = new Map<string, number>();
   const report = () => {
     let bytes = 0;
     for (const value of received.values()) bytes += value;
     // The last step checks the large encoder file, which takes a few seconds.
-    setModelState(
-      bytes >= TOTAL_BYTES
+    setStatus(
+      model,
+      bytes >= totalBytes
         ? { status: "verifying" }
-        : { status: "downloading", percent: Math.floor((bytes / TOTAL_BYTES) * 100) }
+        : { status: "downloading", percent: Math.floor((bytes / totalBytes) * 100) }
     );
   };
 
   const fetchFile = async (file: ModelFile, runningTasks: DownloadTask[]) => {
-    const targetPath = `${TRANSCRIPTION_MODEL_DIR}/${file.name}`;
+    const targetPath = `${modelDir(model)}/${file.name}`;
     if (!(await exists(targetPath))) {
-      const partPath = `${targetPath}.part`;
       // A failed or stopped task cannot be continued, so a new one replaces it.
       const running = runningTasks.find(
-        (task) => task.id === taskId(file) && task.state !== "FAILED" && task.state !== "STOPPED"
+        (task) =>
+          task.id === taskId(model, file) && task.state !== "FAILED" && task.state !== "STOPPED"
       );
-      await downloadFile(file, partPath, running, (bytes) => {
+      const partPath = `${targetPath}.part`;
+      await downloadFile(model, file, partPath, running, (bytes) => {
         received.set(file.name, bytes);
         report();
       });
@@ -207,26 +228,26 @@ export async function downloadTranscriptionModel(): Promise<void> {
   };
 
   try {
-    await mkdir(TRANSCRIPTION_MODEL_DIR);
+    await mkdir(modelDir(model));
     const runningTasks = await getExistingDownloadTasks();
     // All files download at the same time. Android keeps the download service, and with it the
     // network, only while a download runs, so files started one after another can fail when the
-    // app is in the background.
-    // The first failure stops the other files in the catch block below.
-    await Promise.all(MODEL_FILES.map((file) => fetchFile(file, runningTasks)));
-    await writeFile(READY_MARKER, REVISION, "utf8");
-    setModelState({ status: "ready" });
+    // app is in the background. The first failure stops the other files in the catch block.
+    await Promise.all(model.files.map((file) => fetchFile(file, runningTasks)));
+    await writeFile(readyMarker(model), model.revision, "utf8");
+    setStatus(model, { status: "ready" });
+    if (!isReady(state.activeId)) await saveActiveModel(model.id);
   } catch (error) {
     for (const stop of stopFileDownloads) stop();
     if (stopRequested || error instanceof DownloadStoppedError) {
-      setModelState({ status: "missing" });
+      setStatus(model, { status: "missing" });
       return;
     }
     reportError("transcription:download", error);
-    setModelState({ status: "failed" });
+    setStatus(model, { status: "failed" });
   } finally {
     stopFileDownloads.clear();
-    downloadRunning = false;
+    downloadingId = null;
   }
 }
 
@@ -235,39 +256,68 @@ export function stopTranscriptionModelDownload(): void {
   for (const stop of stopFileDownloads) stop();
 }
 
-export async function removeTranscriptionModel(): Promise<void> {
-  stopTranscriptionModelDownload();
-  if (await exists(TRANSCRIPTION_MODEL_DIR)) await unlink(TRANSCRIPTION_MODEL_DIR);
-  setModelState({ status: "missing" });
+export async function setActiveTranscriptionModel(id: string): Promise<void> {
+  if (isReady(id)) await saveActiveModel(id);
 }
 
-/** Reads the state once: ready, or a download that kept running while the app was closed. */
-async function loadModelState() {
-  if (await isTranscriptionModelReady()) {
-    setModelState({ status: "ready" });
-    return;
-  }
-  const runningTasks = await getExistingDownloadTasks();
-  if (runningTasks.some((task) => task.id.startsWith(`${TASK_ID_PREFIX}${REVISION}:`))) {
-    void downloadTranscriptionModel();
-    return;
-  }
-  setModelState({ status: "missing" });
+export async function removeTranscriptionModel(id: string): Promise<void> {
+  const model = findTranscriptionModel(id);
+  if (!model) return;
+  if (downloadingId === model.id) stopTranscriptionModelDownload();
+  if (await exists(modelDir(model))) await unlink(modelDir(model));
+  setStatus(model, { status: "missing" });
+  if (state.activeId === model.id) await saveActiveModel(firstReadyId());
+}
+
+/** Reads the models on the phone once, and joins a download that kept running while the app was closed. */
+function loadModels(): Promise<void> {
+  loading ??= (async () => {
+    const statuses: Record<string, ModelStatus> = {};
+    for (const model of TRANSCRIPTION_MODELS) {
+      statuses[model.id] = { status: (await exists(readyMarker(model))) ? "ready" : "missing" };
+    }
+    update({ statuses });
+
+    const savedId = (await exists(ACTIVE_MODEL_FILE))
+      ? (await readFile(ACTIVE_MODEL_FILE, "utf8")).trim()
+      : null;
+    const activeId = isReady(savedId) ? savedId : firstReadyId();
+    if (activeId !== savedId) await saveActiveModel(activeId);
+    update({ loaded: true, activeId });
+
+    const runningTasks = await getExistingDownloadTasks();
+    const running = TRANSCRIPTION_MODELS.find(
+      (model) =>
+        statuses[model.id].status !== "ready" &&
+        runningTasks.some(
+          (task) =>
+            task.id.startsWith(`${TASK_ID_PREFIX}${model.id}:`) &&
+            task.state !== "FAILED" &&
+            task.state !== "STOPPED"
+        )
+    );
+    if (running) void downloadTranscriptionModel(running.id);
+  })().catch((error) => {
+    reportError("transcription:loadModels", error);
+    update({ loaded: true });
+  });
+  return loading;
+}
+
+/** The model that transcribes, or null when no model is ready on the phone. */
+export async function getActiveTranscriptionModel(): Promise<TranscriptionModel | null> {
+  await loadModels();
+  return isReady(state.activeId) ? (findTranscriptionModel(state.activeId ?? "") ?? null) : null;
 }
 
 function subscribe(listener: () => void) {
   listeners.add(listener);
-  if (modelState.status === "checking") {
-    loadModelState().catch((error) => {
-      reportError("transcription:modelStatus", error);
-      if (modelState.status === "checking") setModelState({ status: "missing" });
-    });
-  }
+  void loadModels();
   return () => {
     listeners.delete(listener);
   };
 }
 
-export function useTranscriptionModelState(): ModelState {
-  return useSyncExternalStore(subscribe, () => modelState);
+export function useTranscriptionModels(): ModelsState {
+  return useSyncExternalStore(subscribe, () => state);
 }

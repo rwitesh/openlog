@@ -1,22 +1,10 @@
 import { fileModelPath } from "react-native-sherpa-onnx";
 import { decodeAudioFileToFloatSamples } from "react-native-sherpa-onnx/audio";
 import { createSTT } from "react-native-sherpa-onnx/stt";
-import { isTranscriptionModelReady, TRANSCRIPTION_MODEL_DIR } from "./model";
+import { getActiveTranscriptionModel, modelDir } from "./model";
 import { splitAtPauses } from "./segments";
 
-export {
-  downloadTranscriptionModel,
-  type ModelState,
-  removeTranscriptionModel,
-  stopTranscriptionModelDownload,
-  TRANSCRIPTION_MODEL_LABEL,
-  TRANSCRIPTION_MODEL_SIZE_LABEL,
-  useTranscriptionModelState,
-} from "./model";
-
 const SAMPLE_RATE = 16_000;
-/** Shorter segments keep memory use low on phones with little RAM. */
-const MAX_SEGMENT_SECONDS = 60;
 
 export class TranscriptionModelMissingError extends Error {
   constructor() {
@@ -40,18 +28,21 @@ export async function transcribeAudio({
   uri: string;
   onProgress?: (fraction: number) => void;
 }): Promise<string> {
-  if (!(await isTranscriptionModelReady())) throw new TranscriptionModelMissingError();
+  const model = await getActiveTranscriptionModel();
+  if (!model) throw new TranscriptionModelMissingError();
 
   const { samples, sampleRate } = await decodeAudioFileToFloatSamples(toFilePath(uri), SAMPLE_RATE);
-  const ranges = splitAtPauses({ samples, sampleRate, maxSeconds: MAX_SEGMENT_SECONDS });
+  const ranges = splitAtPauses({ samples, sampleRate, maxSeconds: model.maxSegmentSeconds });
   if (ranges.length === 0) return "";
 
-  // The model takes about 700 MB of memory, so it is loaded for each request and released after.
+  // A model takes about 1 GB of memory, so it is loaded for each request and released after.
   const engine = await createSTT({
-    modelPath: fileModelPath(TRANSCRIPTION_MODEL_DIR),
-    modelType: "nemo_transducer",
+    modelPath: fileModelPath(modelDir(model)),
+    modelType: model.engine,
     preferInt8: true,
     numThreads: 4,
+    // An empty language lets Whisper find the spoken language itself. Other models ignore this.
+    modelOptions: { whisper: { language: "", task: "transcribe" } },
   });
   try {
     const parts: string[] = [];
