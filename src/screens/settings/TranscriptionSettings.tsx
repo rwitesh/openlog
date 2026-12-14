@@ -28,6 +28,8 @@ function modelSubtitle(state: ModelState): string {
       return `Download once · ${TRANSCRIPTION_MODEL_SIZE_LABEL}`;
     case "downloading":
       return `Downloading ${state.percent}%`;
+    case "verifying":
+      return "Checking the download";
     case "ready":
       return "Ready on this phone";
     case "failed":
@@ -78,7 +80,7 @@ export function TranscriptionSettingsScreen() {
     if (modelState.status === "ready") {
       confirmDestructive(
         "Remove voice model?",
-        "This frees about 640 MB of storage. Download it again to transcribe voice notes.",
+        "This frees about 670 MB of storage. Download it again to transcribe voice notes.",
         "Remove",
         async () => {
           try {

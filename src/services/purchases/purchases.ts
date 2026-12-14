@@ -1,12 +1,12 @@
 import { useSyncExternalStore } from "react";
 import { Platform } from "react-native";
 import Purchases, { type CustomerInfo, LOG_LEVEL } from "react-native-purchases";
-import RevenueCatUI, { PAYWALL_RESULT } from "react-native-purchases-ui";
+import RevenueCatUI from "react-native-purchases-ui";
 import { analytics } from "@/config/analytics";
 import { reportError } from "@/shared/utils/devLog";
 
 /** The RevenueCat entitlement that OpenLog+ grants. It must match the dashboard identifier. */
-export const PLUS_ENTITLEMENT = "plus";
+export const PLUS_ENTITLEMENT = "openlog_pro";
 
 // Public SDK keys are safe in the bundle. A build without a key runs with purchases off.
 const apiKey = Platform.select({
@@ -21,11 +21,14 @@ let configured = false;
 let status: PlusStatus = "unknown";
 const listeners = new Set<() => void>();
 
-function applyCustomerInfo(info: CustomerInfo) {
+/** Stores the entitlement from RevenueCat and returns whether OpenLog+ is active. */
+function applyCustomerInfo(info: CustomerInfo): boolean {
   const next = info.entitlements.active[PLUS_ENTITLEMENT] !== undefined ? "active" : "inactive";
-  if (next === status) return;
-  status = next;
-  for (const listener of listeners) listener();
+  if (next !== status) {
+    status = next;
+    for (const listener of listeners) listener();
+  }
+  return next === "active";
 }
 
 /** Configures the SDK once per process. Returns false when this build has no key. */
@@ -71,13 +74,11 @@ export async function unlockPlus({
   if (!configurePurchases()) return "unavailable";
   if (status === "active") return "unlocked";
   analytics.capture("paywall_opened", { source });
-  const result = await RevenueCatUI.presentPaywallIfNeeded({
+  await RevenueCatUI.presentPaywallIfNeeded({
     requiredEntitlementIdentifier: PLUS_ENTITLEMENT,
   });
-  const unlocked =
-    result === PAYWALL_RESULT.NOT_PRESENTED ||
-    result === PAYWALL_RESULT.PURCHASED ||
-    result === PAYWALL_RESULT.RESTORED;
+  // A finished purchase does not prove access: the product must grant the plus entitlement.
+  const unlocked = applyCustomerInfo(await Purchases.getCustomerInfo());
   analytics.capture(unlocked ? "paywall_unlocked" : "paywall_dismissed", { source });
   return unlocked ? "unlocked" : "dismissed";
 }
@@ -85,9 +86,7 @@ export async function unlockPlus({
 /** Restores earlier purchases. Call this only from a user action. */
 export async function restorePlus(): Promise<boolean> {
   if (!configurePurchases()) return false;
-  const info = await Purchases.restorePurchases();
-  applyCustomerInfo(info);
-  return status === "active";
+  return applyCustomerInfo(await Purchases.restorePurchases());
 }
 
 /** Opens the RevenueCat Customer Center to manage or cancel the subscription. */

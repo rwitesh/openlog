@@ -4,7 +4,7 @@
   "author": "Rwitesh Bera",
   "main": "index.ts",
   "dependencies": {
-    "@dr.pogodin/react-native-fs": "^2.41.0",
+    "@dr.pogodin/react-native-fs": "2.40.4",
     "@expo-google-fonts/source-sans-3": "^0.4.1",
     "@expo/vector-icons": "^15.0.2",
     "@kesha-antonov/react-native-background-downloader": "^4.8.0",
@@ -59,12 +59,12 @@
     "typescript": "~6.0.3"
   },
   "scripts": {
-    "start": "expo start --dev-client",
-    "start:clear": "expo start --dev-client --clear",
-    "android": "expo run:android",
-    "android:device": "expo run:android --device",
-    "android:clean": "expo run:android --no-build-cache",
-    "android:metro": "expo start --dev-client --android",
+    "start": "APP_VARIANT=development expo start --dev-client",
+    "start:clear": "APP_VARIANT=development expo start --dev-client --clear",
+    "android": "APP_VARIANT=development expo run:android",
+    "android:device": "APP_VARIANT=development expo run:android --device",
+    "android:clean": "APP_VARIANT=development expo run:android --no-build-cache",
+    "android:metro": "APP_VARIANT=development expo start --dev-client --android",
     "adb:devices": "adb devices -l",
     "adb:reverse": "adb reverse tcp:8081 tcp:8081",
     "adb:logs": "adb logcat '*:S' ReactNativeJS:V ReactNative:V Expo:V",

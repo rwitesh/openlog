@@ -215,7 +215,7 @@ function AppNavigator({
       <Stack.Screen
         name="SettingsTranscription"
         component={SettingsTranscription}
-        options={{ title: "Voice Transcription", headerShadowVisible: false }}
+        options={{ title: "Transcription", headerShadowVisible: false }}
       />
       <Stack.Screen
         name="SettingsAbout"

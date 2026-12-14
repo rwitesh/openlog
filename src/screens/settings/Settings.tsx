@@ -70,8 +70,8 @@ export function SettingsScreen({ navigation }: Props) {
 
         <SettingsRow
           icon="mic"
-          title="Voice Transcription"
-          subtitle="Turn voice notes into text on this phone"
+          title="Transcription"
+          subtitle="Voice notes to text"
           badge={
             hasPlus ? undefined : (
               <ThemedText weight="medium" style={[styles.plusTag, { color: colors.marker }]}>
