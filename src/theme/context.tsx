@@ -1,8 +1,21 @@
 import type { Theme as NavigationTheme } from "@react-navigation/native";
-import { createContext, type ReactNode, useCallback, useContext, useMemo, useState } from "react";
+import {
+  createContext,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import { type ColorSchemeName, useColorScheme } from "react-native";
 
-import { setSettingsBatch } from "@/services/db/settings";
+import {
+  getAllUserPreferences,
+  setSettingsBatch,
+  subscribeSettingsReplaced,
+} from "@/services/db/settings";
+import { fontManager } from "@/services/fonts";
 import { reportError } from "@/shared/utils/devLog";
 import {
   ACCESSIBILITY_KEYS,
@@ -138,6 +151,19 @@ function persist(entries: Record<string, string>): void {
   }
 }
 
+/** Reads restored preferences and loads their font, with the same time limit as app start. */
+async function reloadPreferences(): Promise<UserPreferences> {
+  const { preferences } = await getAllUserPreferences();
+  const font = preferences.appearance.fontFamily;
+  if (font !== DEFAULT_FONT_FAMILY) {
+    await Promise.race([
+      fontManager.load(font).catch((error) => reportError("preferences:reloadFont", error)),
+      new Promise((resolve) => setTimeout(resolve, 2000)),
+    ]);
+  }
+  return preferences;
+}
+
 export const PreferencesContext = createContext<PreferencesContextValue | null>(null);
 
 export interface PreferencesProviderProps {
@@ -150,6 +176,16 @@ export function PreferencesProvider({
   initialPreferences = DEFAULT_PREFERENCES,
 }: PreferencesProviderProps) {
   const [preferences, setPreferences] = useState<UserPreferences>(initialPreferences);
+
+  useEffect(
+    () =>
+      subscribeSettingsReplaced(() => {
+        void reloadPreferences().then(setPreferences, (error) =>
+          reportError("preferences:reload", error)
+        );
+      }),
+    []
+  );
 
   const setAppearance = useCallback((patch: Partial<AppearancePreferences>) => {
     setPreferences((prev) => ({

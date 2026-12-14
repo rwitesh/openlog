@@ -116,6 +116,136 @@ async function addFileToArchive({
   }
 }
 
+export interface BackupSnapshot {
+  manifest: BackupManifest;
+  timeline: BackupTimelineData;
+  /** Every media file the timeline references. */
+  mediaFiles: File[];
+}
+
+/**
+ * Reads the whole timeline in one database lock, so the snapshot is consistent, and finds its media.
+ * Hold the export gate while the snapshot is in use, so a restore cannot replace the media.
+ */
+export async function collectBackupSnapshot({
+  createdAt,
+}: {
+  createdAt: number;
+}): Promise<BackupSnapshot> {
+  const { tags, entries, settings } = await runDb(async (db) => {
+    const tagRows = await db.getAllAsync<{
+      id: string;
+      name: string;
+      key: string;
+      color_id: string;
+      created_at: number;
+      updated_at: number;
+    }>(
+      "SELECT id, name, key, color_id, created_at, updated_at FROM tags ORDER BY name COLLATE NOCASE, id"
+    );
+    const mappedTags: BackupTag[] = tagRows.map((row) => ({
+      id: row.id,
+      name: row.name,
+      key: row.key,
+      colorId: row.color_id,
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+    }));
+
+    const entryTagRows = await db.getAllAsync<{
+      entry_id: string;
+      tag_id: string;
+    }>("SELECT entry_id, tag_id FROM entry_tags ORDER BY entry_id, tag_id");
+    const tagIdsByEntryId = new Map<string, string[]>();
+    for (const row of entryTagRows) {
+      const existing = tagIdsByEntryId.get(row.entry_id) ?? [];
+      existing.push(row.tag_id);
+      tagIdsByEntryId.set(row.entry_id, existing);
+    }
+
+    const entryRows = await db.getAllAsync<{
+      id: string;
+      created_at: number;
+      updated_at: number;
+      text: string | null;
+      images: string | null;
+      audios: string | null;
+      attachments: string | null;
+      latitude: number | null;
+      longitude: number | null;
+      location: string | null;
+    }>(
+      "SELECT id, created_at, updated_at, text, images, audios, attachments, latitude, longitude, location FROM entries ORDER BY created_at DESC, id DESC"
+    );
+
+    const mappedEntries: BackupEntry[] = entryRows.map((row) => {
+      const images = parseUris(row.images);
+      const audios = parseUris(row.audios);
+      const attachments = parseAttachments(row.attachments).map((att) => ({
+        uri: att.uri,
+        name: att.name,
+        size: att.size,
+        mimeType: att.mime,
+      }));
+
+      const location: BackupLocation | null =
+        row.latitude != null && row.longitude != null
+          ? {
+              latitude: row.latitude,
+              longitude: row.longitude,
+              name: row.location ?? undefined,
+            }
+          : null;
+
+      return {
+        id: row.id,
+        createdAt: row.created_at,
+        updatedAt: row.updated_at,
+        text: row.text ?? null,
+        images: images.length > 0 ? images : undefined,
+        audios: audios.length > 0 ? audios : undefined,
+        attachments: attachments.length > 0 ? attachments : undefined,
+        tagIds: tagIdsByEntryId.get(row.id),
+        location,
+      };
+    });
+
+    const settingRows = await db.getAllAsync<{
+      key: string;
+      value: string;
+    }>("SELECT key, value FROM settings ORDER BY key");
+    const mappedSettings: Record<string, string> = {};
+    for (const row of settingRows) {
+      mappedSettings[row.key] = row.value;
+    }
+
+    return {
+      tags: mappedTags,
+      entries: mappedEntries,
+      settings: mappedSettings,
+    };
+  });
+
+  const mediaFiles = referencedMediaFiles(entries);
+  const manifest: BackupManifest = {
+    format: ARCHIVE_FORMAT,
+    version: ARCHIVE_SCHEMA_VERSION,
+    createdAt,
+    appVersion: APP_VERSION ?? "1.0.0",
+    counts: {
+      entry: entries.length,
+      tag: tags.length,
+      media: mediaFiles.length,
+    },
+  };
+  const timeline: BackupTimelineData = {
+    tags,
+    entries,
+    settings: Object.keys(settings).length > 0 ? settings : undefined,
+  };
+  return { manifest, timeline, mediaFiles };
+}
+
 /**
  * Creates a ZIP archive that contains manifest.json, timeline.json, and the media files.
  */
@@ -137,122 +267,17 @@ export async function exportBackupArchive(
     // Exports are counted, so only an acquire this call made may be released.
     acquireExportGate();
     gateHeld = true;
-    const { tags, entries, settings } = await runDb(async (db) => {
-      const tagRows = await db.getAllAsync<{
-        id: string;
-        name: string;
-        key: string;
-        color_id: string;
-        created_at: number;
-        updated_at: number;
-      }>(
-        "SELECT id, name, key, color_id, created_at, updated_at FROM tags ORDER BY name COLLATE NOCASE, id"
-      );
-      const mappedTags: BackupTag[] = tagRows.map((row) => ({
-        id: row.id,
-        name: row.name,
-        key: row.key,
-        colorId: row.color_id,
-        createdAt: row.created_at,
-        updatedAt: row.updated_at,
-      }));
-
-      const entryTagRows = await db.getAllAsync<{
-        entry_id: string;
-        tag_id: string;
-      }>("SELECT entry_id, tag_id FROM entry_tags ORDER BY entry_id, tag_id");
-      const tagIdsByEntryId = new Map<string, string[]>();
-      for (const row of entryTagRows) {
-        const existing = tagIdsByEntryId.get(row.entry_id) ?? [];
-        existing.push(row.tag_id);
-        tagIdsByEntryId.set(row.entry_id, existing);
-      }
-
-      const entryRows = await db.getAllAsync<{
-        id: string;
-        created_at: number;
-        updated_at: number;
-        text: string | null;
-        images: string | null;
-        audios: string | null;
-        attachments: string | null;
-        latitude: number | null;
-        longitude: number | null;
-        location: string | null;
-      }>(
-        "SELECT id, created_at, updated_at, text, images, audios, attachments, latitude, longitude, location FROM entries ORDER BY created_at DESC, id DESC"
-      );
-
-      const mappedEntries: BackupEntry[] = entryRows.map((row) => {
-        const images = parseUris(row.images);
-        const audios = parseUris(row.audios);
-        const attachments = parseAttachments(row.attachments).map((att) => ({
-          uri: att.uri,
-          name: att.name,
-          size: att.size,
-          mimeType: att.mime,
-        }));
-
-        const location: BackupLocation | null =
-          row.latitude != null && row.longitude != null
-            ? {
-                latitude: row.latitude,
-                longitude: row.longitude,
-                name: row.location ?? undefined,
-              }
-            : null;
-
-        return {
-          id: row.id,
-          createdAt: row.created_at,
-          updatedAt: row.updated_at,
-          text: row.text ?? null,
-          images: images.length > 0 ? images : undefined,
-          audios: audios.length > 0 ? audios : undefined,
-          attachments: attachments.length > 0 ? attachments : undefined,
-          tagIds: tagIdsByEntryId.get(row.id),
-          location,
-        };
-      });
-
-      const settingRows = await db.getAllAsync<{
-        key: string;
-        value: string;
-      }>("SELECT key, value FROM settings ORDER BY key");
-      const mappedSettings: Record<string, string> = {};
-      for (const row of settingRows) {
-        mappedSettings[row.key] = row.value;
-      }
-
-      return {
-        tags: mappedTags,
-        entries: mappedEntries,
-        settings: mappedSettings,
-      };
+    const {
+      manifest,
+      timeline: timelineData,
+      mediaFiles,
+    } = await collectBackupSnapshot({
+      createdAt,
     });
+    const { entries } = timelineData;
 
     options?.onProgress?.(entries.length, entries.length, "entries");
     if (options?.signal?.aborted) throw new Error("Backup cancelled");
-
-    const mediaFiles = referencedMediaFiles(entries);
-
-    const manifest: BackupManifest = {
-      format: ARCHIVE_FORMAT,
-      version: ARCHIVE_SCHEMA_VERSION,
-      createdAt,
-      appVersion: APP_VERSION ?? "1.0.0",
-      counts: {
-        entry: entries.length,
-        tag: tags.length,
-        media: mediaFiles.length,
-      },
-    };
-
-    const timelineData: BackupTimelineData = {
-      tags,
-      entries,
-      settings: Object.keys(settings).length > 0 ? settings : undefined,
-    };
 
     const manifestBytes = strToU8(JSON.stringify(manifest));
     const timelineBytes = strToU8(JSON.stringify(timelineData));
@@ -310,11 +335,7 @@ export async function exportBackupArchive(
     return {
       fileUri: exportFile.uri,
       filename,
-      counts: {
-        entry: entries.length,
-        tag: tags.length,
-        media: mediaFiles.length,
-      },
+      counts: manifest.counts,
       byteSize: archiveBytes,
     };
   } finally {

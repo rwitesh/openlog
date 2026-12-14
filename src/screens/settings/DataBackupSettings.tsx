@@ -37,11 +37,12 @@ import {
 import { ThemedText } from "@/shared/components/ThemedText";
 import { logDevWarning, reportError } from "@/shared/utils";
 import { press, space, typography, useTheme } from "@/theme";
+import { DriveBackupSection } from "./DriveBackupSection";
 
 const IMPORT_FAILURE_MESSAGE =
   "Import couldn’t complete, and your current timeline was not changed. Check the backup file and available storage, then try again.";
 
-/** Data & backup category screen: backups under DATA BACKUP and storage management under STORAGE. */
+/** Data & backup category screen: Google Drive backup, backup files, and storage management. */
 export function DataBackupSettingsScreen() {
   const { theme } = useTheme();
   const { colors } = theme;
@@ -328,6 +329,8 @@ export function DataBackupSettingsScreen() {
 
   return (
     <SettingsScreenScroll>
+      <DriveBackupSection />
+
       <SettingsGroup label="DATA BACKUP">
         <SettingsRow
           icon="upload"

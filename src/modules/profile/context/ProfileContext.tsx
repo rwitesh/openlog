@@ -1,6 +1,18 @@
-import { createContext, type ReactNode, useCallback, useContext, useMemo, useState } from "react";
+import {
+  createContext,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 
-import { setUserName as persistUserName } from "@/services/db/settings";
+import {
+  getUserName,
+  setUserName as persistUserName,
+  subscribeSettingsReplaced,
+} from "@/services/db/settings";
 import { useDebouncedCallback } from "@/shared/hooks/useDebouncedCallback";
 import { reportError } from "@/shared/utils/devLog";
 
@@ -21,6 +33,14 @@ interface ProfileProviderProps {
 
 export function ProfileProvider({ children, initialName }: ProfileProviderProps) {
   const [name, setNameState] = useState<string | null>(initialName);
+
+  useEffect(
+    () =>
+      subscribeSettingsReplaced(() => {
+        void getUserName().then(setNameState, (error) => reportError("profile:reload", error));
+      }),
+    []
+  );
 
   const debouncedPersist = useDebouncedCallback((next: string) => {
     void persistUserName(next).catch((error) => {

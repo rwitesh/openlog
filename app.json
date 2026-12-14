@@ -113,6 +113,8 @@
       ],
       "expo-localization",
       "@kesha-antonov/react-native-background-downloader",
+      "expo-background-task",
+      "react-native-quick-crypto",
       "./plugins/withAndroidBackupRules"
     ],
     "extra": {

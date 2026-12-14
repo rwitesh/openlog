@@ -5,6 +5,7 @@ import { strFromU8, Unzip, UnzipInflate, UnzipPassThrough } from "fflate";
 
 import { notifyStoreReload } from "@/modules/entry/store/EntryStore";
 import { runDb } from "@/services/db/database";
+import { notifySettingsReplaced } from "@/services/db/settings";
 import { mediaNameKey } from "@/services/db/validation";
 import { discardAllDrafts } from "@/services/drafts/store";
 import { mediaDirectory } from "@/services/media/storage";
@@ -24,6 +25,7 @@ import {
   waitForExportGate,
 } from "../utils";
 import {
+  type BackupTimelineData,
   type ImportBackupOptions,
   type ImportBackupResult,
   MANIFEST_FILENAME,
@@ -127,6 +129,44 @@ function pruneReplacedMedia(mediaNames: ReadonlySet<string>): void {
     deleteLiveMedia(replaced);
   } catch (error) {
     reportError("backup:pruneReplacedMedia", error);
+  }
+}
+
+export interface StagedRestoreInput {
+  /** Holds every file in mediaNames, already checked. */
+  stagedMedia: Directory;
+  /** Already validated with assertBackupTimelineData. */
+  timeline: BackupTimelineData;
+  mediaNames: ReadonlySet<string>;
+}
+
+/**
+ * Replaces the local timeline with a staged backup. Every restore goes through here.
+ * The caller holds the import gate. Existing content is only removed after the new rows commit.
+ */
+export async function commitStagedRestore({
+  stagedMedia,
+  timeline,
+  mediaNames,
+}: StagedRestoreInput): Promise<void> {
+  assertBackupMediaReferences(timeline.entries, mediaNames);
+  const addedMedia = await publishStagedMedia(stagedMedia, mediaNames);
+  try {
+    await runDb((db) => replaceTimelineData(db, timeline));
+  } catch (error) {
+    deleteLiveMedia(addedMedia);
+    throw error;
+  }
+  pruneReplacedMedia(mediaNames);
+  // Drafts were written against the replaced timeline.
+  await discardAllDrafts().catch((error) => reportError("backup:importDrafts", error));
+
+  for (const notify of [notifyStoreReload, notifySettingsReplaced]) {
+    try {
+      notify();
+    } catch (error) {
+      reportError("backup:importReload", error);
+    }
   }
 }
 
@@ -364,7 +404,6 @@ export async function importBackupArchive(
     assertBackupTimelineData(rawTimeline);
 
     assertBackupCounts({ manifest: rawManifest, timeline: rawTimeline, mediaCount });
-    assertBackupMediaReferences(rawTimeline.entries, mediaNames);
     if (options?.counts) {
       if (
         options.counts.entry !== rawManifest.counts.entry ||
@@ -375,24 +414,11 @@ export async function importBackupArchive(
     }
     if (options?.signal?.aborted) throw new Error("Import cancelled");
 
-    // Existing content is only removed after the new rows commit.
-    const addedMedia = await publishStagedMedia(stagingMediaDir, mediaNames);
-    try {
-      await runDb((db) => replaceTimelineData(db, rawTimeline));
-    } catch (error) {
-      deleteLiveMedia(addedMedia);
-      throw error;
-    }
-    pruneReplacedMedia(mediaNames);
-    // Drafts were written against the replaced timeline.
-    await discardAllDrafts().catch((error) => reportError("backup:importDrafts", error));
-
-    try {
-      notifyStoreReload();
-    } catch (error) {
-      reportError("backup:importReload", error);
-    }
-
+    await commitStagedRestore({
+      stagedMedia: stagingMediaDir,
+      timeline: rawTimeline,
+      mediaNames,
+    });
     return { importedCount: rawTimeline.entries.length };
   } catch (error) {
     throw error instanceof Error ? error : new Error("The import could not be completed.");

@@ -120,6 +120,15 @@ export function WelcomeScreen({ navigation }: Props) {
               Save
             </ThemedText>
           </Pressable>
+          <Pressable
+            onPress={flow.openRestore}
+            style={({ pressed }) => [styles.linkButton, pressed && press]}
+            accessibilityRole="button"
+          >
+            <ThemedText style={[typography.settingLabel, { color: colors.textSecondary }]}>
+              Restore a backup
+            </ThemedText>
+          </Pressable>
         </View>
       </View>
     </KeyboardAvoidingView>
@@ -167,6 +176,10 @@ const styles = StyleSheet.create({
     borderColor: CTA_BLUE,
     alignItems: "center",
     justifyContent: "center",
+  },
+  linkButton: {
+    alignItems: "center",
+    paddingVertical: space.sm,
   },
   ctaDimmed: {
     opacity: 0.55,
