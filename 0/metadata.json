@@ -1,0 +1,94 @@
+{
+  "cli_version": "0.13.6",
+  "checkpoint_id": "01M9TBVKP3ANPQ6SB1WXVRHHB8",
+  "session_id": "f2f308b5-ea44-4ca8-80e1-2675f3b9e43e",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-14T13:28:47.501858Z",
+  "branch": "feat/openlog-plus-transcription",
+  "checkpoints_count": 20,
+  "save_step_count": 20,
+  "files_touched": [
+    "App.tsx",
+    "DEVELOPMENT.md",
+    "app.config.js",
+    "eas.json",
+    "package.json",
+    "pnpm-lock.yaml",
+    "src/screens/settings/Settings.tsx",
+    "src/screens/settings/TranscriptionSettings.tsx",
+    "src/services/purchases/purchases.ts",
+    "src/services/transcription/model.ts",
+    "src/services/transcription/transcription.ts"
+  ],
+  "agent": "Claude Code",
+  "model": "claude-opus-5-5",
+  "turn_id": "f4786f354a85",
+  "checkpoint_transcript_start": 732,
+  "transcript_lines_at_start": 732,
+  "compact_transcript_start": 131,
+  "token_usage": {
+    "input_tokens": 402,
+    "cache_creation_tokens": 459194,
+    "cache_read_tokens": 44519532,
+    "output_tokens": 80437,
+    "api_call_count": 177
+  },
+  "session_token_usage": {
+    "input_tokens": 634,
+    "cache_creation_tokens": 769277,
+    "cache_read_tokens": 62511551,
+    "output_tokens": 153671,
+    "api_call_count": 279
+  },
+  "redaction": {
+    "replacements": 53,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 13,
+      "credentialed_uri": 0,
+      "entropy": 25,
+      "key_context": 17,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "skill_events_version": 1,
+  "skill_events": [
+    {
+      "id": "claude-skill-toolu_013TUDnzqa1ECSrsM5Yamruf",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "update-config"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "a91be41ea8cf",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 711,
+        "end": 712,
+        "entry_ids": [
+          "7519ef96-03f6-47d6-9587-59e3130ed0f9"
+        ],
+        "tool_use_id": "toolu_013TUDnzqa1ECSrsM5Yamruf"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_013TUDnzqa1ECSrsM5Yamruf"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: update-config",
+        "default_collapsed": true
+      }
+    }
+  ],
+  "session_metrics": {
+    "turn_count": 21
+  }
+}
