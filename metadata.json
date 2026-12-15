@@ -1,0 +1,43 @@
+{
+  "cli_version": "0.13.6",
+  "checkpoint_id": "01M9W6PKJ891T3AZ7N32P3MT2F",
+  "strategy": "manual-commit",
+  "branch": "feat/openlog-plus-transcription",
+  "checkpoints_count": 4,
+  "files_touched": [
+    "modules/drive-authorization/android/src/main/java/expo/modules/driveauthorization/DriveAuthorizationModule.kt",
+    "src/screens/settings/DriveBackupSection.tsx",
+    "src/services/googleDrive/backup.ts",
+    "src/services/googleDrive/drive.ts"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 60,
+    "cache_creation_tokens": 39281,
+    "cache_read_tokens": 4685637,
+    "output_tokens": 16742,
+    "api_call_count": 26
+  },
+  "redaction": {
+    "replacements": 147,
+    "layers": {
+      "betterleaks": 8,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 22,
+      "credentialed_uri": 0,
+      "entropy": 27,
+      "key_context": 92,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
