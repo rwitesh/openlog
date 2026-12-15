@@ -1,0 +1,21 @@
+<task-notification>
+<task-id>bffohtlm0</task-id>
+<tool-use-id>toolu_011LNrmpA8z3MEHZTWDbhp7L</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-rwitesh-Work-openlog/7e9e888d-7828-41e8-8cca-e9a37428cf40/tasks/bffohtlm0.output</output-file>
+<status>completed</status>
+<summary>Background command "Build release APKs of main and the branch under an audit app ID" completed (exit code 0)</summary>
+</task-notification>
+
+---
+
+<task-notification>
+<task-id>b3dxy0orb</task-id>
+<tool-use-id>toolu_01XpKqkJZ1HXh7pVunwEnpb9</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-rwitesh-Work-openlog/7e9e888d-7828-41e8-8cca-e9a37428cf40/tasks/b3dxy0orb.output</output-file>
+<status>completed</status>
+<summary>Background command "Rebuild both release APKs with the Dev app ID" completed (exit code 0)</summary>
+</task-notification>
+
+---
+
+on subscrntpion end, the backtp to google drive mut stb etoggle off automatically is not it right?
