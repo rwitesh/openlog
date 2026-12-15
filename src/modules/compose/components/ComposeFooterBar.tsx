@@ -261,7 +261,7 @@ function DictateButton({
         color={active ? "#FFFFFF" : cancelArmed ? colors.destructive : colors.textSecondary}
       />
       {dictation.locked ? (
-        <PlusTag style={[styles.plusBadge, { backgroundColor: colors.background }]} />
+        <PlusTag style={[styles.plusBadge, { backgroundColor: colors.surface }]} />
       ) : null}
     </View>
   );
@@ -292,7 +292,7 @@ const styles = StyleSheet.create({
   strip: {
     flex: 1,
   },
-  // A small disc of the background color keeps the diamond clear of the button icon below it.
+  // A small disc of the bar color keeps the diamond clear of the button icon below it.
   plusBadge: {
     position: "absolute",
     top: 0,
