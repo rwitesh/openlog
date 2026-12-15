@@ -96,7 +96,7 @@ export function SettingsScreen({ navigation }: Props) {
         <SettingsRow
           icon="hard-drive"
           title="Data & backup"
-          subtitle="Google Drive, backup files, storage"
+          subtitle="Google Drive, local backup, storage"
           onPress={() => navigation.navigate("SettingsDataBackup")}
         />
 

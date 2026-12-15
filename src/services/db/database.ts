@@ -1,7 +1,19 @@
+import { File } from "expo-file-system";
 import * as SQLite from "expo-sqlite";
 import { initializeDatabaseSchema } from "./schema";
 
 const DB_NAME = "app.db";
+
+/** The size of the database files on disk, write-ahead log included. */
+export function databaseFileBytes(): number {
+  // expo-sqlite gives a plain path on Android, but File needs a URI.
+  const directory = String(SQLite.defaultDatabaseDirectory);
+  const directoryUri = directory.startsWith("file:") ? directory : `file://${directory}`;
+  return [DB_NAME, `${DB_NAME}-wal`].reduce((total, name) => {
+    const file = new File(directoryUri, name);
+    return total + (file.exists ? file.size : 0);
+  }, 0);
+}
 
 let dbInstance: SQLite.SQLiteDatabase | null = null;
 let openPromise: Promise<SQLite.SQLiteDatabase> | null = null;

@@ -47,6 +47,7 @@ export function runDb(fn) {
   chain = next.then(() => undefined, () => undefined);
   return next;
 }
+export function databaseFileBytes() { return 0; }
 `;
 
 const hooks = `
@@ -56,6 +57,7 @@ const fakes = {
   "expo-file-system": ${JSON.stringify(fakeFileSystem)},
   "react": "export const useCallback = () => {}, useEffect = () => {}, useRef = () => ({}), useState = () => [];",
   "./database": ${JSON.stringify(fakeDatabase)},
+  "@/services/db/database": ${JSON.stringify(fakeDatabase)},
   "@/services/drafts/store": "export async function discardDraft() {} export async function discardAllDrafts() {}",
   "@/shared/utils/devLog":
     "export function reportError(scope, error) { (globalThis.__reportedErrors ??= []).push(error); } export function logDevWarning() {}",

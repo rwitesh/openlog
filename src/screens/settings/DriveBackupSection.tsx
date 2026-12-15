@@ -177,10 +177,14 @@ export function DriveBackupSection() {
       await run();
       return;
     }
-    Alert.alert("Your timeline is empty", "A new backup can push older backups off Google Drive.", [
-      { text: "Cancel", style: "cancel" },
-      { text: "Back up", onPress: () => void run() },
-    ]);
+    Alert.alert(
+      "Your timeline is empty",
+      "OpenLog keeps the last 7 backups. An empty backup can replace one that has your entries.",
+      [
+        { text: "Cancel", style: "cancel" },
+        { text: "Back up", onPress: () => void run() },
+      ]
+    );
   };
 
   /** Returns false when the person closed a Google screen or the connection failed. */
@@ -223,7 +227,7 @@ export function DriveBackupSection() {
       if (latest) {
         Alert.alert(
           "Backup found",
-          `Backup from ${formatDate(latest.createdAt)}. Back up to it, or restore it?`,
+          `This account has a backup from ${formatDate(latest.createdAt)}. Use it for new backups, or restore it?`,
           [
             cancel,
             {
@@ -234,7 +238,10 @@ export function DriveBackupSection() {
           ]
         );
       } else {
-        Alert.alert("Backup found", "The backup is empty. Back up to it?", [cancel, keep]);
+        Alert.alert("Backup found", "This backup is empty. Use it for new backups?", [
+          cancel,
+          keep,
+        ]);
       }
       return true;
     } catch (error) {
@@ -561,7 +568,7 @@ export function DriveBackupSection() {
               ? "Connecting to Google"
               : config.enabled
                 ? undefined
-                : "Saves to a hidden folder in your Google Drive"
+                : "Saves a copy of your timeline to Google Drive"
           }
           value={config.enabled}
           badge={hasPlus ? undefined : <PlusTag />}
@@ -582,7 +589,7 @@ export function DriveBackupSection() {
             />
             {config.lastError ? (
               <ThemedText style={[styles.caption, { color: colors.destructive }]}>
-                {`Last attempt failed: ${config.lastError.message}`}
+                {`Last backup failed: ${config.lastError.message}`}
               </ThemedText>
             ) : null}
             <SettingsRow
@@ -778,7 +785,7 @@ function SetupForm({
         return;
       }
       if (password !== confirm) {
-        Alert.alert("Passwords do not match", "Type the same password two times.");
+        Alert.alert("Passwords do not match", "Type the same password in both fields.");
         return;
       }
     }
@@ -804,7 +811,7 @@ function SetupForm({
         body={
           change
             ? "This deletes the backup on Google Drive and makes a new one."
-            : "The backup goes to a hidden folder in your Google Drive."
+            : "OpenLog saves a copy of your timeline to your Google Drive."
         }
       />
       {change ? null : (

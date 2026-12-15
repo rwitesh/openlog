@@ -347,6 +347,29 @@ function extractMediaUrisFromRow(row?: MediaRow | null): string[] {
   return mediaUris;
 }
 
+export type StoredMediaKind = "photo" | "video" | "audio" | "file";
+
+/** Every media filename that an entry stores, with the kind of content in it. */
+export async function listStoredMedia(): Promise<{ filename: string; kind: StoredMediaKind }[]> {
+  return runDb(async (db) => {
+    const rows = await db.getAllAsync<MediaRow>(`SELECT images, audios, attachments FROM entries`);
+    return rows.flatMap((row) => [
+      ...(row.images ? parseUris(row.images) : []).map((filename) => ({
+        filename,
+        kind: "photo" as const,
+      })),
+      ...(row.audios ? parseUris(row.audios) : []).map((filename) => ({
+        filename,
+        kind: "audio" as const,
+      })),
+      ...(row.attachments ? parseAttachments(row.attachments) : []).map((attachment) => ({
+        filename: attachment.uri,
+        kind: attachment.mime?.startsWith("video/") ? ("video" as const) : ("file" as const),
+      })),
+    ]);
+  });
+}
+
 export async function deleteEntry(id: string): Promise<string[]> {
   return runDb(async (db) => {
     const row = await db.getFirstAsync<MediaRow>(

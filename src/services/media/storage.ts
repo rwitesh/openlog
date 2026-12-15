@@ -17,6 +17,12 @@ export function mediaFileUri(filename: string): string {
   return new File(mediaDirectory(), filename).uri;
 }
 
+/** The size of a stored media file in bytes, or 0 when the file is missing. */
+export function mediaFileBytes(filename: string): number {
+  const file = new File(mediaDirectory(), filename);
+  return file.exists ? file.size : 0;
+}
+
 /** Generates a collision-free filename for durable media storage. */
 export function createMediaFilename(ext: string): string {
   const cleanExt = ext.replace(/^\./, "").toLowerCase() || "bin";
