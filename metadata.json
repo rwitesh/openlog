@@ -1,0 +1,38 @@
+{
+  "cli_version": "0.13.6",
+  "checkpoint_id": "01M9XJ9SDJEF97GFQQ3241F2DK",
+  "strategy": "manual-commit",
+  "branch": "feat/openlog-plus-transcription",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "src/modules/compose/hooks/useDictation.ts",
+    "src/modules/compose/hooks/useVoiceTranscription.ts",
+    "src/screens/compose/Compose.tsx",
+    "src/services/audio/useRecording.ts",
+    "src/services/transcription/model.ts",
+    "src/services/transcription/transcription.ts"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": ""
+    }
+  ],
+  "redaction": {
+    "replacements": 174,
+    "layers": {
+      "betterleaks": 158,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 4,
+      "credentialed_uri": 0,
+      "entropy": 14,
+      "key_context": 2,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
