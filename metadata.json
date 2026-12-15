@@ -1,0 +1,41 @@
+{
+  "cli_version": "0.13.6",
+  "checkpoint_id": "01M9XJYRMER3K89SQZVX5RCBJR",
+  "strategy": "manual-commit",
+  "branch": "feat/openlog-plus-transcription",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "scripts/test-drive-backup-run.mjs",
+    "src/modules/entry/components/EntryRow.tsx"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": ""
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 2,
+    "cache_creation_tokens": 1311,
+    "cache_read_tokens": 338135,
+    "output_tokens": 446,
+    "api_call_count": 1
+  },
+  "redaction": {
+    "replacements": 175,
+    "layers": {
+      "betterleaks": 158,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 4,
+      "credentialed_uri": 0,
+      "entropy": 14,
+      "key_context": 3,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
