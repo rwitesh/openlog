@@ -15,11 +15,15 @@ type Navigation = NativeStackNavigationProp<RootStackParamList, "Welcome">;
 
 export type Step = "showcase" | "name";
 
-/** Marks onboarding done and leaves the Welcome screen. */
-export function completeOnboarding(navigation: Navigation) {
+function markOnboardingDone() {
   setSetting(ONBOARDING_COMPLETED_KEY, "1").catch((error) =>
     reportError("welcome:markDone", error)
   );
+}
+
+/** Marks onboarding done and leaves the Welcome screen. */
+export function completeOnboarding(navigation: Navigation) {
+  markOnboardingDone();
   if (navigation.canGoBack()) navigation.goBack();
   else navigation.replace("Timeline");
 }
@@ -36,8 +40,13 @@ export function useWelcomeAuth(navigation: Navigation) {
       subscribeSettingsReplaced(() => {
         void getUserName().then(
           (restoredName) => {
-            if (restoredName) completeOnboarding(navigation);
-            else setStep("name");
+            if (!restoredName) {
+              setStep("name");
+              return;
+            }
+            markOnboardingDone();
+            // The restore ran on a screen above Welcome, so going back would return to Welcome.
+            navigation.reset({ index: 0, routes: [{ name: "Timeline" }] });
           },
           (error) => reportError("welcome:restoredName", error)
         );
