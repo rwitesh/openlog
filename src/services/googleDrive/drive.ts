@@ -28,10 +28,7 @@ export function getDriveBackupAvailability(): DriveBackupAvailability {
 
 /** A media file was deleted after the backup listed it. The next run backs up the new timeline. */
 export function timelineChangedError(): DriveBackupError {
-  return new DriveBackupError(
-    "server",
-    "Your timeline changed during the backup. OpenLog will try again."
-  );
+  return new DriveBackupError("server", "Your timeline changed during the backup. Try again.");
 }
 
 /** A message that the Data & backup screen can show as it is. */
@@ -82,10 +79,7 @@ async function accessToken(session: DriveSession): Promise<string> {
     const code = errorCode(error);
     if (code === "ERR_AUTH_CANCELLED") throw cancelledError();
     if (code === "ERR_AUTH_REQUIRED") {
-      throw new DriveBackupError(
-        "auth",
-        "Google needs you to allow access again. Tap Back up now."
-      );
+      throw new DriveBackupError("auth", "Allow Google Drive access, then try again.");
     }
     throw new DriveBackupError("auth", "OpenLog cannot connect to your Google account.");
   }
@@ -106,7 +100,7 @@ export async function connectDriveAccount(session: DriveSession): Promise<string
   );
   const body = (await response.json()) as { user?: { emailAddress?: string } };
   const email = body.user?.emailAddress;
-  if (!email) throw new DriveBackupError("auth", "Google did not tell which account you chose.");
+  if (!email) throw new DriveBackupError("auth", "Google did not return an account. Try again.");
   session.accountEmail = email;
   return email;
 }
@@ -178,7 +172,7 @@ async function withRetry<T>({
       if (attempt + 1 >= MAX_ATTEMPTS) {
         throw new DriveBackupError(
           "network",
-          "No connection to Google Drive. OpenLog will try again."
+          "No connection to Google Drive. Try again when you are online."
         );
       }
       await backoff(attempt, session.signal);
@@ -434,10 +428,7 @@ export async function uploadAppFile(input: {
 
   if (localMd5 && uploaded.md5Checksum && uploaded.md5Checksum !== localMd5) {
     await deleteAppFile(session, uploaded.id);
-    throw new DriveBackupError(
-      "server",
-      "An upload to Google Drive was damaged. OpenLog will try again."
-    );
+    throw new DriveBackupError("server", "An upload to Google Drive was damaged. Try again.");
   }
   return uploaded;
 }

@@ -1,4 +1,5 @@
 import Feather from "@expo/vector-icons/Feather";
+import * as Clipboard from "expo-clipboard";
 import { useState } from "react";
 import {
   ActivityIndicator,
@@ -16,6 +17,8 @@ import { syncDriveBackupSchedule } from "@/services/googleDrive/background";
 import {
   cancelDriveBackup,
   connectForDriveBackup,
+  continueDriveBackup,
+  driveNetworkProblem,
   runDriveBackup,
   startNewDriveBackup,
   turnOffDriveBackup,
@@ -25,6 +28,7 @@ import {
   type DriveFile,
   type DriveSession,
   getDriveBackupAvailability,
+  revokeDriveAccess,
 } from "@/services/googleDrive/drive";
 import {
   BackupIntegrityError,
@@ -38,12 +42,15 @@ import {
   unlockDriveBackup,
 } from "@/services/googleDrive/restore";
 import {
+  type AutomaticBackup,
   type DriveActivity,
   loadDataKey,
   updateDriveConfig,
   useDriveActivity,
   useDriveBackupConfig,
 } from "@/services/googleDrive/state";
+import { openPaywall } from "@/services/purchases/plusActions";
+import { usePlusStatus } from "@/services/purchases/purchases";
 import { Sheet, ThemedText } from "@/shared/components";
 import { formatBytes } from "@/shared/utils/appInfo";
 import { reportError } from "@/shared/utils/devLog";
@@ -60,12 +67,25 @@ import {
 
 const MIN_PASSWORD_LENGTH = 8;
 
+const AUTOMATIC_LABELS: Record<AutomaticBackup, string> = {
+  daily: "Daily",
+  weekly: "Weekly",
+  off: "Off",
+};
+
 type Flow =
   | { step: "idle" }
-  | { step: "setup"; session: DriveSession }
+  | { step: "setup"; session: DriveSession; change: boolean }
   | { step: "recovery"; code: string }
+  | { step: "automatic" }
   | { step: "pick"; session: DriveSession; listing: DriveBackupListing }
-  | { step: "unlock"; session: DriveSession; listing: DriveBackupListing; snapshot: DriveFile };
+  | {
+      step: "unlock";
+      session: DriveSession;
+      listing: DriveBackupListing;
+      /** The snapshot to restore, or null to continue backing up to this backup. */
+      snapshot: DriveFile | null;
+    };
 
 function formatDate(timestamp: number): string {
   return new Date(timestamp).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
@@ -108,7 +128,9 @@ export function DriveBackupSection() {
   const config = useDriveBackupConfig();
   const activity = useDriveActivity();
   const [flow, setFlow] = useState<Flow>({ step: "idle" });
-  const [connecting, setConnecting] = useState(false);
+  // Which control waits for Google or for a new backup header.
+  const [connecting, setConnecting] = useState<"setup" | "restore" | "encryption" | null>(null);
+  const hasPlus = usePlusStatus() === "active";
   const availability = getDriveBackupAvailability();
   const running = activity.kind !== "idle";
   const progress = activityText(activity);
@@ -128,63 +150,121 @@ export function DriveBackupSection() {
   }
 
   const backUpNow = async () => {
-    try {
-      await runDriveBackup({ trigger: "manual" });
-    } catch (error) {
-      if (isCancelled(error)) return;
-      Alert.alert("Backup failed", messageFor(error, "The backup did not finish. Try again."));
+    const run = async () => {
+      try {
+        await runDriveBackup({ trigger: "manual" });
+      } catch (error) {
+        if (isCancelled(error)) return;
+        Alert.alert("Can’t back up", messageFor(error, "The backup did not finish. Try again."));
+      }
+    };
+    // Google Drive keeps a few backups, so an empty one can push a real one out.
+    if (await hasLocalContentForImport()) {
+      await run();
+      return;
     }
+    Alert.alert("Your timeline is empty", "A new backup can push older backups off Google Drive.", [
+      { text: "Cancel", style: "cancel" },
+      { text: "Back up", onPress: () => void run() },
+    ]);
   };
 
-  const startSetup = async () => {
-    if (connecting || running) return;
-    setConnecting(true);
+  /** Returns false when the person closed the Google screen or the connection failed. */
+  const startSetup = async (): Promise<boolean> => {
+    if (connecting || running) return false;
+    setConnecting("setup");
     try {
       const { session, existing } = await connectForDriveBackup();
       if (!existing) {
-        setFlow({ step: "setup", session });
-        return;
+        setFlow({ step: "setup", session, change: false });
+        return true;
       }
       const latest = existing.snapshots[0];
-      Alert.alert(
-        "Backup found",
-        latest
-          ? `${session.accountEmail} has an OpenLog backup from ${formatDate(latest.createdAt)}.`
-          : `${session.accountEmail} has an empty OpenLog backup.`,
-        [
-          { text: "Cancel", style: "cancel" },
-          {
-            text: "Replace",
-            style: "destructive",
-            onPress: () =>
-              Alert.alert(
-                "Replace the backup?",
-                "This permanently deletes the OpenLog backup in this Google account.",
-                [
-                  { text: "Cancel", style: "cancel" },
-                  {
-                    text: "Replace",
-                    style: "destructive",
-                    onPress: () => setFlow({ step: "setup", session }),
-                  },
-                ]
-              ),
-          },
-          { text: "Restore", onPress: () => setFlow({ step: "pick", session, listing: existing }) },
-        ]
-      );
+      const continueBackup = async () => {
+        setConnecting("setup");
+        try {
+          // This device already holds the key of the backup that it wrote to.
+          const stored =
+            existing.header.encryption && config.backupId === existing.header.backupId
+              ? await loadDataKey()
+              : null;
+          if (existing.header.encryption && !stored) {
+            setFlow({ step: "unlock", session, listing: existing, snapshot: null });
+            return;
+          }
+          await resumeBackup({
+            session,
+            listing: existing,
+            dataKey: stored ? fromBase64(stored) : null,
+          });
+        } catch (error) {
+          reportError("driveBackup:continue", error);
+          Alert.alert("Can’t turn on backup", "Try again.");
+        } finally {
+          setConnecting(null);
+        }
+      };
+      const cancel = { text: "Cancel", style: "cancel" } as const;
+      const keep = { text: "Continue", onPress: () => void continueBackup() };
+      if (latest) {
+        Alert.alert(
+          "Backup found",
+          `Backup from ${formatDate(latest.createdAt)}. Back up to it, or restore it?`,
+          [
+            cancel,
+            {
+              text: "Restore",
+              onPress: () => setFlow({ step: "pick", session, listing: existing }),
+            },
+            keep,
+          ]
+        );
+      } else {
+        Alert.alert("Backup found", "The backup is empty. Back up to it?", [cancel, keep]);
+      }
+      return true;
     } catch (error) {
-      if (isCancelled(error)) return;
+      if (isCancelled(error)) return false;
       reportError("driveBackup:connect", error);
-      Alert.alert("Can’t connect", messageFor(error, "OpenLog cannot connect to Google Drive."));
+      Alert.alert("Can’t connect", messageFor(error, "Check your connection, then try again."));
+      return false;
     } finally {
-      setConnecting(false);
+      setConnecting(null);
     }
   };
 
+  const resumeBackup = async (input: {
+    session: DriveSession;
+    listing: DriveBackupListing;
+    dataKey: Uint8Array | null;
+  }) => {
+    try {
+      await continueDriveBackup(input);
+      await syncDriveBackupSchedule();
+    } catch (error) {
+      reportError("driveBackup:continue", error);
+      Alert.alert("Can’t turn on backup", "Try again.");
+      return;
+    }
+    void backUpNow();
+  };
+
+  // Drive backup is part of OpenLog+. Restore stays free, so nobody is locked out of a backup.
+  const turnOn = async () => {
+    if (!hasPlus && !(await openPaywall("settings"))) return;
+    await startSetup();
+  };
+
   const finishSetup = async (session: DriveSession, password: string | null) => {
-    const { recoveryCode } = await startNewDriveBackup({ session, password });
-    await syncDriveBackupSchedule();
+    // The old backup is deleted first, so the new one must be able to upload at once.
+    const problem = await driveNetworkProblem(config.wifiOnly);
+    if (problem) throw new DriveBackupError("network", problem);
+    let recoveryCode: string | null;
+    try {
+      ({ recoveryCode } = await startNewDriveBackup({ session, password }));
+    } finally {
+      await syncDriveBackupSchedule();
+    }
     if (recoveryCode) setFlow({ step: "recovery", code: recoveryCode });
     else {
       setFlow({ step: "idle" });
@@ -194,7 +274,7 @@ export function DriveBackupSection() {
 
   const startRestore = async () => {
     if (connecting || running) return;
-    setConnecting(true);
+    setConnecting("restore");
     try {
       const { session, existing } = await connectForDriveBackup();
       if (!existing || existing.snapshots.length === 0) {
@@ -205,9 +285,9 @@ export function DriveBackupSection() {
     } catch (error) {
       if (isCancelled(error)) return;
       reportError("driveBackup:connect", error);
-      Alert.alert("Can’t connect", messageFor(error, "OpenLog cannot connect to Google Drive."));
+      Alert.alert("Can’t connect", messageFor(error, "Check your connection, then try again."));
     } finally {
-      setConnecting(false);
+      setConnecting(null);
     }
   };
 
@@ -266,13 +346,13 @@ export function DriveBackupSection() {
         );
       } catch (error) {
         if (isCancelled(error)) {
-          Alert.alert("Restore stopped", "OpenLog did not change your timeline.");
+          Alert.alert("Restore stopped", "Your timeline did not change.");
           return;
         }
         reportError("driveBackup:restore", error);
         Alert.alert(
           "Can’t restore",
-          `${messageFor(error, "The restore did not finish.")} OpenLog did not change your timeline.`
+          `${messageFor(error, "The restore did not finish.")} Your timeline did not change.`
         );
       }
     };
@@ -280,13 +360,75 @@ export function DriveBackupSection() {
     Alert.alert(
       "Restore this backup?",
       replaces
-        ? `Backup from ${formatDate(createdAt)}.\n\nThe restore permanently deletes your current entries and media. Then it adds the backup. You cannot undo this.`
+        ? `Backup from ${formatDate(createdAt)}.\n\nIt replaces your current timeline. You can’t undo this.`
         : `Backup from ${formatDate(createdAt)}.`,
       [
         { text: "Cancel", style: "cancel" },
         { text: "Restore", style: replaces ? "destructive" : "default", onPress: () => void run() },
       ]
     );
+  };
+
+  const changeEncryption = (encrypt: boolean) => {
+    if (connecting || running || !config.accountEmail) return;
+    const session: DriveSession = { accountEmail: config.accountEmail, interactive: true };
+    if (encrypt) {
+      setFlow({ step: "setup", session, change: true });
+      return;
+    }
+    const decrypt = async () => {
+      setConnecting("encryption");
+      try {
+        await finishSetup(session, null);
+      } catch (error) {
+        if (isCancelled(error)) return;
+        reportError("driveBackup:decrypt", error);
+        Alert.alert("Can’t change encryption", messageFor(error, "Try again."));
+      } finally {
+        setConnecting(null);
+      }
+    };
+    Alert.alert(
+      "Turn off encryption?",
+      "This deletes the backup on Google Drive and makes a new one without a password.",
+      [
+        { text: "Cancel", style: "cancel" },
+        { text: "Turn off", style: "destructive", onPress: () => void decrypt() },
+      ]
+    );
+  };
+
+  const switchAccount = () => {
+    const previous = config.accountEmail;
+    if (connecting || running || !previous) return;
+    const run = async () => {
+      try {
+        await turnOffDriveBackup({ deleteFromDrive: false });
+        await syncDriveBackupSchedule();
+      } catch (error) {
+        reportError("driveBackup:switchAccount", error);
+        Alert.alert("Can’t switch account", messageFor(error, "Try again."));
+        return;
+      }
+      // Without the old grant, Google asks which account to use.
+      await revokeDriveAccess(previous).catch((error) => reportError("driveBackup:revoke", error));
+      if (!(await startSetup())) {
+        Alert.alert("Google Drive backup is off", "Turn it on to choose an account.");
+      }
+    };
+    Alert.alert(
+      "Switch Google account?",
+      `Backups to ${previous} stop. The backup stays on Google Drive.`,
+      [
+        { text: "Cancel", style: "cancel" },
+        { text: "Switch", onPress: () => void run() },
+      ]
+    );
+  };
+
+  const setAutomatic = (automatic: AutomaticBackup) => {
+    updateDriveConfig({ automatic });
+    void syncDriveBackupSchedule();
   };
 
   const turnOff = () => {
@@ -297,32 +439,28 @@ export function DriveBackupSection() {
       } catch (error) {
         reportError("driveBackup:turnOff", error);
         Alert.alert(
-          deleteFromDrive ? "Can’t delete the backup" : "Can’t turn off Drive backup",
+          deleteFromDrive ? "Can’t delete the backup" : "Can’t turn off Google Drive backup",
           messageFor(error, deleteFromDrive ? "Try again when you are online." : "Try again.")
         );
       }
     };
-    Alert.alert(
-      "Turn off Drive backup?",
-      "OpenLog stops all backups to Google Drive. You can keep the backup there or delete it.",
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Delete backup",
-          style: "destructive",
-          onPress: () =>
-            Alert.alert(
-              "Delete the backup?",
-              "This permanently deletes the OpenLog backup from Google Drive.",
-              [
-                { text: "Cancel", style: "cancel" },
-                { text: "Delete", style: "destructive", onPress: () => void stop(true) },
-              ]
-            ),
-        },
-        { text: "Keep backup", onPress: () => void stop(false) },
-      ]
-    );
+    Alert.alert("Turn off Google Drive backup?", "Keep the backup on Google Drive, or delete it?", [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Delete",
+        style: "destructive",
+        onPress: () =>
+          Alert.alert(
+            "Delete the backup?",
+            "This deletes the backup on Google Drive. You can’t undo this.",
+            [
+              { text: "Cancel", style: "cancel" },
+              { text: "Delete", style: "destructive", onPress: () => void stop(true) },
+            ]
+          ),
+      },
+      { text: "Keep", onPress: () => void stop(false) },
+    ]);
   };
 
   const statusLine = (() => {
@@ -348,17 +486,34 @@ export function DriveBackupSection() {
   );
   const spinner = <ActivityIndicator size="small" color={colors.marker} />;
   const backupBadge =
-    activity.kind === "backup"
-      ? stopBadge(cancelDriveBackup, "Stop backup")
-      : connecting
-        ? spinner
-        : undefined;
+    activity.kind === "backup" ? stopBadge(cancelDriveBackup, "Stop backup") : undefined;
   const restoreBadge =
-    activity.kind === "restore" ? stopBadge(cancelDriveRestore, "Stop restore") : undefined;
+    activity.kind !== "restore"
+      ? connecting === "restore"
+        ? spinner
+        : undefined
+      : activity.phase === "restoring"
+        ? spinner
+        : stopBadge(cancelDriveRestore, "Stop restore");
 
   return (
     <>
       <SettingsGroup label="GOOGLE DRIVE">
+        <ToggleRow
+          label="Back up to Google Drive"
+          subtitle={
+            connecting === "setup"
+              ? "Connecting to Google"
+              : config.enabled
+                ? undefined
+                : hasPlus
+                  ? "Saves to a hidden folder in your Google Drive"
+                  : "OpenLog+ · Saves to a hidden folder in your Google Drive"
+          }
+          value={config.enabled}
+          disabled={running || connecting !== null}
+          onValueChange={(on) => (on ? void turnOn() : turnOff())}
+        />
         {config.enabled ? (
           <>
             <SettingsRow
@@ -368,59 +523,50 @@ export function DriveBackupSection() {
               badge={backupBadge}
               showChevron={false}
               onPress={() => {
-                if (!running) void backUpNow();
+                if (!running && !connecting) void backUpNow();
               }}
             />
-            <View style={styles.details}>
-              <ThemedText style={[styles.caption, { color: colors.textSecondary }]}>
-                {`${config.accountEmail ?? "Google account"} · ${config.encrypted ? "Encrypted with your password" : "Not encrypted"}`}
+            {config.lastError ? (
+              <ThemedText style={[styles.caption, { color: colors.destructive }]}>
+                {`Last attempt failed: ${config.lastError.message}`}
               </ThemedText>
-              {config.lastError ? (
-                <ThemedText style={[styles.caption, { color: colors.destructive }]}>
-                  {`Last attempt failed: ${config.lastError.message}`}
-                </ThemedText>
-              ) : null}
-            </View>
+            ) : null}
+            <SettingsRow
+              icon="user"
+              title="Google account"
+              subtitle={config.accountEmail ?? "Not connected"}
+              showChevron={!running && !connecting}
+              onPress={switchAccount}
+            />
+            <ToggleRow
+              label="Encrypt with a password"
+              subtitle={connecting === "encryption" ? "Making a new backup" : undefined}
+              value={config.encrypted}
+              disabled={running || connecting !== null}
+              onValueChange={changeEncryption}
+            />
+            <SettingsRow
+              icon="clock"
+              title="Automatic backup"
+              subtitle={AUTOMATIC_LABELS[config.automatic]}
+              onPress={() => setFlow({ step: "automatic" })}
+            />
             <ToggleRow
               label="Back up on Wi-Fi only"
-              subtitle="Automatic backups run about once a day."
+              subtitle="Applies to every backup"
               value={config.wifiOnly}
               onValueChange={(wifiOnly) => updateDriveConfig({ wifiOnly })}
             />
           </>
-        ) : (
-          <SettingsRow
-            icon="cloud"
-            title="Back up to Google Drive"
-            subtitle="Off. The backup goes to a hidden OpenLog folder in your Google account."
-            badge={connecting ? spinner : undefined}
-            onPress={() => void startSetup()}
-          />
-        )}
+        ) : null}
         <SettingsRow
           icon="rotate-ccw"
           title="Restore from Google Drive"
-          subtitle={
-            activity.kind === "restore" && progress
-              ? progress
-              : "Replace your timeline with a Drive backup"
-          }
+          subtitle={activity.kind === "restore" && progress ? progress : "Choose a backup"}
           badge={restoreBadge}
-          showChevron={!running}
+          showChevron={!running && !connecting}
           onPress={() => void startRestore()}
         />
-        {config.enabled ? (
-          <Pressable
-            onPress={turnOff}
-            disabled={running}
-            style={({ pressed }) => [styles.textButton, pressed && press]}
-            accessibilityRole="button"
-          >
-            <ThemedText style={[typography.settingLabel, { color: colors.destructive }]}>
-              Turn off Drive backup
-            </ThemedText>
-          </Pressable>
-        ) : null}
       </SettingsGroup>
 
       <Sheet
@@ -430,6 +576,7 @@ export function DriveBackupSection() {
       >
         {flow.step === "setup" ? (
           <SetupForm
+            change={flow.change}
             onCancel={() => setFlow({ step: "idle" })}
             onSubmit={(password) => finishSetup(flow.session, password)}
           />
@@ -443,6 +590,18 @@ export function DriveBackupSection() {
             onDone={() => {
               setFlow({ step: "idle" });
               void backUpNow();
+            }}
+          />
+        ) : null}
+      </Sheet>
+
+      <Sheet visible={flow.step === "automatic"} onClose={() => setFlow({ step: "idle" })}>
+        {flow.step === "automatic" ? (
+          <AutomaticPicker
+            selected={config.automatic}
+            onPick={(automatic) => {
+              setFlow({ step: "idle" });
+              setAutomatic(automatic);
             }}
           />
         ) : null}
@@ -469,14 +628,11 @@ export function DriveBackupSection() {
           <UnlockForm
             onCancel={() => setFlow({ step: "idle" })}
             onSubmit={async (secret) => {
-              const dataKey = await unlockDriveBackup(flow.listing.header, secret);
+              const { session, listing, snapshot } = flow;
+              const dataKey = await unlockDriveBackup(listing.header, secret);
               setFlow({ step: "idle" });
-              await confirmRestore({
-                session: flow.session,
-                listing: flow.listing,
-                snapshot: flow.snapshot,
-                dataKey,
-              });
+              if (snapshot) await confirmRestore({ session, listing, snapshot, dataKey });
+              else await resumeBackup({ session, listing, dataKey });
             }}
           />
         ) : null}
@@ -503,13 +659,14 @@ function SecretField({
   value,
   onChange,
   placeholder,
-  secure = true,
+  autoComplete,
   onSubmit,
 }: {
   value: string;
   onChange: (value: string) => void;
   placeholder: string;
-  secure?: boolean;
+  /** Lets a password manager save or fill the backup password. */
+  autoComplete: "new-password" | "password";
   onSubmit?: () => void;
 }) {
   const { theme } = useTheme();
@@ -522,11 +679,10 @@ function SecretField({
         onChangeText={onChange}
         placeholder={placeholder}
         placeholderTextColor={colors.textSecondary}
-        secureTextEntry={secure}
+        secureTextEntry
         autoCapitalize="none"
         autoCorrect={false}
-        autoComplete="off"
-        importantForAutofill="no"
+        autoComplete={autoComplete}
         returnKeyType="done"
         onSubmitEditing={onSubmit}
         style={[
@@ -586,9 +742,12 @@ function SheetActions({
 }
 
 function SetupForm({
+  change,
   onCancel,
   onSubmit,
 }: {
+  /** True when it replaces the current backup to turn on encryption. */
+  change: boolean;
   onCancel: () => void;
   onSubmit: (password: string | null) => Promise<void>;
 }) {
@@ -617,8 +776,8 @@ function SetupForm({
       if (isCancelled(error)) return;
       reportError("driveBackup:setup", error);
       Alert.alert(
-        "Can’t turn on backup",
-        messageFor(error, "OpenLog cannot connect to Google Drive.")
+        change ? "Can’t change encryption" : "Can’t turn on backup",
+        messageFor(error, "Check your connection, then try again.")
       );
     } finally {
       setBusy(false);
@@ -628,44 +787,55 @@ function SetupForm({
   return (
     <View style={styles.sheet}>
       <SheetTitle
-        title="Back up to Google Drive"
-        body="OpenLog backs up to a hidden folder in your Google account. Only OpenLog can open this folder."
+        title={change ? "Encrypt the backup" : "Back up to Google Drive"}
+        body={
+          change
+            ? "This deletes the backup on Google Drive and makes a new one."
+            : "The backup goes to a hidden folder in your Google Drive."
+        }
       />
-      <View style={styles.switchRow}>
-        <ThemedText style={[typography.settingLabel, styles.switchLabel, { color: colors.text }]}>
-          Encrypt with a password
-        </ThemedText>
-        <Switch
-          value={encrypt}
-          onValueChange={setEncrypt}
-          disabled={busy}
-          trackColor={{ false: colors.line, true: colors.marker }}
-          thumbColor={colors.surface}
-          accessibilityLabel="Encrypt with a password"
-        />
-      </View>
+      {change ? null : (
+        <View style={styles.switchRow}>
+          <ThemedText style={[typography.settingLabel, styles.switchLabel, { color: colors.text }]}>
+            Encrypt with a password
+          </ThemedText>
+          <Switch
+            value={encrypt}
+            onValueChange={setEncrypt}
+            disabled={busy}
+            trackColor={{ false: colors.line, true: colors.marker }}
+            thumbColor={colors.surface}
+            accessibilityLabel="Encrypt with a password"
+          />
+        </View>
+      )}
       {encrypt ? (
         <>
-          <SecretField value={password} onChange={setPassword} placeholder="Backup password" />
+          <SecretField
+            value={password}
+            onChange={setPassword}
+            placeholder={`Password, at least ${MIN_PASSWORD_LENGTH} characters`}
+            autoComplete="new-password"
+          />
           <SecretField
             value={confirm}
             onChange={setConfirm}
             placeholder="Type the password again"
+            autoComplete="new-password"
             onSubmit={() => void submit()}
           />
           <ThemedText style={[styles.body, { color: colors.destructive }]}>
-            If you forget this password and lose the recovery code, nobody can restore the backup.
-            OpenLog cannot reset the password.
+            If you lose the password and the recovery code, nobody can open the backup.
           </ThemedText>
         </>
       ) : (
         <ThemedText style={[styles.body, { color: colors.textSecondary }]}>
-          Without encryption, a person with access to your Google account can read the backup.
+          Without encryption, anyone with access to your Google account can read the backup.
         </ThemedText>
       )}
       <SheetActions
         busy={busy}
-        confirmLabel="Turn on"
+        confirmLabel={change ? "Save" : "Turn on"}
         onCancel={onCancel}
         onConfirm={() => void submit()}
       />
@@ -676,18 +846,76 @@ function SetupForm({
 function RecoveryCode({ code, onDone }: { code: string; onDone: () => void }) {
   const { theme } = useTheme();
   const { colors } = theme;
+  const [copied, setCopied] = useState(false);
   return (
     <View style={styles.sheet}>
       <SheetTitle
         title="Save your recovery code"
-        body="The recovery code restores the backup if you forget the password. OpenLog shows it only this one time. Write it down and keep it in a safe place."
+        body="If you forget the password, use this code. OpenLog shows it only once."
       />
       <View style={[styles.codeBox, { backgroundColor: colors.surfaceMuted }]}>
-        <ThemedText selectable weight="semibold" style={[styles.code, { color: colors.text }]}>
+        <ThemedText
+          selectable
+          weight="semibold"
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          style={[styles.code, { color: colors.text }]}
+        >
           {code}
         </ThemedText>
+        <Pressable
+          onPress={() => {
+            void Clipboard.setStringAsync(code).then(() => setCopied(true));
+          }}
+          hitSlop={8}
+          style={({ pressed }) => [styles.copyButton, pressed && press]}
+          accessibilityRole="button"
+          accessibilityLabel="Copy recovery code"
+        >
+          <Feather name={copied ? "check" : "copy"} size={metrics.iconSm} color={colors.accent} />
+          <ThemedText weight="medium" style={[typography.caption, { color: colors.accent }]}>
+            {copied ? "Copied" : "Copy"}
+          </ThemedText>
+        </Pressable>
       </View>
       <SheetActions busy={false} confirmLabel="I saved it" onConfirm={onDone} />
+    </View>
+  );
+}
+
+function AutomaticPicker({
+  selected,
+  onPick,
+}: {
+  selected: AutomaticBackup;
+  onPick: (automatic: AutomaticBackup) => void;
+}) {
+  const { theme } = useTheme();
+  const { colors } = theme;
+  const options: AutomaticBackup[] = ["daily", "weekly", "off"];
+  return (
+    <View style={styles.sheet}>
+      <SheetTitle title="Automatic backup" />
+      {options.map((option) => (
+        <Pressable
+          key={option}
+          onPress={() => onPick(option)}
+          style={({ pressed }) => [
+            styles.snapshotRow,
+            { borderColor: colors.separator },
+            pressed && press,
+          ]}
+          accessibilityRole="radio"
+          accessibilityState={{ checked: option === selected }}
+        >
+          <ThemedText style={[typography.settingLabel, { color: colors.text }]}>
+            {AUTOMATIC_LABELS[option]}
+          </ThemedText>
+          {option === selected ? (
+            <Feather name="check" size={metrics.iconSm} color={colors.accent} />
+          ) : null}
+        </Pressable>
+      ))}
     </View>
   );
 }
@@ -737,7 +965,6 @@ function UnlockForm({
   onCancel: () => void;
   onSubmit: (secret: string) => Promise<void>;
 }) {
-  const { theme } = useTheme();
   const [secret, setSecret] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -756,19 +983,14 @@ function UnlockForm({
 
   return (
     <View style={styles.sheet}>
-      <SheetTitle
-        title="Enter the backup password"
-        body="This backup is encrypted. Enter its password or its recovery code."
-      />
+      <SheetTitle title="Unlock the backup" body="This backup is encrypted." />
       <SecretField
         value={secret}
         onChange={setSecret}
         placeholder="Password or recovery code"
+        autoComplete="password"
         onSubmit={() => void submit()}
       />
-      <ThemedText style={[styles.body, { color: theme.colors.textSecondary }]}>
-        Without the password or the recovery code, nobody can open this backup.
-      </ThemedText>
       <SheetActions
         busy={busy}
         confirmLabel="Continue"
@@ -780,10 +1002,6 @@ function UnlockForm({
 }
 
 const styles = StyleSheet.create({
-  details: {
-    gap: 2,
-    paddingVertical: space.xs,
-  },
   caption: {
     fontSize: typography.caption.fontSize,
     lineHeight: 16,
@@ -796,9 +1014,6 @@ const styles = StyleSheet.create({
   cancelBtn: {
     paddingHorizontal: space.xs,
     paddingVertical: 2,
-  },
-  textButton: {
-    paddingVertical: space.sm,
   },
   sheet: {
     gap: space.md,
@@ -835,6 +1050,12 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     padding: space.lg,
     alignItems: "center",
+    gap: space.md,
+  },
+  copyButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.xs,
   },
   code: {
     fontSize: FONT_SIZE.xl,

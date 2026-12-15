@@ -165,7 +165,7 @@ export async function restoreFromDrive(input: {
   }
   const status = getBackupStatus();
   if (status.isExporting || status.isImporting) {
-    throw new DriveBackupError("server", "Wait for the current export or import to finish.");
+    throw new DriveBackupError("server", "Wait for the current backup or restore to finish.");
   }
 
   const controller = new AbortController();
@@ -217,7 +217,7 @@ export async function restoreFromDrive(input: {
       const remote = remoteByName.get(item.object);
       if (!remote) {
         throw new BackupIntegrityError(
-          "A file is missing from this backup. Restore a different backup."
+          "A file is missing from this backup. Choose another backup."
         );
       }
       const download = new File(staging, `${index}.download`);

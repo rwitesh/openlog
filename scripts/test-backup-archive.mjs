@@ -188,7 +188,7 @@ test("export fails with the missing-media error when a referenced file is absent
 
   await assert.rejects(exportBackupArchive(), (error) => {
     assert.ok(error instanceof MissingBackupMediaError);
-    assert.match(error.message, /^1 file attached to your entries is missing/);
+    assert.match(error.message, /^1 attached file is missing/);
     return true;
   });
   assert.deepEqual(cachedBackups(), []);

@@ -7,7 +7,7 @@ import { getDriveBackupAvailability } from "./drive";
 import { getDriveConfig } from "./state";
 
 const DRIVE_BACKUP_TASK = "openlog-drive-backup";
-// WorkManager runs the task about this often. runDriveBackup skips runs within 20 hours of a success.
+// WorkManager runs the task about this often. runDriveBackup skips runs that are not due yet.
 const TASK_INTERVAL_MINUTES = 12 * 60;
 
 // Android can start the app without UI to run the task, so the task is defined when the bundle loads.
@@ -24,7 +24,8 @@ TaskManager.defineTask(DRIVE_BACKUP_TASK, async () => {
 /** Registers or removes the periodic task so that it matches the Drive backup setting. */
 export async function syncDriveBackupSchedule(): Promise<void> {
   try {
-    const wanted = getDriveConfig().enabled && getDriveBackupAvailability() === "available";
+    const { enabled, automatic } = getDriveConfig();
+    const wanted = enabled && automatic !== "off" && getDriveBackupAvailability() === "available";
     const registered = await TaskManager.isTaskRegisteredAsync(DRIVE_BACKUP_TASK);
     if (wanted && !registered) {
       await BackgroundTask.registerTaskAsync(DRIVE_BACKUP_TASK, {

@@ -7,9 +7,10 @@ interface ToggleRowProps {
   subtitle?: string;
   value: boolean;
   onValueChange: (val: boolean) => void;
+  disabled?: boolean;
 }
 
-export function ToggleRow({ label, subtitle, value, onValueChange }: ToggleRowProps) {
+export function ToggleRow({ label, subtitle, value, onValueChange, disabled }: ToggleRowProps) {
   const { theme } = useTheme();
   const { colors } = theme;
 
@@ -26,6 +27,9 @@ export function ToggleRow({ label, subtitle, value, onValueChange }: ToggleRowPr
       <Switch
         value={value}
         onValueChange={onValueChange}
+        disabled={disabled}
+        accessibilityLabel={label}
+        accessibilityHint={subtitle}
         trackColor={{ false: colors.line, true: colors.marker }}
         thumbColor={colors.surface}
       />

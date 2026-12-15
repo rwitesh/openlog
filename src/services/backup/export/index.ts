@@ -35,9 +35,9 @@ export class MissingBackupMediaError extends Error {
   constructor(missingCount: number) {
     const missing =
       missingCount === 1
-        ? "1 file attached to your entries is missing from this device. A backup without it"
-        : `${missingCount.toLocaleString()} files attached to your entries are missing from this device. A backup without them`;
-    super(`${missing} couldn’t be restored, so it wasn’t saved.`);
+        ? "1 attached file is"
+        : `${missingCount.toLocaleString()} attached files are`;
+    super(`${missing} missing from this device, so OpenLog did not save the backup.`);
     this.name = "MissingBackupMediaError";
   }
 }

@@ -2,6 +2,7 @@ import { File, Paths } from "expo-file-system";
 import { getNetworkStateAsync, NetworkStateType } from "expo-network";
 
 import { collectBackupSnapshot } from "@/services/backup/export";
+import { hasLocalContentForImport } from "@/services/backup/import";
 import {
   acquireExportGate,
   assertBackupExportSizeLimits,
@@ -65,21 +66,29 @@ import {
 
 export type BackupTrigger = "automatic" | "manual";
 
-/** Automatic runs wait this long after a success, so the periodic task backs up about once a day. */
-const AUTOMATIC_INTERVAL_MS = 20 * 60 * 60 * 1000;
+const HOUR_MS = 60 * 60 * 1000;
+/**
+ * Automatic runs wait this long after a success. The periodic task wakes about every 12 hours,
+ * so each interval is a few hours short of a full day or week.
+ */
+const AUTOMATIC_INTERVAL_MS = { daily: 20 * HOUR_MS, weekly: (7 * 24 - 4) * HOUR_MS };
 
 let activeController: AbortController | null = null;
+/** True while startNewDriveBackup replaces the backup. No run may start then. */
+let replacing = false;
 let activeRun: Promise<unknown> | null = null;
 
 export function cancelDriveBackup(): void {
   activeController?.abort();
 }
 
-async function isAllowedNetwork(wifiOnly: boolean): Promise<boolean> {
+/** Wi-Fi only applies to every backup, manual or automatic. Returns null when a backup can run. */
+export async function driveNetworkProblem(wifiOnly: boolean): Promise<string | null> {
   const state = await getNetworkStateAsync();
-  if (!state.isConnected) return false;
-  if (!wifiOnly) return true;
-  return state.type === NetworkStateType.WIFI || state.type === NetworkStateType.ETHERNET;
+  if (!state.isConnected) return "No internet connection. Try again later.";
+  if (!wifiOnly) return null;
+  const onWifi = state.type === NetworkStateType.WIFI || state.type === NetworkStateType.ETHERNET;
+  return onWifi ? null : "Connect to Wi-Fi, or turn off Back up on Wi-Fi only.";
 }
 
 /** The keys for this backup, or null when it is not encrypted. */
@@ -104,13 +113,17 @@ export async function loadBackupKeys(encrypted: boolean): Promise<BackupKeys | n
 export async function runDriveBackup({ trigger }: { trigger: BackupTrigger }): Promise<boolean> {
   const config = getDriveConfig();
   if (!config.enabled || getDriveBackupAvailability() !== "available") return false;
-  if (getDriveActivity().kind !== "idle") {
+  if (replacing || getDriveActivity().kind !== "idle") {
     if (trigger === "automatic") return false;
     throw new DriveBackupError("server", "A backup or restore is already running.");
   }
   if (trigger === "automatic") {
-    const due = !config.lastBackup || Date.now() - config.lastBackup.at >= AUTOMATIC_INTERVAL_MS;
+    if (config.automatic === "off") return false;
+    const interval = AUTOMATIC_INTERVAL_MS[config.automatic];
+    const due = !config.lastBackup || Date.now() - config.lastBackup.at >= interval;
     if (!due) return false;
+    // An empty timeline, such as a new phone, would push real backups out of Drive.
+    if (!(await hasLocalContentForImport())) return false;
   }
 
   // The activity is set before the first await, so a second run cannot start in between.
@@ -136,8 +149,12 @@ async function runBackup({
   controller: AbortController;
 }): Promise<boolean> {
   const config = getDriveConfig();
-  if (trigger === "automatic" && !(await isAllowedNetwork(config.wifiOnly))) return false;
   try {
+    const problem = await driveNetworkProblem(config.wifiOnly);
+    if (problem) {
+      if (trigger === "automatic") return false;
+      throw new DriveBackupError("network", problem);
+    }
     const session: DriveSession = {
       accountEmail: config.accountEmail,
       interactive: trigger === "manual",
@@ -374,6 +391,16 @@ export async function connectForDriveBackup(): Promise<{
 }
 
 /**
+ * Snapshots first and the header last. A delete that stops partway leaves no snapshot that
+ * names deleted media, and the header still opens the backup.
+ */
+function inDeleteOrder(files: DriveFile[]): DriveFile[] {
+  const rank = (file: DriveFile) =>
+    file.name === HEADER_OBJECT ? 2 : file.name.startsWith(SNAPSHOT_PREFIX) ? 0 : 1;
+  return [...files].sort((a, b) => rank(a) - rank(b));
+}
+
+/**
  * Starts a new backup in the chosen account. It first deletes any old OpenLog backup there:
  * the caller asks the person before it calls this with an account that has one.
  */
@@ -382,8 +409,49 @@ export async function startNewDriveBackup(input: {
   /** Null turns encryption off. */
   password: string | null;
 }): Promise<{ recoveryCode: string | null }> {
+  if (getDriveActivity().kind === "restore") {
+    throw new DriveBackupError("server", "Wait for the restore to finish.");
+  }
+  replacing = true;
+  try {
+    cancelDriveBackup();
+    // A cancelled run can still finish an upload with the old keys. Wait for it.
+    await activeRun?.catch(() => undefined);
+    return await replaceBackup(input);
+  } finally {
+    replacing = false;
+  }
+}
+
+async function replaceBackup(input: {
+  session: DriveSession;
+  password: string | null;
+}): Promise<{ recoveryCode: string | null }> {
   const { session } = input;
-  for (const file of await listAppFiles(session)) await deleteAppFile(session, file.id);
+  let headerDeleted = false;
+  try {
+    for (const file of inDeleteOrder(await listAppFiles(session))) {
+      await deleteAppFile(session, file.id);
+      if (file.name === HEADER_OBJECT) headerDeleted = true;
+    }
+    return await writeNewBackup(input);
+  } catch (error) {
+    // Until the header is deleted, the old backup still works. After that, it is gone.
+    if (!headerDeleted) throw error;
+    await saveDataKey(null);
+    resetDriveConfig();
+    throw new DriveBackupError(
+      "server",
+      "The old backup was deleted, but the new one did not start. Turn on Google Drive backup again."
+    );
+  }
+}
+
+async function writeNewBackup(input: {
+  session: DriveSession;
+  password: string | null;
+}): Promise<{ recoveryCode: string | null }> {
+  const { session } = input;
   const created = await createBackupHeader({
     crypto: backupCrypto,
     password: input.password,
@@ -410,9 +478,30 @@ export async function startNewDriveBackup(input: {
 }
 
 /**
+ * Backs up to a backup that is already in the account, without deleting anything.
+ * The next run reads the old snapshots from Drive, because this device has no record of them.
+ */
+export async function continueDriveBackup(input: {
+  session: DriveSession;
+  listing: DriveBackupListing;
+  /** The unlocked key of an encrypted backup, or null. */
+  dataKey: Uint8Array | null;
+}): Promise<void> {
+  const { header } = input.listing;
+  await saveDataKey(input.dataKey ? toBase64(input.dataKey) : null);
+  writeDriveCache({ hashes: readDriveCache().hashes, snapshotMedia: {} });
+  updateDriveConfig({
+    enabled: true,
+    accountEmail: input.session.accountEmail,
+    backupId: header.backupId,
+    encrypted: header.encryption !== null,
+    lastBackup: null,
+    lastError: null,
+  });
+}
+
+/**
  * Stops backups on this device. With deleteFromDrive, also deletes the backup in the account.
- * Snapshots go first and the header last. A delete that stops partway leaves no snapshot that
- * names deleted media, and the header still opens the backup.
  */
 export async function turnOffDriveBackup({
   deleteFromDrive,
@@ -429,10 +518,7 @@ export async function turnOffDriveBackup({
     updateDriveConfig({ enabled: false });
     try {
       const files = await listAppFiles(session);
-      const rank = (file: DriveFile) =>
-        file.name === HEADER_OBJECT ? 2 : file.name.startsWith(SNAPSHOT_PREFIX) ? 0 : 1;
-      const ordered = [...files].sort((a, b) => rank(a) - rank(b));
-      for (const file of ordered) await deleteAppFile(session, file.id);
+      for (const file of inDeleteOrder(files)) await deleteAppFile(session, file.id);
     } catch (error) {
       updateDriveConfig({ enabled: true });
       throw error;

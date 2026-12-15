@@ -108,7 +108,7 @@ export class WrongBackupSecretError extends Error {
 }
 
 export class BackupIntegrityError extends Error {
-  constructor(message = "A backup file is damaged. Restore a different backup.") {
+  constructor(message = "A backup file is damaged. Choose another backup.") {
     super(message);
     this.name = "BackupIntegrityError";
   }

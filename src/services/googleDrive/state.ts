@@ -8,6 +8,8 @@ import { reportError } from "@/shared/utils/devLog";
  * Drive backup state that belongs to this device only. It lives in the documents folder, which
  * Android Auto Backup leaves out, and never in the settings table, which a restore replaces.
  */
+export type AutomaticBackup = "daily" | "weekly" | "off";
+
 export interface DriveBackupConfig {
   enabled: boolean;
   accountEmail: string | null;
@@ -15,6 +17,7 @@ export interface DriveBackupConfig {
   backupId: string | null;
   encrypted: boolean;
   wifiOnly: boolean;
+  automatic: AutomaticBackup;
   lastBackup: { at: number; bytes: number; entries: number } | null;
   lastError: { at: number; message: string } | null;
 }
@@ -47,6 +50,7 @@ const DEFAULT_CONFIG: DriveBackupConfig = {
   backupId: null,
   encrypted: false,
   wifiOnly: true,
+  automatic: "daily",
   lastBackup: null,
   lastError: null,
 };
@@ -86,7 +90,13 @@ function notify(): void {
 }
 
 export function getDriveConfig(): DriveBackupConfig {
-  config ??= readJson("config.json", DEFAULT_CONFIG);
+  if (!config) {
+    const stored = readJson("config.json", DEFAULT_CONFIG);
+    const automatic = ["daily", "weekly", "off"].includes(stored.automatic)
+      ? stored.automatic
+      : DEFAULT_CONFIG.automatic;
+    config = { ...stored, automatic };
+  }
   return config;
 }
 
@@ -98,7 +108,8 @@ export function updateDriveConfig(patch: Partial<DriveBackupConfig>): DriveBacku
 }
 
 export function resetDriveConfig(): void {
-  config = { ...DEFAULT_CONFIG, wifiOnly: getDriveConfig().wifiOnly };
+  const { wifiOnly, automatic } = getDriveConfig();
+  config = { ...DEFAULT_CONFIG, wifiOnly, automatic };
   writeJson("config.json", config);
   writeJson("cache.json", { hashes: {}, snapshotMedia: {} });
   notify();

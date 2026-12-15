@@ -45,13 +45,13 @@ async function ensureBackupChannels(Notifications: NotificationsModule): Promise
 
   try {
     await Notifications.setNotificationChannelAsync("backup", {
-      name: "Backup & Import",
+      name: "Backup & restore",
       importance: Notifications.AndroidImportance.HIGH,
       vibrationPattern: [0, 250, 250, 250],
       lightColor: "#8B5CF6",
     });
     await Notifications.setNotificationChannelAsync("backup-progress", {
-      name: "Backup & Import Progress",
+      name: "Backup & restore progress",
       importance: Notifications.AndroidImportance.LOW,
       enableVibrate: false,
       sound: null,
@@ -208,8 +208,8 @@ export async function notifyBackupImportComplete(importedCount: number): Promise
     await Notifications.scheduleNotificationAsync({
       identifier: BACKUP_NOTIFICATION_ID,
       content: {
-        title: "Backup imported",
-        body: `${importedCount.toLocaleString()} ${importedCount === 1 ? "entry" : "entries"} imported.`,
+        title: "Restore complete",
+        body: `${importedCount.toLocaleString()} ${importedCount === 1 ? "entry" : "entries"} restored.`,
         sound: true,
         sticky: false,
         autoDismiss: true,

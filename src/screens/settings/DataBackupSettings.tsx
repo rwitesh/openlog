@@ -40,7 +40,7 @@ import { press, space, typography, useTheme } from "@/theme";
 import { DriveBackupSection } from "./DriveBackupSection";
 
 const IMPORT_FAILURE_MESSAGE =
-  "Import couldn’t complete, and your current timeline was not changed. Check the backup file and available storage, then try again.";
+  "Your timeline did not change. Check the file and your storage, then try again.";
 
 /** Data & backup category screen: Google Drive backup, backup files, and storage management. */
 export function DataBackupSettingsScreen() {
@@ -66,7 +66,7 @@ export function DataBackupSettingsScreen() {
     const controller = new AbortController();
     setExportController(controller);
 
-    void notifyBackupProgress("Saving backup", "Preparing your backup");
+    void notifyBackupProgress("Saving the backup", "Preparing the backup");
 
     try {
       const result = await exportBackupArchive({
@@ -78,7 +78,7 @@ export function DataBackupSettingsScreen() {
           const body = isEntriesPhase
             ? "Saving your entries"
             : `Saving files (${processed.toLocaleString()} of ${total.toLocaleString()})`;
-          void notifyBackupProgress("Saving backup", body);
+          void notifyBackupProgress("Saving the backup", body);
         },
       });
 
@@ -143,11 +143,9 @@ export function DataBackupSettingsScreen() {
       // The export already reported the missing media.
       if (!missingMedia) reportError("backup:export", error);
       analytics.capture("backup_export_failed");
-      const message = missingMedia
-        ? error.message
-        : "Couldn’t save your backup. Check your storage and try again.";
-      void notifyBackupError("Backup failed", message);
-      Alert.alert("Backup failed", message);
+      const message = missingMedia ? error.message : "Check your storage, then try again.";
+      void notifyBackupError("Can’t back up", message);
+      Alert.alert("Can’t back up", message);
     } finally {
       setExportController(null);
     }
@@ -167,7 +165,7 @@ export function DataBackupSettingsScreen() {
     const controller = new AbortController();
     setImportController(controller);
 
-    void notifyBackupProgress("Importing backup", "Extracting files...");
+    void notifyBackupProgress("Restoring the backup", "Reading the backup");
 
     try {
       let lastPercent = -1;
@@ -177,7 +175,7 @@ export function DataBackupSettingsScreen() {
           const percent = totalBytes > 0 ? Math.floor((processedBytes / totalBytes) * 100) : 100;
           if (percent === lastPercent) return;
           lastPercent = percent;
-          void notifyBackupProgress("Importing backup", `Extracting files (${percent}%)`);
+          void notifyBackupProgress("Restoring the backup", `Reading the backup (${percent}%)`);
         },
         counts,
         uncompressedBytes,
@@ -204,8 +202,8 @@ export function DataBackupSettingsScreen() {
       void notifyBackupImportComplete(importedCount);
 
       Alert.alert(
-        "Import complete",
-        `${importedCount.toLocaleString()} ${importedCount === 1 ? "entry" : "entries"} imported.`,
+        "Restore complete",
+        `${importedCount.toLocaleString()} ${importedCount === 1 ? "entry" : "entries"} restored.`,
         [{ text: "Done" }]
       );
     } catch (error) {
@@ -214,7 +212,7 @@ export function DataBackupSettingsScreen() {
           byte_size: expectedArchiveBytes ?? null,
         });
         void dismissBackupProgressNotification();
-        Alert.alert("Import cancelled", "Import did not complete.");
+        Alert.alert("Restore stopped", "Your timeline did not change.");
         return;
       }
       reportError("backup:import", error);
@@ -231,8 +229,8 @@ export function DataBackupSettingsScreen() {
         byte_size: byteSize ?? null,
       });
       const message = IMPORT_FAILURE_MESSAGE;
-      void notifyBackupError("Import failed", message);
-      Alert.alert("Can’t import backup", message);
+      void notifyBackupError("Can’t restore", message);
+      Alert.alert("Can’t restore", message);
     } finally {
       setImportController(null);
       try {
@@ -253,7 +251,7 @@ export function DataBackupSettingsScreen() {
     try {
       fileUri = await pickBackupArchiveFile();
     } catch (_error) {
-      Alert.alert("Couldn’t open file", "Unable to read the selected file.");
+      Alert.alert("Can’t open the file", "Choose another backup file.");
       return;
     }
 
@@ -273,8 +271,8 @@ export function DataBackupSettingsScreen() {
       }
       analytics.capture("backup_inspect_failed", { byte_size: byteSize ?? null });
       Alert.alert(
-        "Can’t open backup",
-        "This backup file appears to be corrupted or incomplete. Select a different backup file."
+        "Can’t open the backup",
+        "This file is damaged or incomplete. Choose another backup file."
       );
       try {
         new File(fileUri).delete();
@@ -299,14 +297,14 @@ export function DataBackupSettingsScreen() {
     };
     const alreadyHasContent = await hasLocalContentForImport();
     Alert.alert(
-      "Import backup?",
+      "Restore this backup?",
       alreadyHasContent
-        ? `${entryLabel} from ${dateStr}.\n\nImporting will permanently delete your current entries and media, then add the backup. This cannot be undone.`
+        ? `${entryLabel} from ${dateStr}.\n\nIt replaces your current timeline. You can’t undo this.`
         : `${entryLabel} from ${dateStr}.`,
       [
         { text: "Cancel", style: "cancel", onPress: cancelImport },
         {
-          text: "Import",
+          text: "Restore",
           style: alreadyHasContent ? "destructive" : "default",
           onPress: startImport,
         },
@@ -322,7 +320,7 @@ export function DataBackupSettingsScreen() {
   const confirmDeleteEntries = () =>
     confirmDestructive(
       "Delete all entries?",
-      "This permanently removes every entry and its attached media. This cannot be undone.",
+      "This deletes every entry and its attachments. You can’t undo this.",
       "Delete",
       clearAll
     );
@@ -331,11 +329,11 @@ export function DataBackupSettingsScreen() {
     <SettingsScreenScroll>
       <DriveBackupSection />
 
-      <SettingsGroup label="DATA BACKUP">
+      <SettingsGroup label="BACKUP FILE">
         <SettingsRow
           icon="upload"
-          title="Export"
-          subtitle={isExporting ? "Saving your backup" : "Save your timeline to a backup file"}
+          title="Back up to file"
+          subtitle={isExporting ? "Saving the backup" : "Save a backup file"}
           badge={
             isExporting ? (
               <View style={styles.inFlightRow}>
@@ -345,12 +343,12 @@ export function DataBackupSettingsScreen() {
                   hitSlop={8}
                   style={({ pressed }) => [styles.cancelBtn, pressed && press]}
                   accessibilityRole="button"
-                  accessibilityLabel="Cancel export"
+                  accessibilityLabel="Stop backup"
                 >
                   <ThemedText
                     style={[typography.caption, { color: colors.destructive, fontWeight: "600" }]}
                   >
-                    Cancel
+                    Stop
                   </ThemedText>
                 </Pressable>
               </View>
@@ -364,10 +362,8 @@ export function DataBackupSettingsScreen() {
 
         <SettingsRow
           icon="download"
-          title="Import"
-          subtitle={
-            isImporting ? "Importing backup" : "Replace your current timeline with a backup"
-          }
+          title="Restore from file"
+          subtitle={isImporting ? "Restoring the backup" : "Open a backup file"}
           badge={
             isImporting ? (
               <View style={styles.inFlightRow}>
@@ -377,12 +373,12 @@ export function DataBackupSettingsScreen() {
                   hitSlop={8}
                   style={({ pressed }) => [styles.cancelBtn, pressed && press]}
                   accessibilityRole="button"
-                  accessibilityLabel="Cancel import"
+                  accessibilityLabel="Stop restore"
                 >
                   <ThemedText
                     style={[typography.caption, { color: colors.destructive, fontWeight: "600" }]}
                   >
-                    Cancel
+                    Stop
                   </ThemedText>
                 </Pressable>
               </View>
@@ -398,6 +394,7 @@ export function DataBackupSettingsScreen() {
       <SettingsGroup label="STORAGE">
         <Pressable
           onPress={confirmDeleteEntries}
+          hitSlop={{ top: space.sm }}
           style={({ pressed }) => [styles.deleteBtn, pressed && press]}
           accessibilityRole="button"
           accessibilityLabel="Delete all entries permanently"
@@ -413,7 +410,7 @@ export function DataBackupSettingsScreen() {
 
 const styles = StyleSheet.create({
   deleteBtn: {
-    paddingVertical: space.sm,
+    paddingBottom: space.sm,
   },
   inFlightRow: {
     flexDirection: "row",
