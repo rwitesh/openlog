@@ -277,8 +277,13 @@ export async function restoreFromDrive(input: {
         accountEmail: session.accountEmail,
         backupId: listing.header.backupId,
         encrypted: listing.header.encryption !== null,
-        // The next automatic run backs up this device without waiting a day.
-        lastBackup: null,
+        // The restored snapshot counts as the last backup, so the automatic interval starts at its
+        // time. A snapshot older than the interval makes the next automatic run due at once.
+        lastBackup: {
+          at: parseSnapshotCreatedAt(input.snapshot.name) ?? 0,
+          bytes: listing.files.reduce((sum, file) => sum + Number(file.size ?? 0), 0),
+          entries: snapshot.manifest.counts.entry,
+        },
         lastError: null,
       });
     } catch (error) {
