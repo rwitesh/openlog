@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_01F2nXAJYWdZfGvVT9D3MGbF",
+  "agent_id": "aa64323b4f22e50a4",
+  "subagent_type": "general-purpose",
+  "task_description": "Audit backup wording",
+  "token_usage": {
+    "input_tokens": 20,
+    "cache_creation_tokens": 107478,
+    "cache_read_tokens": 799826,
+    "output_tokens": 8324,
+    "api_call_count": 10
+  },
+  "started_at": "2026-12-15T11:37:08.987455+05:30",
+  "completed_at": "2026-12-15T11:38:45.999212+05:30"
+}

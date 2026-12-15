@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_012JtdZ1DzF58dKHD67Mow9n",
+  "agent_id": "a7cb29c947b4b8314",
+  "subagent_type": "general-purpose",
+  "task_description": "Audit Drive backup code",
+  "token_usage": {
+    "input_tokens": 14,
+    "cache_creation_tokens": 98139,
+    "cache_read_tokens": 454223,
+    "output_tokens": 8548,
+    "api_call_count": 7
+  },
+  "started_at": "2026-12-15T11:37:08.986113+05:30",
+  "completed_at": "2026-12-15T11:38:47.967541+05:30"
+}

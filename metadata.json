@@ -1,0 +1,63 @@
+{
+  "cli_version": "0.13.6",
+  "checkpoint_id": "01M9W5QZRP4DF6N6BPQ83C1N9A",
+  "strategy": "manual-commit",
+  "branch": "feat/openlog-plus-transcription",
+  "checkpoints_count": 14,
+  "files_touched": [
+    "package.json",
+    "pnpm-lock.yaml",
+    "scripts/test-backup-archive.mjs",
+    "src/modules/settings/core/SettingsGroup.tsx",
+    "src/modules/settings/core/ToggleRow.tsx",
+    "src/screens/settings/DataBackupSettings.tsx",
+    "src/screens/settings/DriveBackupSection.tsx",
+    "src/screens/settings/Settings.tsx",
+    "src/services/backup/export/index.ts",
+    "src/services/googleDrive/background.ts",
+    "src/services/googleDrive/backup.ts",
+    "src/services/googleDrive/drive.ts",
+    "src/services/googleDrive/format.ts",
+    "src/services/googleDrive/restore.ts",
+    "src/services/googleDrive/state.ts",
+    "src/services/notifications/notifications.ts"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 470,
+    "cache_creation_tokens": 458595,
+    "cache_read_tokens": 56450012,
+    "output_tokens": 128406,
+    "api_call_count": 218,
+    "subagent_tokens": {
+      "input_tokens": 78,
+      "cache_creation_tokens": 482962,
+      "cache_read_tokens": 2743768,
+      "output_tokens": 36894,
+      "api_call_count": 39
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 143,
+    "layers": {
+      "betterleaks": 8,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 22,
+      "credentialed_uri": 0,
+      "entropy": 27,
+      "key_context": 88,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}

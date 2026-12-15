@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_01Wxuy2auoqXzD8qyYZGSv7v",
+  "agent_id": "a633b80436f4f988a",
+  "subagent_type": "general-purpose",
+  "task_description": "Audit backup screen wording",
+  "token_usage": {
+    "input_tokens": 18,
+    "cache_creation_tokens": 98130,
+    "cache_read_tokens": 681828,
+    "output_tokens": 8100,
+    "api_call_count": 9
+  },
+  "started_at": "2026-12-15T10:51:06.895092+05:30",
+  "completed_at": "2026-12-15T10:52:39.007067+05:30"
+}
