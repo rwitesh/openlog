@@ -10,6 +10,7 @@ import {
 } from "@/services/backup/utils";
 import { getBackupStatus } from "@/services/backup/utils/status";
 import { mediaDirectory } from "@/services/media/storage";
+import { hasPlusAccess } from "@/services/purchases/purchases";
 import { logDevWarning, reportError } from "@/shared/utils/devLog";
 import { backupCrypto, hashFile, openSealedFile } from "./crypto";
 import {
@@ -36,7 +37,13 @@ import {
   toBase64,
   unlockDataKey,
 } from "./format";
-import { getDriveActivity, saveDataKey, setDriveActivity, updateDriveConfig } from "./state";
+import {
+  getDriveActivity,
+  getDriveConfig,
+  saveDataKey,
+  setDriveActivity,
+  updateDriveConfig,
+} from "./state";
 
 const HEADER_MAX_BYTES = 64 * 1024;
 // The timeline limit plus room for the media list and the encryption overhead.
@@ -165,7 +172,7 @@ export function cancelDriveRestore(): void {
 /**
  * Downloads a snapshot and its media into a staging folder, checks each file against its
  * SHA-256, and then replaces the timeline through the same path as a file import. Afterwards
- * this device backs up to the restored backup.
+ * this device backs up to the restored backup, if OpenLog+ is active or backup was already on.
  */
 export async function restoreFromDrive(input: {
   session: DriveSession;
@@ -288,6 +295,11 @@ export async function restoreFromDrive(input: {
 
     // The timeline is now replaced. A failure from here on must not report a failed restore.
     try {
+      // Without OpenLog+, the person asked only for a restore. Backup must not start by itself
+      // when they get OpenLog+ later.
+      if (!getDriveConfig().enabled && !(await hasPlusAccess())) {
+        return { entries: snapshot.manifest.counts.entry, backupResumed: false };
+      }
       // The key and the config are saved apart. With no backup ID in between, a stop there cannot
       // leave this device writing to its old backup with the new key.
       updateDriveConfig({ enabled: false, backupId: null });
