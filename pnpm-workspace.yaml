@@ -47,3 +47,13 @@ minimumReleaseAgeExclude:
 
 patchedDependencies:
   '@kesha-antonov/react-native-background-downloader@4.8.0': patches/@kesha-antonov__react-native-background-downloader@4.8.0.patch
+
+# Security fixes for transitive dependencies. Each selector matches only the vulnerable range.
+overrides:
+  cross-spawn@>=7.0.0 <7.1.1: ^7.1.1
+  css-what@>=3.0.0 <8.1.0: ^8.1.0
+  minimatch@>=7.4.0 <11.0.10: ^11.0.10
+  node-forge@<1.4.4: ^1.4.4
+  terser@>=5.0.0 <5.51.3: ^5.51.3
+  ws@>=7.0.0 <7.5.14: ^7.5.14
+  ws@>=8.0.0 <8.23.0: ^8.23.0
