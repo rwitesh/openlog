@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_019EzkJnogRjsuHbrjEPhmyT",
+  "agent_id": "a810aafd44d0af814",
+  "subagent_type": "general-purpose",
+  "task_description": "Review uncommitted Plus changes",
+  "token_usage": {
+    "input_tokens": 16,
+    "cache_creation_tokens": 55219,
+    "cache_read_tokens": 551757,
+    "output_tokens": 7242,
+    "api_call_count": 8
+  },
+  "started_at": "2026-12-15T15:19:06.243245+05:30",
+  "completed_at": "2026-12-15T15:20:33.054278+05:30"
+}
