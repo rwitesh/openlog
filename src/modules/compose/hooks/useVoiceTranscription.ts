@@ -37,34 +37,50 @@ export function useVoiceTranscription({
   const [transcribing, setTranscribing] = useState<{ uri: string; progress: number } | null>(null);
   // State updates land after a render, so a second fast tap is stopped by the ref instead.
   const busyRef = useRef(false);
+  // Changes when the edit is left, so the words of an older request are dropped.
+  const requestRef = useRef(0);
 
   const transcribe = async (uri: string) => {
     if (busyRef.current) return;
     busyRef.current = true;
+    const request = ++requestRef.current;
+    const isCurrent = () => request === requestRef.current;
     try {
-      if (!(await openPaywall("voice_note"))) return;
+      if (!(await openPaywall("voice_note")) || !isCurrent()) return;
 
       setTranscribing({ uri, progress: 0 });
       const text = await transcribeAudio({
         uri,
-        onProgress: (progress) => setTranscribing({ uri, progress }),
+        onProgress: (progress) => {
+          if (isCurrent()) setTranscribing({ uri, progress });
+        },
       });
       analytics.capture("voice_note_transcribed", { has_speech: text.length > 0 });
+      if (!isCurrent()) return;
       if (text) onText(text);
       else Alert.alert("No speech found", "This voice note has no words to write down.");
     } catch (error) {
       if (error instanceof TranscriptionModelMissingError) {
-        alertModelMissing(onModelMissing);
+        if (isCurrent()) alertModelMissing(onModelMissing);
         return;
       }
       reportError("transcription:transcribe", error);
       analytics.capture("voice_note_transcription_failed");
-      alertTranscriptionFailed();
+      if (isCurrent()) alertTranscriptionFailed();
     } finally {
-      busyRef.current = false;
-      setTranscribing(null);
+      if (isCurrent()) {
+        busyRef.current = false;
+        setTranscribing(null);
+      }
     }
   };
 
-  return { transcribing, transcribe };
+  /** Drops the words of the voice note that is being transcribed. */
+  const discard = () => {
+    requestRef.current += 1;
+    busyRef.current = false;
+    setTranscribing(null);
+  };
+
+  return { transcribing, transcribe, discard };
 }

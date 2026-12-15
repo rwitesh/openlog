@@ -28,6 +28,8 @@ export type Dictation = ReturnType<typeof useDictation>;
 interface Press {
   released: boolean;
   cancelled: boolean;
+  /** The edit was left, so the words must not reach the text. */
+  discarded: boolean;
 }
 
 function deleteClip(uri: string) {
@@ -61,7 +63,9 @@ export function useDictation({
   // Refs, because a press can end before the state of its start has rendered.
   const phaseRef = useRef<DictationPhase>("idle");
   const startingRef = useRef(false);
-  const pressRef = useRef<Press>({ released: true, cancelled: false });
+  const pressRef = useRef<Press>({ released: true, cancelled: false, discarded: false });
+  // The recorder is released before this hook unmounts and then cannot name its file.
+  const clipRef = useRef<string | null>(null);
   const mountedRef = useRef(true);
   const hintTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   // A take can end after the screen re-rendered: it must write into the current text.
@@ -84,18 +88,27 @@ export function useDictation({
     hintTimer.current = setTimeout(() => setHint(null), HINT_MS);
   }, []);
 
+  const dropClip = useCallback(() => {
+    if (clipRef.current) deleteClip(clipRef.current);
+    clipRef.current = null;
+  }, []);
+
   /** A cancelled or very short take is dropped without transcribing. */
   const finish = useCallback(
     async (cancelled: boolean) => {
       // While the recorder is still starting, `begin` finishes the take once it has started.
       if (phaseRef.current !== "listening" || startingRef.current) return;
       moveTo("writing");
+      const press = pressRef.current;
+      const wanted = () => mountedRef.current && !press.discarded;
       const take = await recording.stop().catch((error: unknown) => {
         reportError("dictation:stop", error);
         return undefined;
       });
       recording.clear();
       if (!take) {
+        dropClip();
+        scheduleTranscriberRelease();
         moveTo("idle");
         return;
       }
@@ -113,22 +126,22 @@ export function useDictation({
           duration_ms: take.durationMs,
           has_speech: text.length > 0,
         });
-        if (!mountedRef.current) return;
+        if (!wanted()) return;
         if (text) onTextRef.current(text);
         else showHint("No words heard");
       } catch (error) {
         if (error instanceof TranscriptionModelMissingError) {
-          if (mountedRef.current) alertModelMissing(onModelMissingRef.current);
+          if (wanted()) alertModelMissing(onModelMissingRef.current);
         } else {
           reportError("dictation:transcribe", error);
-          if (mountedRef.current) alertTranscriptionFailed();
+          if (wanted()) alertTranscriptionFailed();
         }
       } finally {
         deleteClip(take.uri);
         moveTo("idle");
       }
     },
-    [moveTo, recording, showHint]
+    [dropClip, moveTo, recording, showHint]
   );
 
   /** Resolves true when a take is recording. */
@@ -159,7 +172,9 @@ export function useDictation({
       reportError("dictation:start", error);
       return false;
     });
-    if (!started) {
+    clipRef.current = mountedRef.current ? recording.currentUri() : null;
+    if (!started || !mountedRef.current) {
+      dropClip();
       moveTo("idle");
       scheduleTranscriberRelease();
       if (mountedRef.current) alertMicrophoneOff();
@@ -167,13 +182,13 @@ export function useDictation({
     }
     analytics.capture("dictation_started");
     return true;
-  }, [modelReady, moveTo, plusActive, recording, showHint]);
+  }, [dropClip, modelReady, moveTo, plusActive, recording, showHint]);
 
   /** Called when the button is pressed. */
   const begin = useCallback(async () => {
     if (phaseRef.current !== "idle" || startingRef.current) return;
     startingRef.current = true;
-    const press: Press = { released: false, cancelled: false };
+    const press: Press = { released: false, cancelled: false, discarded: false };
     pressRef.current = press;
     let started = false;
     try {
@@ -194,24 +209,26 @@ export function useDictation({
     [finish]
   );
 
+  /** Drops the take in progress and its words, for when the edit is left. */
+  const discard = useCallback(() => {
+    pressRef.current.discarded = true;
+    end(true);
+  }, [end]);
+
   useEffect(() => {
     if (phase === "listening" && recording.durationMs >= MAX_DICTATION_MS) void finish(false);
   }, [phase, recording.durationMs, finish]);
 
   // Leaving the composer drops a take in progress and frees the model.
-  const stopRecording = recording.stop;
   useEffect(
     () => () => {
       mountedRef.current = false;
       clearTimeout(hintTimer.current);
-      if (phaseRef.current === "listening") {
-        void stopRecording()
-          .then((take) => take && deleteClip(take.uri))
-          .catch(() => {});
-      }
+      // A take that is being written is still read. `finish` deletes its clip.
+      if (phaseRef.current === "listening") dropClip();
       void releaseTranscriber();
     },
-    [stopRecording]
+    [dropClip]
   );
 
   return {
@@ -222,5 +239,6 @@ export function useDictation({
     locked: !plusActive,
     begin,
     end,
+    discard,
   };
 }

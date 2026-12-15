@@ -5,6 +5,7 @@ import {
   mkdir,
   moveFile,
   readFile,
+  stat,
   unlink,
   writeFile,
 } from "@dr.pogodin/react-native-fs";
@@ -15,6 +16,7 @@ import {
   getExistingDownloadTasks,
   setConfig,
 } from "@kesha-antonov/react-native-background-downloader";
+import { Paths } from "expo-file-system";
 import { useSyncExternalStore } from "react";
 import { reportError } from "@/shared/utils/devLog";
 import {
@@ -69,11 +71,18 @@ let state: ModelsState = {
   ),
 };
 let loading: Promise<void> | null = null;
+
+interface ModelDownload {
+  modelId: string;
+  stopped: boolean;
+  /** Stops each file download that is running. */
+  stopFiles: Set<() => Promise<void>>;
+}
+
 /** Only one model downloads at a time, so it gets the whole connection. */
-let downloadingId: string | null = null;
-let stopRequested = false;
-/** Stops each file download that is running. */
-const stopFileDownloads = new Set<() => void>();
+let download: ModelDownload | null = null;
+/** Removes the files of the last stopped or failed download. The next download waits for it. */
+let cleanup: Promise<void> = Promise.resolve();
 let downloaderConfigured = false;
 const listeners = new Set<() => void>();
 
@@ -135,13 +144,21 @@ class DownloadStoppedError extends Error {
 }
 
 /** Downloads one file to a temporary path. It resolves when the file is complete. */
-function downloadFile(
-  model: TranscriptionModel,
-  file: ModelFile,
-  partPath: string,
-  running: DownloadTask | undefined,
-  onBytes: (bytes: number) => void
-): Promise<void> {
+function downloadFile({
+  model,
+  file,
+  partPath,
+  running,
+  stopFiles,
+  onBytes,
+}: {
+  model: TranscriptionModel;
+  file: ModelFile;
+  partPath: string;
+  running: DownloadTask | undefined;
+  stopFiles: ModelDownload["stopFiles"];
+  onBytes: (bytes: number) => void;
+}): Promise<void> {
   return new Promise((resolve, reject) => {
     if (running?.state === "DONE") {
       completeHandler(running.id);
@@ -158,19 +175,19 @@ function downloadFile(
         groupName: model.name,
       });
     const stop = () => {
-      task.stop().catch(() => {});
       reject(new DownloadStoppedError());
+      return task.stop().catch(() => {});
     };
-    stopFileDownloads.add(stop);
+    stopFiles.add(stop);
     task
       .progress(({ bytesDownloaded }) => onBytes(bytesDownloaded))
       .done(() => {
-        stopFileDownloads.delete(stop);
+        stopFiles.delete(stop);
         completeHandler(task.id);
         resolve();
       })
       .error(({ error, errorCode }) => {
-        stopFileDownloads.delete(stop);
+        stopFiles.delete(stop);
         completeHandler(task.id);
         reject(new Error(`${file.name}: ${error} (${errorCode})`));
       });
@@ -189,21 +206,47 @@ async function verifyAndPlace(file: ModelFile, partPath: string, targetPath: str
   await moveFile(partPath, targetPath);
 }
 
+/** Resolves when the native downloads are stopped. */
+async function stopDownload(current: ModelDownload): Promise<void> {
+  current.stopped = true;
+  await Promise.all([...current.stopFiles].map((stop) => stop()));
+}
+
+/**
+ * Frees the space of a download that did not finish. With `keepChecked`, the files that matched
+ * their checksum stay for the next try, but only if the phone has space for the other files.
+ */
+async function removeUnfinished(model: TranscriptionModel, keepChecked: boolean): Promise<void> {
+  if (keepChecked) {
+    let missingBytes = 0;
+    for (const file of model.files) {
+      const targetPath = `${modelDir(model)}/${file.name}`;
+      // The downloader always starts a new task at byte 0, so a partial file has no use.
+      if (await exists(`${targetPath}.part`)) await unlink(`${targetPath}.part`);
+      if (!(await exists(targetPath))) missingBytes += file.bytes;
+    }
+    if (missingBytes <= Paths.availableDiskSpace) return;
+  }
+  if (await exists(modelDir(model))) await unlink(modelDir(model));
+}
+
 /**
  * Downloads a model, or joins its download when one is already running. Files that are already in
  * place were checked before they were moved, so they are not downloaded again.
  */
 export async function downloadTranscriptionModel(id: string): Promise<void> {
   const model = findTranscriptionModel(id);
-  if (!model || downloadingId !== null) return;
-  downloadingId = model.id;
-  stopRequested = false;
+  if (!model || download !== null) return;
+  const current: ModelDownload = { modelId: model.id, stopped: false, stopFiles: new Set() };
+  download = current;
   configureDownloader();
   setStatus(model, { status: "downloading", percent: 0 });
 
   const totalBytes = modelBytes(model);
   const received = new Map<string, number>();
   const report = () => {
+    // A file can finish its check after the download stopped. The status must not change then.
+    if (current.stopped) return;
     let bytes = 0;
     for (const value of received.values()) bytes += value;
     // The last step checks the large encoder file, which takes a few seconds.
@@ -224,43 +267,60 @@ export async function downloadTranscriptionModel(id: string): Promise<void> {
           task.id === taskId(model, file) && task.state !== "FAILED" && task.state !== "STOPPED"
       );
       const partPath = `${targetPath}.part`;
-      await downloadFile(model, file, partPath, running, (bytes) => {
+      // The downloader reports a file that finished while the app was closed only once. After
+      // that, the size shows that the file is complete.
+      const complete =
+        !running && (await exists(partPath)) && (await stat(partPath)).size === file.bytes;
+      if (current.stopped) throw new DownloadStoppedError();
+      const onBytes = (bytes: number) => {
         received.set(file.name, bytes);
         report();
-      });
+      };
+      if (complete) onBytes(file.bytes);
+      else {
+        const { stopFiles } = current;
+        await downloadFile({ model, file, partPath, running, stopFiles, onBytes });
+      }
       await verifyAndPlace(file, partPath, targetPath);
     }
     received.set(file.name, file.bytes);
     report();
   };
 
+  let files: Promise<void>[] = [];
   try {
+    await cleanup;
     await mkdir(modelDir(model));
     const runningTasks = await getExistingDownloadTasks();
     // All files download at the same time. Android keeps the download service, and with it the
     // network, only while a download runs, so files started one after another can fail when the
     // app is in the background. The first failure stops the other files in the catch block.
-    await Promise.all(model.files.map((file) => fetchFile(file, runningTasks)));
+    files = model.files.map((file) => fetchFile(file, runningTasks));
+    await Promise.all(files);
+    if (current.stopped) throw new DownloadStoppedError();
     await writeFile(readyMarker(model), model.revision, "utf8");
     setStatus(model, { status: "ready" });
     if (!isReady(state.activeId)) await saveActiveModel(model.id);
   } catch (error) {
-    for (const stop of stopFileDownloads) stop();
-    if (stopRequested || error instanceof DownloadStoppedError) {
+    const stoppedByPerson = current.stopped;
+    // A checksum test cannot be stopped, so the files are removed only after every file settled.
+    cleanup = stopDownload(current)
+      .then(() => Promise.allSettled(files))
+      .then(() => removeUnfinished(model, !stoppedByPerson))
+      .catch((cleanupError) => reportError("transcription:removeUnfinished", cleanupError));
+    if (stoppedByPerson) {
       setStatus(model, { status: "missing" });
       return;
     }
     reportError("transcription:download", error);
     setStatus(model, { status: "failed" });
   } finally {
-    stopFileDownloads.clear();
-    downloadingId = null;
+    download = null;
   }
 }
 
 export function stopTranscriptionModelDownload(): void {
-  stopRequested = true;
-  for (const stop of stopFileDownloads) stop();
+  if (download) void stopDownload(download);
 }
 
 export async function setActiveTranscriptionModel(id: string): Promise<void> {
@@ -270,7 +330,7 @@ export async function setActiveTranscriptionModel(id: string): Promise<void> {
 export async function removeTranscriptionModel(id: string): Promise<void> {
   const model = findTranscriptionModel(id);
   if (!model) return;
-  if (downloadingId === model.id) stopTranscriptionModelDownload();
+  if (download?.modelId === model.id) stopTranscriptionModelDownload();
   if (await exists(modelDir(model))) await unlink(modelDir(model));
   setStatus(model, { status: "missing" });
   if (state.activeId === model.id) await saveActiveModel(firstReadyId());

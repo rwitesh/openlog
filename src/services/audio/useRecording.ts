@@ -85,6 +85,9 @@ export function useRecording({ trackAnalytics = true }: { trackAnalytics?: boole
     return { uri: recorder.uri, durationMs: status.durationMillis };
   }, [recorder, trackAnalytics]);
 
+  /** The file of the take in progress. Read it while recording: an unmount releases the recorder. */
+  const currentUri = useCallback(() => recorder.uri, [recorder]);
+
   const toggle = useCallback(async () => {
     if (recorderState.isRecording) await stop();
     else await start();
@@ -123,6 +126,7 @@ export function useRecording({ trackAnalytics = true }: { trackAnalytics?: boole
     recordedLevels,
     start,
     stop,
+    currentUri,
     toggle,
     clear,
     cancel,

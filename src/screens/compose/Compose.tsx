@@ -163,6 +163,14 @@ function ComposeContent({ navigation, route, existing, restored }: ComposeConten
     },
     onModelMissing: () => navigation.navigate("SettingsTranscription"),
   });
+  // Words that are still being written belong in the entry, so Save waits for them.
+  const canSave = draft.canSave && dictation.phase === "idle" && voice.transcribing === null;
+  const leaveEdit = () => {
+    // Words that arrive later must not change the stored text.
+    dictation.discard();
+    voice.discard();
+    setMode("view");
+  };
   // Moves the caret after the dictated words once they are in the editor.
   useEffect(() => {
     if (!dictatedCaret) return;
@@ -226,7 +234,7 @@ function ComposeContent({ navigation, route, existing, restored }: ComposeConten
       onPress={() => {
         draft.reset();
         media.reset(existing);
-        setMode("view");
+        leaveEdit();
       }}
       hitSlop={space.md}
       style={({ pressed }) => pressed && press}
@@ -252,7 +260,7 @@ function ComposeContent({ navigation, route, existing, restored }: ComposeConten
       navigation.goBack();
     } else if (outcome === "updated") {
       analytics.capture("entry_updated", entryProperties);
-      setMode("view");
+      leaveEdit();
     }
   };
 
@@ -368,7 +376,7 @@ function ComposeContent({ navigation, route, existing, restored }: ComposeConten
               imageCount={media.images.length}
               attachmentCount={media.attachments.length}
               isRecording={media.isRecording}
-              canSave={draft.canSave}
+              canSave={canSave}
               recordingDurationMs={media.recordingDurationMs}
               recordingLevels={media.recordingLevels}
               dictation={dictation}

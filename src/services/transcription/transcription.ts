@@ -1,3 +1,4 @@
+import { AppState } from "react-native";
 import { fileModelPath } from "react-native-sherpa-onnx";
 import { decodeAudioFileToFloatSamples } from "react-native-sherpa-onnx/audio";
 import { createSTT } from "react-native-sherpa-onnx/stt";
@@ -37,7 +38,8 @@ function loadEngine(model: TranscriptionModel): Promise<Engine> {
 /*
  * A model takes about 1 GB of memory, so a voice note loads it for one request and releases it
  * after. Dictation keeps it "warm" between clips instead, so a clip does not wait for the model
- * to load. It stays loaded while a clip is recorded and is released a minute after the last use.
+ * to load. It stays loaded while a clip is recorded and is released a minute after the last use,
+ * or when the app goes to the background.
  */
 let warm: {
   modelId: string;
@@ -65,8 +67,10 @@ function ensureWarm(model: TranscriptionModel): Promise<Engine> {
   return slot.engine;
 }
 
-function scheduleRelease() {
+async function scheduleRelease() {
   if (!warm) return;
+  // Timers do not run in the background.
+  if (AppState.currentState === "background") return dropWarm();
   clearTimeout(warm.timer);
   warm.timer = setTimeout(() => void releaseTranscriber(), WARM_IDLE_MS);
 }
@@ -91,12 +95,17 @@ export function warmTranscriber(): void {
 }
 
 export function scheduleTranscriberRelease(): void {
-  void serial(async () => scheduleRelease());
+  void serial(scheduleRelease);
 }
 
 export function releaseTranscriber(): Promise<void> {
   return serial(dropWarm);
 }
+
+// A running transcription finishes first, because releases wait in the same queue.
+AppState.addEventListener("change", (state) => {
+  if (state === "background") void releaseTranscriber();
+});
 
 /**
  * Transcribes a voice note on the device. Audio never leaves the phone.
@@ -116,21 +125,18 @@ export function transcribeAudio({
     const model = await getActiveTranscriptionModel();
     if (!model) throw new TranscriptionModelMissingError();
 
-    const { samples, sampleRate } = await decodeAudioFileToFloatSamples(
-      toFilePath(uri),
-      SAMPLE_RATE
-    );
-    const ranges = splitAtPauses({ samples, sampleRate, maxSeconds: model.maxSegmentSeconds });
-    if (ranges.length === 0) {
-      scheduleRelease();
-      return "";
-    }
-
     // A warm engine of another model is released first, so two models are never in memory.
     if (warm && warm.modelId !== model.id) await dropWarm();
     const shared = keepWarm || warm?.modelId === model.id;
     let engine: Engine | undefined;
     try {
+      const { samples, sampleRate } = await decodeAudioFileToFloatSamples(
+        toFilePath(uri),
+        SAMPLE_RATE
+      );
+      const ranges = splitAtPauses({ samples, sampleRate, maxSeconds: model.maxSegmentSeconds });
+      if (ranges.length === 0) return "";
+
       engine = shared ? await ensureWarm(model) : await loadEngine(model);
       const parts: string[] = [];
       for (const [index, { start, end }] of ranges.entries()) {
@@ -141,12 +147,12 @@ export function transcribeAudio({
       }
       return parts.join(" ");
     } catch (error) {
-      // A broken engine is not kept for the next clip.
-      if (shared) await dropWarm();
+      // A broken engine is not kept for the next clip. Without an engine, the audio was the problem.
+      if (shared && engine) await dropWarm();
       throw error;
     } finally {
       if (!shared) await engine?.destroy();
-      else scheduleRelease();
+      else await scheduleRelease();
     }
   });
 }
