@@ -1,0 +1,54 @@
+{
+  "cli_version": "0.13.6",
+  "checkpoint_id": "01M9WESS09T5222C33RYYSDNGT",
+  "strategy": "manual-commit",
+  "branch": "feat/openlog-plus-transcription",
+  "checkpoints_count": 4,
+  "files_touched": [
+    "modules/drive-authorization/android/src/main/java/expo/modules/driveauthorization/DriveAuthorizationModule.kt",
+    "src/screens/settings/DriveBackupSection.tsx",
+    "src/screens/settings/TranscriptionSettings.tsx",
+    "src/services/googleDrive/backup.ts",
+    "src/services/googleDrive/drive.ts",
+    "src/services/transcription/catalog.ts",
+    "src/shared/components/Sheet.tsx"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 94,
+    "cache_creation_tokens": 152120,
+    "cache_read_tokens": 6989856,
+    "output_tokens": 31414,
+    "api_call_count": 44,
+    "subagent_tokens": {
+      "input_tokens": 14,
+      "cache_creation_tokens": 85735,
+      "cache_read_tokens": 435461,
+      "output_tokens": 8149,
+      "api_call_count": 7
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 149,
+    "layers": {
+      "betterleaks": 8,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 22,
+      "credentialed_uri": 0,
+      "entropy": 27,
+      "key_context": 94,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
