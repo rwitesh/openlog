@@ -492,7 +492,10 @@ function StorageUsage({ usage }: { usage: TimelineStorage | null }) {
         {parts.map(({ key, label }) => (
           <View key={key} style={styles.legendItem}>
             <View style={[styles.legendDot, { backgroundColor: partColor[key] }]} />
-            <ThemedText style={[typography.caption, { color: colors.textSecondary }]}>
+            <ThemedText
+              numberOfLines={1}
+              style={[typography.caption, { color: colors.textSecondary }]}
+            >
               {`${label} · ${usage ? formatBytes(usage[key]) : ""}`}
             </ThemedText>
           </View>
@@ -530,6 +533,7 @@ const styles = StyleSheet.create({
   legendItem: {
     flexDirection: "row",
     alignItems: "center",
+    flexShrink: 1,
     gap: space.xs,
   },
   legendDot: {

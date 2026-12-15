@@ -1,4 +1,5 @@
 import Feather from "@expo/vector-icons/Feather";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { useState } from "react";
 import { ActivityIndicator, Alert, Pressable, StyleSheet, View } from "react-native";
 import { analytics } from "@/config/analytics";
@@ -24,8 +25,9 @@ import {
   useTranscriptionModels,
 } from "@/services/transcription/model";
 import { Sheet, SheetActions, SheetTitle, ThemedText } from "@/shared/components";
+import { PlusTag } from "@/shared/components/PlusTag";
 import { reportError } from "@/shared/utils/devLog";
-import { metrics, press, radius, space, typography, useTheme } from "@/theme";
+import { metrics, press, space, typography, useTheme } from "@/theme";
 
 const ON_DEVICE_NOTE = "Runs on your phone. Voice notes are never uploaded.";
 
@@ -45,13 +47,12 @@ function modelSubtitle(model: TranscriptionModel, state: ModelStatus): string {
 }
 
 /**
- * Voice transcription category. People without OpenLog+ see what the feature does and can
- * subscribe here; the model downloads only after they have access.
+ * Voice transcription category. Without OpenLog+, a tap on a model opens the paywall first.
+ * Downloaded models stay on the phone after OpenLog+ ends, and people can still remove them.
  */
 export function TranscriptionSettingsScreen() {
   const { colors } = useTheme().theme;
-  const plusStatus = usePlusStatus();
-  const hasPlus = plusStatus === "active";
+  const hasPlus = usePlusStatus() === "active";
   const { activeId, statuses } = useTranscriptionModels();
   // The model whose details sheet is open. A long press opens it for any model.
   const [detailsId, setDetailsId] = useState<string | null>(null);
@@ -84,20 +85,24 @@ export function TranscriptionSettingsScreen() {
     );
   };
 
+  // Without OpenLog+, no model is in use: every model row shows the OpenLog+ diamond.
+  const inUseId = hasPlus ? activeId : null;
+
   const handleModelPress = async (model: TranscriptionModel) => {
     const { status } = statuses[model.id];
-    if (status === "ready") {
-      // A tap switches to a downloaded model. Tapping the model in use shows its details.
-      if (model.id === activeId) setDetailsId(model.id);
-      else activateModel(model);
-      return;
-    }
-    if (status !== "missing" && status !== "failed") return;
-    if (downloadingId) {
+    if (status === "downloading" || status === "verifying") return;
+    if (status !== "ready" && downloadingId) {
       Alert.alert("One download at a time", "Wait for the other model to finish, or stop it.");
       return;
     }
     if (!hasPlus && !(await openPaywall("settings"))) return;
+    if (status === "ready") {
+      // A tap switches to a downloaded model. Tapping the model in use shows its details.
+      // After a purchase, the model that was active stays active, with no sheet.
+      if (model.id === inUseId) setDetailsId(model.id);
+      else if (model.id !== activeId) activateModel(model);
+      return;
+    }
     analytics.capture("voice_model_download_started", { model: model.id });
     await downloadTranscriptionModel(model.id);
   };
@@ -124,7 +129,8 @@ export function TranscriptionSettingsScreen() {
         </View>
       );
     }
-    if (status === "ready" && model.id === activeId) {
+    if (!hasPlus) return <PlusTag />;
+    if (status === "ready" && model.id === inUseId) {
       return (
         <View
           style={[styles.activePill, { borderColor: colors.success }]}
@@ -143,36 +149,6 @@ export function TranscriptionSettingsScreen() {
 
   return (
     <SettingsScreenScroll>
-      {hasPlus ? null : (
-        <View
-          style={[styles.intro, { backgroundColor: colors.surface, borderColor: colors.separator }]}
-        >
-          <ThemedText weight="medium" style={[styles.introTag, { color: colors.marker }]}>
-            OPENLOG+
-          </ThemedText>
-          <ThemedText weight="semibold" style={[typography.settingLabel, { color: colors.text }]}>
-            Turn voice notes into text
-          </ThemedText>
-          <ThemedText style={[typography.caption, { color: colors.textSecondary }]}>
-            Tap Transcribe on a voice note, and its words appear in the entry. Search then finds
-            them like any other text.
-          </ThemedText>
-          <Pressable
-            onPress={() => void openPaywall("settings")}
-            style={({ pressed }) => [
-              styles.introButton,
-              { backgroundColor: colors.marker },
-              pressed && press,
-            ]}
-            accessibilityRole="button"
-          >
-            <ThemedText weight="semibold" style={styles.introButtonText}>
-              Get OpenLog+
-            </ThemedText>
-          </Pressable>
-        </View>
-      )}
-
       <SettingsGroup label="VOICE MODELS">
         {TRANSCRIPTION_MODELS.map((model) => (
           <SettingsRow
@@ -184,7 +160,7 @@ export function TranscriptionSettingsScreen() {
             onPress={() => void handleModelPress(model)}
             onLongPress={() => setDetailsId(model.id)}
             showChevron={false}
-            accessibilityLabel={`${model.name}, ${modelSubtitle(model, statuses[model.id])}${model.id === activeId ? ", in use" : ""}`}
+            accessibilityLabel={`${model.name}, ${modelSubtitle(model, statuses[model.id])}${model.id === inUseId ? ", in use" : ""}${hasPlus ? "" : ", OpenLog+ feature"}`}
           />
         ))}
         <ThemedText style={[typography.caption, styles.caption, { color: colors.textSecondary }]}>
@@ -197,14 +173,15 @@ export function TranscriptionSettingsScreen() {
           <ModelDetails
             model={details}
             status={statuses[details.id].status}
-            inUse={details.id === activeId}
+            inUse={details.id === inUseId}
+            hasPlus={hasPlus}
             canDownload={downloadingId === undefined}
             onStop={stopTranscriptionModelDownload}
             onClose={() => setDetailsId(null)}
             onRemove={() => confirmRemove(details)}
             onUse={() => {
               setDetailsId(null);
-              activateModel(details);
+              void handleModelPress(details);
             }}
             onDownload={() => {
               setDetailsId(null);
@@ -221,6 +198,7 @@ function ModelDetails({
   model,
   status,
   inUse,
+  hasPlus,
   onClose,
   onRemove,
   onUse,
@@ -231,6 +209,7 @@ function ModelDetails({
   model: TranscriptionModel;
   status: ModelStatus["status"];
   inUse: boolean;
+  hasPlus: boolean;
   canDownload: boolean;
   onStop: () => void;
   onClose: () => void;
@@ -250,10 +229,12 @@ function ModelDetails({
     { icon: "file-text", text: `License: ${model.license}` },
     { icon: "lock", text: ON_DEVICE_NOTE },
   ];
+  const showPlusNote = status === "ready" && !hasPlus;
   const close = { label: "Close", onPress: onClose };
   const actions = (() => {
     switch (status) {
       case "ready":
+        // Remove is never gated, so people can free the space after OpenLog+ ends.
         return {
           secondary: { label: "Remove", onPress: onRemove, destructive: true },
           primary: inUse ? close : { label: "Use", onPress: onUse },
@@ -298,6 +279,16 @@ function ModelDetails({
             </ThemedText>
           </View>
         ))}
+        {showPlusNote ? (
+          <View style={styles.point}>
+            <Ionicons name="diamond-outline" size={metrics.iconSm} color={colors.marker} />
+            <ThemedText
+              style={[typography.caption, styles.pointText, { color: colors.textSecondary }]}
+            >
+              You need OpenLog+ to use it. It stays on your phone until you remove it.
+            </ThemedText>
+          </View>
+        ) : null}
       </View>
       <SheetActions {...actions} />
     </View>
@@ -316,23 +307,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   bullet: { width: 5, height: 5, borderRadius: 2.5 },
-  intro: {
-    marginHorizontal: space.xl,
-    marginBottom: space.lg,
-    padding: space.lg,
-    gap: space.sm,
-    borderRadius: radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  introTag: { fontSize: 11, letterSpacing: 0.8 },
-  introButton: {
-    alignSelf: "flex-start",
-    marginTop: space.xs,
-    paddingHorizontal: space.lg,
-    paddingVertical: space.sm,
-    borderRadius: radius.sm,
-  },
-  introButtonText: { color: "#FFFFFF" },
   badgeRow: {
     flexDirection: "row",
     alignItems: "center",

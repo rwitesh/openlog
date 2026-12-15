@@ -1,17 +1,13 @@
-import { type StyleProp, StyleSheet, type TextStyle } from "react-native";
-import { BASE_FONT_SIZE, useTheme } from "@/theme";
-import { ThemedText } from "./ThemedText";
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { type StyleProp, View, type ViewStyle } from "react-native";
+import { metrics, useTheme } from "@/theme";
 
-/** Marks a control that needs OpenLog+. */
-export function PlusTag({ style }: { style?: StyleProp<TextStyle> }) {
+/** Shows the OpenLog+ diamond on a control that needs OpenLog+. */
+export function PlusTag({ style }: { style?: StyleProp<ViewStyle> }) {
   const { colors } = useTheme().theme;
   return (
-    <ThemedText weight="medium" style={[styles.tag, { color: colors.marker }, style]}>
-      PLUS
-    </ThemedText>
+    <View style={style} accessible accessibilityRole="image" accessibilityLabel="OpenLog+">
+      <Ionicons name="diamond-outline" size={metrics.iconXs} color={colors.marker} />
+    </View>
   );
 }
-
-const styles = StyleSheet.create({
-  tag: { fontSize: BASE_FONT_SIZE.xxs, lineHeight: 14, letterSpacing: 0.6 },
-});

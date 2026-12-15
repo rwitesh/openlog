@@ -16,7 +16,7 @@ export function PlusSettingsScreen() {
       <SettingsGroup>
         {hasPlus ? (
           <SettingsRow
-            icon="star"
+            icon={{ ionicons: "diamond-outline" }}
             tint={colors.marker}
             title="OpenLog+ is active"
             subtitle="Manage your subscription"
@@ -26,10 +26,10 @@ export function PlusSettingsScreen() {
           />
         ) : (
           <SettingsRow
-            icon="star"
+            icon={{ ionicons: "diamond-outline" }}
             tint={colors.marker}
             title="Get OpenLog+"
-            subtitle="Turn voice notes into text"
+            subtitle="Transcription and Google Drive backup"
             onPress={() => void openPaywall("plus_settings")}
           />
         )}

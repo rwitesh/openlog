@@ -292,11 +292,12 @@ const styles = StyleSheet.create({
   strip: {
     flex: 1,
   },
+  // A small disc of the background color keeps the diamond clear of the button icon below it.
   plusBadge: {
     position: "absolute",
-    top: -space.xs,
-    right: -space.sm,
-    borderRadius: space.sm,
-    paddingHorizontal: space.xs,
+    top: 0,
+    right: 0,
+    padding: 2,
+    borderRadius: 999,
   },
 });

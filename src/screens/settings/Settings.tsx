@@ -5,7 +5,6 @@ import { SettingsGroup, SettingsRow, SettingsScreenScroll } from "@/modules/sett
 import type { RootStackParamList } from "@/navigation/types";
 import { useBiometricLock } from "@/services/auth";
 import { usePlusStatus } from "@/services/purchases/purchases";
-import { PlusTag } from "@/shared/components/PlusTag";
 import { APP_VERSION } from "@/shared/utils";
 import { ACCENT_OPTIONS, type ThemeMode, usePreferences, useTheme } from "@/theme";
 
@@ -40,9 +39,9 @@ export function SettingsScreen({ navigation }: Props) {
     <SettingsScreenScroll>
       <SettingsGroup>
         <SettingsRow
-          icon="star"
+          icon={{ ionicons: "diamond-outline" }}
           title="OpenLog+"
-          subtitle={hasPlus ? "Active" : "Transcribe voice notes on your phone"}
+          subtitle={hasPlus ? "Active" : "Transcription and Google Drive backup"}
           tint={colors.marker}
           onPress={() => navigation.navigate("SettingsPlus")}
         />
@@ -82,7 +81,6 @@ export function SettingsScreen({ navigation }: Props) {
           icon="mic"
           title="Transcription"
           subtitle="Voice notes to text"
-          badge={hasPlus ? undefined : <PlusTag />}
           onPress={() => navigation.navigate("SettingsTranscription")}
         />
 

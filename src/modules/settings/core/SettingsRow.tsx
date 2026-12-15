@@ -1,12 +1,23 @@
 import Feather from "@expo/vector-icons/Feather";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { LinearGradient } from "expo-linear-gradient";
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { ThemedText } from "@/shared/components/ThemedText";
 import { press, radius, space, useTheme } from "@/theme";
 
+/** A Feather icon name, or an Ionicons icon that Feather lacks, such as the OpenLog+ diamond. */
+export type SettingsRowIcon =
+  | keyof typeof Feather.glyphMap
+  | { ionicons: keyof typeof Ionicons.glyphMap };
+
+function RowIcon({ icon, color }: { icon: SettingsRowIcon; color: string }) {
+  if (typeof icon === "string") return <Feather name={icon} size={18} color={color} />;
+  return <Ionicons name={icon.ionicons} size={18} color={color} />;
+}
+
 interface SettingsRowProps {
-  icon: keyof typeof Feather.glyphMap;
+  icon: SettingsRowIcon;
   title: string;
   subtitle: string;
   badge?: ReactNode;
@@ -76,7 +87,7 @@ export function SettingsRow({
             end={{ x: 1, y: 1 }}
             style={[styles.iconWrap, styles.iconFilled]}
           >
-            <Feather name={icon} size={18} color="#FFFFFF" />
+            <RowIcon icon={icon} color="#FFFFFF" />
           </LinearGradient>
         ) : (
           <View
@@ -85,7 +96,7 @@ export function SettingsRow({
               { backgroundColor: colors.surface, borderColor: colors.separator },
             ]}
           >
-            <Feather name={icon} size={18} color={colors.text} />
+            <RowIcon icon={icon} color={colors.text} />
           </View>
         )}
 
