@@ -96,7 +96,7 @@ export function SettingsScreen({ navigation }: Props) {
         <SettingsRow
           icon="hard-drive"
           title="Data & backup"
-          subtitle="Back up, restore, or delete your timeline"
+          subtitle="Google Drive, backup files, storage"
           onPress={() => navigation.navigate("SettingsDataBackup")}
         />
 
