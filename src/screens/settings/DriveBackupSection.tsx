@@ -146,6 +146,9 @@ export function DriveBackupSection() {
   const choosing = useRef(false);
   const plusStatus = usePlusStatus();
   const hasPlus = plusStatus === "active";
+  // The account and the key stay saved, so backup continues when OpenLog+ is active again.
+  const lapsed = config.enabled && plusStatus === "inactive";
+  const backupOn = config.enabled && !lapsed;
   const availability = getDriveBackupAvailability();
   const running = activity.kind !== "idle";
   const progress = activityText(activity);
@@ -314,6 +317,7 @@ export function DriveBackupSection() {
 
   // Drive backup is part of OpenLog+. Restore stays free, so nobody is locked out of a backup.
   const turnOn = async () => {
+    if (lapsed) return backUpNow();
     if (!(await ensurePlus())) return;
     await chooseAccount("setup", null);
   };
@@ -551,7 +555,6 @@ export function DriveBackupSection() {
   };
 
   const statusLine = (() => {
-    if (plusStatus === "inactive") return "Stopped. Get OpenLog+ to back up again.";
     if (!config.lastBackup) return "No backup yet";
     return `Last backup ${formatDate(config.lastBackup.at)} · ${formatBytes(config.lastBackup.bytes)}`;
   })();
@@ -592,16 +595,18 @@ export function DriveBackupSection() {
           subtitle={
             connecting === "setup"
               ? "Connecting to Google"
-              : config.enabled
+              : backupOn
                 ? undefined
-                : "Saves a copy of your timeline to Google Drive"
+                : lapsed
+                  ? "Stopped. Get OpenLog+ to back up again."
+                  : "Saves a copy of your timeline to Google Drive"
           }
-          value={config.enabled}
+          value={backupOn}
           badge={hasPlus ? undefined : <PlusTag />}
           disabled={running || connecting !== null}
           onValueChange={(on) => (on ? void turnOn() : turnOff())}
         />
-        {config.enabled ? (
+        {backupOn ? (
           <>
             <SettingsRow
               icon="cloud"
