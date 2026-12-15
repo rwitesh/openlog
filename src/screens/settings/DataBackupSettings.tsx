@@ -30,6 +30,7 @@ import {
   setImportController,
   useBackupStatus,
 } from "@/services/backup";
+import { getDriveConfig } from "@/services/googleDrive/state";
 import {
   dismissBackupProgressNotification,
   notifyBackupError,
@@ -351,7 +352,11 @@ export function DataBackupSettingsScreen() {
   const confirmDeleteTimeline = () =>
     confirmDestructive(
       "Delete timeline data?",
-      "This deletes all entries, tags, photos, videos, voice notes, and files on this phone. Your backups do not change. You can’t undo this.",
+      `This deletes all entries, tags, photos, videos, voice notes, and files on this phone. You can’t undo this.\n\n${
+        getDriveConfig().enabled
+          ? "Your backups stay, but OpenLog keeps only the last 7 on Google Drive. New backups replace the old ones."
+          : "Your backups stay."
+      }`,
       "Delete",
       async () => {
         await clearAll();

@@ -12,7 +12,7 @@ import {
 } from "react-native";
 
 import { SettingsGroup, SettingsRow, ToggleRow } from "@/modules/settings";
-import { hasLocalContentForImport } from "@/services/backup/import";
+import { hasLocalContentForImport, hasTimelineEntries } from "@/services/backup/import";
 import { syncDriveBackupSchedule } from "@/services/googleDrive/background";
 import {
   cancelDriveBackup,
@@ -144,7 +144,8 @@ export function DriveBackupSection() {
   const [connecting, setConnecting] = useState<"setup" | "restore" | "encryption" | null>(null);
   // Stops a double tap from opening the account list or the system chooser twice.
   const choosing = useRef(false);
-  const hasPlus = usePlusStatus() === "active";
+  const plusStatus = usePlusStatus();
+  const hasPlus = plusStatus === "active";
   const availability = getDriveBackupAvailability();
   const running = activity.kind !== "idle";
   const progress = activityText(activity);
@@ -163,7 +164,11 @@ export function DriveBackupSection() {
     );
   }
 
+  /** Shows the paywall when it must. Resolves true when OpenLog+ is active. */
+  const ensurePlus = async () => hasPlus || (await openPaywall("settings"));
+
   const backUpNow = async () => {
+    if (!(await ensurePlus())) return;
     const run = async () => {
       try {
         await runDriveBackup({ trigger: "manual" });
@@ -173,7 +178,7 @@ export function DriveBackupSection() {
       }
     };
     // Google Drive keeps a few backups, so an empty one can push a real one out.
-    if (await hasLocalContentForImport()) {
+    if (await hasTimelineEntries()) {
       await run();
       return;
     }
@@ -304,12 +309,12 @@ export function DriveBackupSection() {
     setFlow({ step: "idle" });
     if (purpose === "setup") await startSetup(accountEmail);
     else if (purpose === "restore") await startRestore(accountEmail);
-    else confirmSwitch(accountEmail);
+    else await confirmSwitch(accountEmail);
   };
 
   // Drive backup is part of OpenLog+. Restore stays free, so nobody is locked out of a backup.
   const turnOn = async () => {
-    if (!hasPlus && !(await openPaywall("settings"))) return;
+    if (!(await ensurePlus())) return;
     await chooseAccount("setup", null);
   };
 
@@ -329,6 +334,21 @@ export function DriveBackupSection() {
       void backUpNow();
     }
   };
+
+  /** The only way forward for a person who lost both the password and the recovery code. */
+  const confirmStartNew = (session: DriveSession) =>
+    Alert.alert(
+      "Start a new backup?",
+      "When you turn on the new backup, OpenLog deletes the old one from this account. You can’t undo this.",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Continue",
+          style: "destructive",
+          onPress: () => setFlow({ step: "setup", session, change: false }),
+        },
+      ]
+    );
 
   const startRestore = async (accountEmail: string) => {
     if (connecting || running) return;
@@ -404,9 +424,11 @@ export function DriveBackupSection() {
         const restored = `${entries.toLocaleString()} ${entries === 1 ? "entry" : "entries"} restored.`;
         Alert.alert(
           "Restore complete",
-          backupResumed
-            ? `${restored} OpenLog now backs up to this Google account.`
-            : `${restored} Drive backup is off. Turn it on to back up this device.`
+          !hasPlus
+            ? restored
+            : backupResumed
+              ? `${restored} OpenLog now backs up to this Google account.`
+              : `${restored} Drive backup is off. Turn it on to back up this device.`
         );
       } catch (error) {
         if (isCancelled(error)) {
@@ -433,8 +455,10 @@ export function DriveBackupSection() {
     );
   };
 
-  const changeEncryption = (encrypt: boolean) => {
+  const changeEncryption = async (encrypt: boolean) => {
     if (connecting || running || !config.accountEmail) return;
+    // This deletes the backup and makes a new one, so it must not start when no backup can run.
+    if (!(await ensurePlus())) return;
     const session: DriveSession = { accountEmail: config.accountEmail, interactive: true };
     if (encrypt) {
       setFlow({ step: "setup", session, change: true });
@@ -462,9 +486,10 @@ export function DriveBackupSection() {
     );
   };
 
-  const confirmSwitch = (chosen: string) => {
+  const confirmSwitch = async (chosen: string) => {
     const previous = config.accountEmail;
     if (!previous || chosen === previous) return;
+    if (!(await ensurePlus())) return;
     const run = async () => {
       try {
         await turnOffDriveBackup({ deleteFromDrive: false });
@@ -526,6 +551,7 @@ export function DriveBackupSection() {
   };
 
   const statusLine = (() => {
+    if (plusStatus === "inactive") return "Stopped. Get OpenLog+ to back up again.";
     if (!config.lastBackup) return "No backup yet";
     return `Last backup ${formatDate(config.lastBackup.at)} · ${formatBytes(config.lastBackup.bytes)}`;
   })();
@@ -604,7 +630,7 @@ export function DriveBackupSection() {
               subtitle={connecting === "encryption" ? "Making a new backup" : undefined}
               value={config.encrypted}
               disabled={running || connecting !== null}
-              onValueChange={changeEncryption}
+              onValueChange={(encrypt) => void changeEncryption(encrypt)}
             />
             <SettingsRow
               icon="clock"
@@ -706,6 +732,7 @@ export function DriveBackupSection() {
       >
         {flow.step === "unlock" ? (
           <UnlockForm
+            onStartNew={flow.snapshot ? undefined : () => confirmStartNew(flow.session)}
             onCancel={() => setFlow({ step: "idle" })}
             onSubmit={async (secret) => {
               const { session, listing, snapshot } = flow;
@@ -1067,12 +1094,16 @@ function SnapshotPicker({
 }
 
 function UnlockForm({
+  onStartNew,
   onCancel,
   onSubmit,
 }: {
+  /** For a person who cannot unlock the backup and wants to replace it. */
+  onStartNew?: () => void;
   onCancel: () => void;
   onSubmit: (secret: string) => Promise<void>;
 }) {
+  const { colors } = useTheme().theme;
   const [secret, setSecret] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -1099,6 +1130,19 @@ function UnlockForm({
         autoComplete="password"
         onSubmit={() => void submit()}
       />
+      {onStartNew ? (
+        <Pressable
+          onPress={onStartNew}
+          disabled={busy}
+          hitSlop={8}
+          style={({ pressed }) => [pressed && press]}
+          accessibilityRole="button"
+        >
+          <ThemedText weight="medium" style={[typography.caption, { color: colors.accent }]}>
+            Lost the password? Start a new backup
+          </ThemedText>
+        </Pressable>
+      ) : null}
       <SheetActions
         busy={busy}
         secondary={{ label: "Cancel", onPress: onCancel }}

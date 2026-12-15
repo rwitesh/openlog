@@ -90,18 +90,23 @@ function deleteLiveMedia(filenames: readonly string[]): void {
  * Moves staged media beside the live files and returns the names it added.
  * Media files are immutable and UUID-named, so an existing name already holds that file.
  */
-async function publishStagedMedia(
-  stagedMedia: Directory,
-  mediaNames: ReadonlySet<string>
-): Promise<string[]> {
+async function publishStagedMedia({
+  stagedMedia,
+  mediaNames,
+  replaceLiveMedia,
+}: Pick<StagedRestoreInput, "stagedMedia" | "mediaNames" | "replaceLiveMedia">): Promise<string[]> {
   const live = mediaDirectory();
   live.create({ idempotent: true, intermediates: true });
   const added: string[] = [];
   try {
     for (const filename of mediaNames) {
       const destination = new File(live, filename);
-      if (destination.exists) continue;
-      await new File(stagedMedia, filename).move(destination);
+      const staged = new File(stagedMedia, filename);
+      if (destination.exists) {
+        if (replaceLiveMedia && staged.exists) await staged.move(destination, { overwrite: true });
+        continue;
+      }
+      await staged.move(destination);
       added.push(filename);
     }
     for (const filename of mediaNames) {
@@ -133,11 +138,13 @@ function pruneReplacedMedia(mediaNames: ReadonlySet<string>): void {
 }
 
 export interface StagedRestoreInput {
-  /** Holds every file in mediaNames, already checked. */
+  /** Holds each file in mediaNames that the live media lacks, already checked. */
   stagedMedia: Directory;
   /** Already validated with assertBackupTimelineData. */
   timeline: BackupTimelineData;
   mediaNames: ReadonlySet<string>;
+  /** A staged file then replaces a live file of the same name, for a live file that is damaged. */
+  replaceLiveMedia?: boolean;
 }
 
 /**
@@ -148,9 +155,10 @@ export async function commitStagedRestore({
   stagedMedia,
   timeline,
   mediaNames,
+  replaceLiveMedia,
 }: StagedRestoreInput): Promise<void> {
   assertBackupMediaReferences(timeline.entries, mediaNames);
-  const addedMedia = await publishStagedMedia(stagedMedia, mediaNames);
+  const addedMedia = await publishStagedMedia({ stagedMedia, mediaNames, replaceLiveMedia });
   try {
     await runDb((db) => replaceTimelineData(db, timeline));
   } catch (error) {
@@ -170,13 +178,16 @@ export async function commitStagedRestore({
   }
 }
 
-/** True when Import needs the explicit destructive confirmation. */
-export async function hasLocalContentForImport(): Promise<boolean> {
-  const hasEntries = await runDb(async (db) => {
+export async function hasTimelineEntries(): Promise<boolean> {
+  return runDb(async (db) => {
     const row = await db.getFirstAsync<{ count: number }>("SELECT COUNT(*) AS count FROM entries");
     return (row?.count ?? 0) > 0;
   });
-  if (hasEntries) return true;
+}
+
+/** True when Import needs the explicit destructive confirmation. */
+export async function hasLocalContentForImport(): Promise<boolean> {
+  if (await hasTimelineEntries()) return true;
   const media = mediaDirectory();
   return media.exists && media.list().some((item) => item instanceof File && item.exists);
 }

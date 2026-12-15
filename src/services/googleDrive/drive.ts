@@ -35,7 +35,7 @@ export function timelineChangedError(): DriveBackupError {
 
 /** A message that the Data & backup screen can show as it is. */
 export class DriveBackupError extends Error {
-  readonly code: "auth" | "network" | "quota" | "server" | "cancelled";
+  readonly code: "auth" | "network" | "quota" | "server" | "cancelled" | "plus";
   constructor(code: DriveBackupError["code"], message: string) {
     super(message);
     this.name = "DriveBackupError";
@@ -53,6 +53,8 @@ export interface DriveSession {
   /** False in background runs: a missing grant then fails instead of opening a screen. */
   interactive: boolean;
   signal?: AbortSignal;
+  /** Runs before each request and throws when the request must not use the current network. */
+  checkNetwork?: () => Promise<void>;
   token?: string;
 }
 
@@ -156,13 +158,27 @@ async function backoff(attempt: number, signal?: AbortSignal): Promise<void> {
   });
 }
 
+/** Drive can also report a rate limit as 403, which has nothing to do with the account's access. */
+async function isRateLimited(response: Response): Promise<boolean> {
+  if (response.status !== 403) return false;
+  const text = await response
+    .clone()
+    .text()
+    .catch(() => "");
+  return /rateLimitExceeded/i.test(text);
+}
+
 async function errorForResponse(response: Response): Promise<DriveBackupError> {
+  const rateLimited = await isRateLimited(response);
   const text = await response.text().catch(() => "");
   if (response.status === 403 && /storageQuotaExceeded|quotaExceeded/.test(text)) {
     return new DriveBackupError(
       "quota",
       "Your Google Drive is full. Free up space, then try again."
     );
+  }
+  if (rateLimited) {
+    return new DriveBackupError("server", "Google Drive is busy. Try again later.");
   }
   if (response.status === 401 || response.status === 403) {
     return new DriveBackupError(
@@ -186,6 +202,7 @@ async function withRetry<T>({
   let refreshed = false;
   for (let attempt = 0; ; attempt++) {
     if (session.signal?.aborted) throw cancelledError();
+    await session.checkNetwork?.();
     const token = await accessToken(session);
     let result: T | Response;
     try {
@@ -210,7 +227,8 @@ async function withRetry<T>({
       await refreshToken(session);
       continue;
     }
-    if (isRetryableStatus(response.status) && attempt + 1 < MAX_ATTEMPTS) {
+    const retryable = isRetryableStatus(response.status) || (await isRateLimited(response));
+    if (retryable && attempt + 1 < MAX_ATTEMPTS) {
       await backoff(attempt, session.signal);
       continue;
     }

@@ -666,12 +666,20 @@ export function planMediaUploads(input: {
   });
 }
 
+function snapshotTime(object: RemoteObject): number {
+  const created = object.createdTime ? Date.parse(object.createdTime) : Number.NaN;
+  return Number.isNaN(created) ? (parseSnapshotCreatedAt(object.name) ?? 0) : created;
+}
+
 export interface RetentionPlan {
   keep: RemoteObject[];
   remove: RemoteObject[];
 }
 
-/** Keeps the newest snapshots. Files with a snapshot prefix but a bad name are removed. */
+/**
+ * Keeps the newest snapshots. Files with a snapshot prefix but a bad name are removed. The order
+ * uses Drive's time, because a wrong phone clock could put a new snapshot behind the old ones.
+ */
 export function planSnapshotRetention(
   remote: readonly RemoteObject[],
   keepCount: number = SNAPSHOTS_TO_KEEP
@@ -679,7 +687,11 @@ export function planSnapshotRetention(
   const snapshots = remote.filter((object) => object.name.startsWith(SNAPSHOT_PREFIX));
   const valid = snapshots
     .filter((object) => parseSnapshotCreatedAt(object.name) !== null)
-    .sort((a, b) => (a.name < b.name ? 1 : a.name > b.name ? -1 : a.id < b.id ? 1 : -1));
+    .sort(
+      (a, b) =>
+        snapshotTime(b) - snapshotTime(a) ||
+        (a.name < b.name ? 1 : a.name > b.name ? -1 : a.id < b.id ? 1 : -1)
+    );
   const keep = valid.slice(0, keepCount);
   const kept = new Set(keep);
   return { keep, remove: snapshots.filter((object) => !kept.has(object)) };

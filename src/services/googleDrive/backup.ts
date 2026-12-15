@@ -1,14 +1,20 @@
 import { File, Paths } from "expo-file-system";
-import { getNetworkStateAsync, NetworkStateType } from "expo-network";
+import { getNetworkStateAsync, type NetworkState, NetworkStateType } from "expo-network";
 
-import { collectBackupSnapshot } from "@/services/backup/export";
-import { hasLocalContentForImport } from "@/services/backup/import";
+import {
+  type BackupSnapshot,
+  collectBackupSnapshot,
+  MissingBackupMediaError,
+} from "@/services/backup/export";
+import { hasTimelineEntries } from "@/services/backup/import";
 import {
   acquireExportGate,
   assertBackupExportSizeLimits,
+  BACKUP_LIMITS,
   releaseExportGate,
   waitForImportGate,
 } from "@/services/backup/utils";
+import { hasPlusAccess } from "@/services/purchases/purchases";
 import { reportError } from "@/shared/utils/devLog";
 import { backupCrypto, hashFile, sealFile } from "./crypto";
 import {
@@ -86,9 +92,20 @@ export function cancelDriveBackup(): void {
 export async function driveNetworkProblem(wifiOnly: boolean): Promise<string | null> {
   const state = await getNetworkStateAsync();
   if (!state.isConnected) return "No internet connection. Try again later.";
-  if (!wifiOnly) return null;
-  const onWifi = state.type === NetworkStateType.WIFI || state.type === NetworkStateType.ETHERNET;
-  return onWifi ? null : "Connect to Wi-Fi, or turn off Back up on Wi-Fi only.";
+  return wifiOnly && !isOnWifi(state) ? WIFI_NEEDED : null;
+}
+
+const WIFI_NEEDED = "Connect to Wi-Fi, or turn off Back up on Wi-Fi only.";
+
+function isOnWifi(state: NetworkState): boolean {
+  return state.type === NetworkStateType.WIFI || state.type === NetworkStateType.ETHERNET;
+}
+
+/** Stops a run that left Wi-Fi. A lost connection passes, because the request waits and retries. */
+async function assertAllowedNetwork(): Promise<void> {
+  if (!getDriveConfig().wifiOnly) return;
+  const state = await getNetworkStateAsync();
+  if (state.isConnected && !isOnWifi(state)) throw new DriveBackupError("network", WIFI_NEEDED);
 }
 
 /** The keys for this backup, or null when it is not encrypted. */
@@ -120,10 +137,12 @@ export async function runDriveBackup({ trigger }: { trigger: BackupTrigger }): P
   if (trigger === "automatic") {
     if (config.automatic === "off") return false;
     const interval = AUTOMATIC_INTERVAL_MS[config.automatic];
-    const due = !config.lastBackup || Date.now() - config.lastBackup.at >= interval;
+    const elapsed = config.lastBackup ? Date.now() - config.lastBackup.at : interval;
+    // A last backup in the future means that the phone clock was wrong, so it does not count.
+    const due = elapsed >= interval || elapsed < 0;
     if (!due) return false;
     // An empty timeline, such as a new phone, would push real backups out of Drive.
-    if (!(await hasLocalContentForImport())) return false;
+    if (!(await hasTimelineEntries())) return false;
   }
 
   // The activity is set before the first await, so a second run cannot start in between.
@@ -155,10 +174,16 @@ async function runBackup({
       if (trigger === "automatic") return false;
       throw new DriveBackupError("network", problem);
     }
+    // Backups stop when OpenLog+ ends. The setup stays, so they start again with OpenLog+.
+    if (!(await hasPlusAccess())) {
+      if (trigger === "automatic") return false;
+      throw new DriveBackupError("plus", "Google Drive backup needs OpenLog+.");
+    }
     const session: DriveSession = {
       accountEmail: config.accountEmail,
       interactive: trigger === "manual",
       signal: controller.signal,
+      checkNetwork: assertAllowedNetwork,
     };
     const result = await backUp({
       session,
@@ -222,13 +247,13 @@ async function backUp(input: {
   let media: SnapshotMedia[];
   const filesByObject = new Map<string, File>();
   try {
-    const collected = await collectBackupSnapshot({ createdAt });
-    const mediaSizes = collected.mediaFiles.map((file) => file.info().size ?? 0);
-    assertBackupExportSizeLimits({
-      manifestBytes: utf8(JSON.stringify(collected.manifest)).length,
-      timelineBytes: utf8(JSON.stringify(collected.timeline)).length,
-      mediaBytes: mediaSizes,
+    const collected = await collectBackupSnapshot({ createdAt }).catch((error) => {
+      if (error instanceof MissingBackupMediaError) {
+        throw new DriveBackupError("server", error.message);
+      }
+      throw error;
     });
+    assertWithinLimits(collected);
 
     media = [];
     const hashes: typeof cache.hashes = {};
@@ -299,11 +324,39 @@ async function backUp(input: {
   cache.snapshotMedia[snapshotName] = snapshot.media.map((item) => item.object);
   writeDriveCache(cache);
 
-  // A new list sees snapshots that another device uploaded during this run.
-  await removeOldFiles({ session, keys, remote: await listAppFiles(session), cache });
-  const finalFiles = await listAppFiles(session);
-  const bytes = finalFiles.reduce((sum, file) => sum + Number(file.size ?? 0), 0);
+  // The backup is complete now. A failed cleanup must not report it as failed: the next run
+  // deletes what is left.
+  try {
+    // A new list sees snapshots that another device uploaded during this run.
+    remote = await listAppFiles(session);
+    await removeOldFiles({ session, keys, remote, cache });
+    remote = await listAppFiles(session);
+  } catch (error) {
+    if (!session.signal?.aborted) reportError("driveBackup:cleanup", error);
+  }
+  const bytes = remote.reduce((sum, file) => sum + Number(file.size ?? 0), 0);
   return { at: createdAt, bytes, entries: snapshot.manifest.counts.entry };
+}
+
+/** A restore refuses a backup over these limits, so a run that goes past one says which. */
+function assertWithinLimits({ manifest, timeline, mediaFiles }: BackupSnapshot): void {
+  const mediaBytes = mediaFiles.map((file) => file.info().size ?? 0);
+  if (mediaBytes.some((bytes) => bytes > BACKUP_LIMITS.memberBytes)) {
+    const limit = BACKUP_LIMITS.memberBytes / (1024 * 1024);
+    throw new DriveBackupError(
+      "server",
+      `A file in your timeline is larger than ${limit} MB, so OpenLog cannot back up.`
+    );
+  }
+  try {
+    assertBackupExportSizeLimits({
+      manifestBytes: utf8(JSON.stringify(manifest)).length,
+      timelineBytes: utf8(JSON.stringify(timeline)).length,
+      mediaBytes,
+    });
+  } catch {
+    throw new DriveBackupError("server", "Your timeline is too large for a backup.");
+  }
 }
 
 async function uploadMissingMedia(input: {
@@ -429,15 +482,20 @@ async function replaceBackup(input: {
 }): Promise<{ recoveryCode: string | null }> {
   const { session } = input;
   let headerDeleted = false;
+  let anyDeleted = false;
   try {
     for (const file of inDeleteOrder(await listAppFiles(session))) {
       await deleteAppFile(session, file.id);
+      anyDeleted = true;
       if (file.name === HEADER_OBJECT) headerDeleted = true;
     }
     return await writeNewBackup(input);
   } catch (error) {
-    // Until the header is deleted, the old backup still works. After that, it is gone.
-    if (!headerDeleted) throw error;
+    if (!headerDeleted) {
+      // The next run still works with this header, but the old snapshots can be gone.
+      if (anyDeleted) updateDriveConfig({ lastBackup: null });
+      throw error;
+    }
     await saveDataKey(null);
     resetDriveConfig();
     throw new DriveBackupError(

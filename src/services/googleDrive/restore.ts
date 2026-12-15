@@ -68,6 +68,21 @@ async function downloadBytes({
   }
 }
 
+/**
+ * Deletes the temporary files of a backup or restore that stopped with the app. They can be large
+ * and can hold decrypted media. Call it only at start, before any run can use such a file.
+ */
+export function deleteLeftoverDriveFiles(): void {
+  const leftover = /^(drive-|openlog-drive-restore-|snapshot-)/;
+  try {
+    for (const item of new Directory(Paths.cache).list()) {
+      if (leftover.test(item.name)) item.delete();
+    }
+  } catch (error) {
+    reportError("driveBackup:deleteLeftovers", error);
+  }
+}
+
 /** Returns null when the Drive folder holds no backup. */
 export async function readBackupHeader(input: {
   session: DriveSession;
@@ -240,7 +255,7 @@ export async function restoreFromDrive(input: {
         download.delete();
       } else {
         sha256 = await hashFile(download, controller.signal);
-        download.move(target);
+        await download.move(target);
       }
       if (sha256 !== item.sha256 || (target.info().size ?? 0) !== item.size) {
         throw new BackupIntegrityError();
@@ -263,6 +278,8 @@ export async function restoreFromDrive(input: {
         stagedMedia,
         timeline: snapshot.timeline,
         mediaNames: new Set(snapshot.media.map((item) => item.name)),
+        // Only missing and damaged files were downloaded, so a staged file replaces the local one.
+        replaceLiveMedia: true,
       });
     } finally {
       releaseImportGate();
@@ -271,6 +288,9 @@ export async function restoreFromDrive(input: {
 
     // The timeline is now replaced. A failure from here on must not report a failed restore.
     try {
+      // The key and the config are saved apart. With no backup ID in between, a stop there cannot
+      // leave this device writing to its old backup with the new key.
+      updateDriveConfig({ enabled: false, backupId: null });
       await saveDataKey(dataKey ? toBase64(dataKey) : null);
       updateDriveConfig({
         enabled: true,

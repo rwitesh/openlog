@@ -78,7 +78,7 @@ function writeJson(name: string, value: unknown): void {
   // Write a new file, then move it over the old one, so an interruption keeps one whole copy.
   const temp = new File(directory, `${name}.tmp`);
   temp.write(JSON.stringify(value));
-  temp.move(new File(directory, name), { overwrite: true });
+  temp.moveSync(new File(directory, name), { overwrite: true });
 }
 
 let config: DriveBackupConfig | null = null;

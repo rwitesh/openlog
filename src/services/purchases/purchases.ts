@@ -53,6 +53,15 @@ export function configurePurchases(): boolean {
   return true;
 }
 
+/**
+ * Asks RevenueCat if OpenLog+ is active, for work that runs without a screen. RevenueCat answers
+ * from its cache when the phone is offline, and throws when it has no answer.
+ */
+export async function hasPlusAccess(): Promise<boolean> {
+  if (!configurePurchases()) return false;
+  return applyCustomerInfo(await Purchases.getCustomerInfo());
+}
+
 function subscribe(listener: () => void) {
   listeners.add(listener);
   return () => {
