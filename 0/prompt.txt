@@ -1,0 +1,18 @@
+Background (from the session that started this one):
+OpenLog is a local-first Android timeline app built with Expo SDK 57, React Native 0.86 and pnpm. The folder is `/Users/rwitesh/Work/openlog`. Follow `AGENTS.md`: add no new dependencies unless a fix needs them, use `npx expo install` for Expo packages, and run `pnpm expo:doctor` after dependency changes. This session shares the checkout with another session, which is idle and has a clean working tree except for the untracked `docs/openlog-plus-plan.md`. Touch only the dependency files. The user asked for these fixes to go on the same PR as the voice transcription and Drive backup work.
+
+Task:
+Fix the 11 GitHub Dependabot alerts (5 high, 4 moderate, 2 low) reported for `rwitesh/openlog`. Then commit and push to the current branch `feat/openlog-plus-transcription`, which is PR https://github.com/rwitesh/openlog/pull/22. Do not make a new branch or PR, and do not switch branches.
+
+Steps:
+1. List the open alerts with `gh api repos/rwitesh/openlog/dependabot/alerts --paginate -q '.[] | select(.state=="open")'`. Note the package, the manifest, the vulnerable range and the patched version of each.
+2. Fix each alert with the smallest change that works:
+   - For a direct dependency, upgrade it within its range.
+   - For an Expo package, use `npx expo install` so the version matches SDK 57.
+   - For a transitive dependency, use `pnpm.overrides` in `package.json`, limited to the patched version. Pick a version that stays compatible with the parent package.
+   - If an alert cannot be fixed without breaking the app (for example, no patched version exists, or the fix needs a major upgrade of an Expo-pinned package), leave it and record why.
+3. Run every check: `pnpm install`, `pnpm test`, `pnpm typecheck`, `pnpm exec biome check src scripts` and `pnpm expo:doctor`. All of them must pass.
+4. Commit only `package.json` and `pnpm-lock.yaml`, plus any other files the fix needs. Never commit `docs/openlog-plus-plan.md`, which must stay untracked. Write a plain commit message, for example `chore: update dependencies to fix security alerts`, and list the fixed packages in the body. Do not add a Co-Authored-By line or any Claude attribution. Push to `origin feat/openlog-plus-transcription`.
+5. Report which alerts you fixed, which remain and why, and the result of each check.
+
+Shared notes folder for this group of sessions (outside the repo; read siblings' notes there, leave hand-over notes or large findings there instead of pasting them into messages): /Users/rwitesh/Library/Application Support/Claude/side-session-notes/local_bcead735-c6cc-46b7-9a30-dadcc308302a
