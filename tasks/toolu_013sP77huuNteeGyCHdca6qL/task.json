@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_013sP77huuNteeGyCHdca6qL",
+  "agent_id": "a127dd30d09f542ab",
+  "subagent_type": "general-purpose",
+  "task_description": "Audit upgrade safety",
+  "token_usage": {
+    "input_tokens": 22,
+    "cache_creation_tokens": 218807,
+    "cache_read_tokens": 1471280,
+    "output_tokens": 16863,
+    "api_call_count": 11
+  },
+  "started_at": "2026-12-16T00:35:45.640577+05:30",
+  "completed_at": "2026-12-16T00:38:38.872603+05:30"
+}

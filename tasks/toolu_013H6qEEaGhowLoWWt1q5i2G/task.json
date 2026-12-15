@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_013H6qEEaGhowLoWWt1q5i2G",
+  "agent_id": "a9f1eeb0abc7e7788",
+  "subagent_type": "general-purpose",
+  "task_description": "Audit transcription and purchases",
+  "token_usage": {
+    "input_tokens": 16,
+    "cache_creation_tokens": 213265,
+    "cache_read_tokens": 944422,
+    "output_tokens": 19493,
+    "api_call_count": 8
+  },
+  "started_at": "2026-12-16T00:35:45.63954+05:30",
+  "completed_at": "2026-12-16T00:39:02.429291+05:30"
+}

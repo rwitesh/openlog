@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_01VcsC84Z3uQgRTGN2P27u1S",
+  "agent_id": "ae16fee53685bbc14",
+  "subagent_type": "general-purpose",
+  "task_description": "Audit native, config, deps",
+  "token_usage": {
+    "input_tokens": 36,
+    "cache_creation_tokens": 200027,
+    "cache_read_tokens": 2377201,
+    "output_tokens": 24383,
+    "api_call_count": 18
+  },
+  "started_at": "2026-12-16T00:35:45.639684+05:30",
+  "completed_at": "2026-12-16T00:47:38.363663+05:30"
+}
