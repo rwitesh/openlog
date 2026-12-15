@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { StyleSheet, Switch, View } from "react-native";
 import { ThemedText } from "@/shared/components/ThemedText";
 import { space, typography, useTheme } from "@/theme";
@@ -8,9 +9,17 @@ interface ToggleRowProps {
   value: boolean;
   onValueChange: (val: boolean) => void;
   disabled?: boolean;
+  badge?: ReactNode;
 }
 
-export function ToggleRow({ label, subtitle, value, onValueChange, disabled }: ToggleRowProps) {
+export function ToggleRow({
+  label,
+  subtitle,
+  value,
+  onValueChange,
+  disabled,
+  badge,
+}: ToggleRowProps) {
   const { theme } = useTheme();
   const { colors } = theme;
 
@@ -24,6 +33,7 @@ export function ToggleRow({ label, subtitle, value, onValueChange, disabled }: T
           </ThemedText>
         ) : null}
       </View>
+      {badge ? <View style={styles.badge}>{badge}</View> : null}
       <Switch
         value={value}
         onValueChange={onValueChange}
@@ -48,6 +58,9 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingRight: space.md,
     gap: 2,
+  },
+  badge: {
+    marginRight: space.sm,
   },
   subtitle: {
     fontSize: 12,

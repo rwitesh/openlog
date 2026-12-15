@@ -52,6 +52,7 @@ import {
 import { openPaywall } from "@/services/purchases/plusActions";
 import { usePlusStatus } from "@/services/purchases/purchases";
 import { Sheet, ThemedText } from "@/shared/components";
+import { PlusTag } from "@/shared/components/PlusTag";
 import { formatBytes } from "@/shared/utils/appInfo";
 import { reportError } from "@/shared/utils/devLog";
 import {
@@ -506,11 +507,10 @@ export function DriveBackupSection() {
               ? "Connecting to Google"
               : config.enabled
                 ? undefined
-                : hasPlus
-                  ? "Saves to a hidden folder in your Google Drive"
-                  : "OpenLog+ · Saves to a hidden folder in your Google Drive"
+                : "Saves to a hidden folder in your Google Drive"
           }
           value={config.enabled}
+          badge={hasPlus ? undefined : <PlusTag />}
           disabled={running || connecting !== null}
           onValueChange={(on) => (on ? void turnOn() : turnOff())}
         />
