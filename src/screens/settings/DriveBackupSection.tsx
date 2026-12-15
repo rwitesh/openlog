@@ -24,11 +24,11 @@ import {
   turnOffDriveBackup,
 } from "@/services/googleDrive/backup";
 import {
+  chooseDriveAccount,
   DriveBackupError,
   type DriveFile,
   type DriveSession,
   getDriveBackupAvailability,
-  revokeDriveAccess,
 } from "@/services/googleDrive/drive";
 import {
   BackupIntegrityError,
@@ -170,12 +170,15 @@ export function DriveBackupSection() {
     ]);
   };
 
-  /** Returns false when the person closed the Google screen or the connection failed. */
-  const startSetup = async (): Promise<boolean> => {
+  /**
+   * Null opens the account chooser. Returns false when the person closed a Google screen or the
+   * connection failed.
+   */
+  const startSetup = async (accountEmail: string | null = null): Promise<boolean> => {
     if (connecting || running) return false;
     setConnecting("setup");
     try {
-      const { session, existing } = await connectForDriveBackup();
+      const { session, existing } = await connectForDriveBackup({ accountEmail });
       if (!existing) {
         setFlow({ step: "setup", session, change: false });
         return true;
@@ -273,13 +276,22 @@ export function DriveBackupSection() {
     }
   };
 
-  const startRestore = async () => {
+  /** Null uses the backup account when backup is on, and opens the account chooser when it is off. */
+  const startRestore = async (accountEmail: string | null = null) => {
     if (connecting || running) return;
     setConnecting("restore");
     try {
-      const { session, existing } = await connectForDriveBackup();
+      const { session, existing } = await connectForDriveBackup({
+        accountEmail: accountEmail ?? (config.enabled ? config.accountEmail : null),
+      });
       if (!existing || existing.snapshots.length === 0) {
-        Alert.alert("No backup found", `${session.accountEmail} has no OpenLog backup.`);
+        Alert.alert("No backup found", `${session.accountEmail} has no OpenLog backup.`, [
+          { text: "OK", style: "cancel" },
+          {
+            text: "Use another account",
+            onPress: () => void restoreFromAnotherAccount(session.accountEmail),
+          },
+        ]);
         return;
       }
       setFlow({ step: "pick", session, listing: existing });
@@ -289,6 +301,17 @@ export function DriveBackupSection() {
       Alert.alert("Can’t connect", messageFor(error, "Check your connection, then try again."));
     } finally {
       setConnecting(null);
+    }
+  };
+
+  const restoreFromAnotherAccount = async (current: string | null) => {
+    setFlow({ step: "idle" });
+    try {
+      await startRestore(await chooseDriveAccount(current));
+    } catch (error) {
+      if (isCancelled(error)) return;
+      reportError("driveBackup:chooseAccount", error);
+      Alert.alert("Can’t connect", messageFor(error, "Try again."));
     }
   };
 
@@ -399,9 +422,19 @@ export function DriveBackupSection() {
     );
   };
 
-  const switchAccount = () => {
+  const switchAccount = async () => {
     const previous = config.accountEmail;
     if (connecting || running || !previous) return;
+    let chosen: string;
+    try {
+      chosen = await chooseDriveAccount(previous);
+    } catch (error) {
+      if (isCancelled(error)) return;
+      reportError("driveBackup:chooseAccount", error);
+      Alert.alert("Can’t switch account", messageFor(error, "Try again."));
+      return;
+    }
+    if (chosen === previous) return;
     const run = async () => {
       try {
         await turnOffDriveBackup({ deleteFromDrive: false });
@@ -411,15 +444,13 @@ export function DriveBackupSection() {
         Alert.alert("Can’t switch account", messageFor(error, "Try again."));
         return;
       }
-      // Without the old grant, Google asks which account to use.
-      await revokeDriveAccess(previous).catch((error) => reportError("driveBackup:revoke", error));
-      if (!(await startSetup())) {
+      if (!(await startSetup(chosen))) {
         Alert.alert("Google Drive backup is off", "Turn it on to choose an account.");
       }
     };
     Alert.alert(
-      "Switch Google account?",
-      `Backups to ${previous} stop. The backup stays on Google Drive.`,
+      `Switch to ${chosen}?`,
+      `Backups to ${previous} stop. That backup stays on Google Drive.`,
       [
         { text: "Cancel", style: "cancel" },
         { text: "Switch", onPress: () => void run() },
@@ -611,6 +642,8 @@ export function DriveBackupSection() {
         {flow.step === "pick" ? (
           <SnapshotPicker
             listing={flow.listing}
+            accountEmail={flow.session.accountEmail ?? ""}
+            onChangeAccount={() => void restoreFromAnotherAccount(flow.session.accountEmail)}
             onCancel={() => setFlow({ step: "idle" })}
             onPick={(snapshot) =>
               void pickSnapshot({ session: flow.session, listing: flow.listing, snapshot })
@@ -922,10 +955,14 @@ function AutomaticPicker({
 
 function SnapshotPicker({
   listing,
+  accountEmail,
+  onChangeAccount,
   onCancel,
   onPick,
 }: {
   listing: DriveBackupListing;
+  accountEmail: string;
+  onChangeAccount: () => void;
   onCancel: () => void;
   onPick: (snapshot: DriveFile) => void;
 }) {
@@ -933,7 +970,10 @@ function SnapshotPicker({
   const { colors } = theme;
   return (
     <View style={styles.sheet}>
-      <SheetTitle title="Choose a backup" body="OpenLog keeps the last 7 backups." />
+      <SheetTitle
+        title="Choose a backup"
+        body={`Backups in ${accountEmail}. OpenLog keeps the last 7.`}
+      />
       {listing.snapshots.map(({ file, createdAt }, index) => (
         <Pressable
           key={file.id}
@@ -953,6 +993,17 @@ function SnapshotPicker({
           </ThemedText>
         </Pressable>
       ))}
+      <Pressable
+        onPress={onChangeAccount}
+        hitSlop={8}
+        style={({ pressed }) => [styles.copyButton, pressed && press]}
+        accessibilityRole="button"
+      >
+        <Feather name="user" size={metrics.iconSm} color={colors.accent} />
+        <ThemedText weight="medium" style={[typography.caption, { color: colors.accent }]}>
+          Use another account
+        </ThemedText>
+      </Pressable>
       <SheetActions busy={false} onCancel={onCancel} />
     </View>
   );
@@ -1052,6 +1103,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: space.md,
   },
+  // Also the "Use another account" link.
   copyButton: {
     flexDirection: "row",
     alignItems: "center",

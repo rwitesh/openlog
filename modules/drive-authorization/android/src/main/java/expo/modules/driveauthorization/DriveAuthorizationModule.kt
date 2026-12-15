@@ -1,6 +1,7 @@
 package expo.modules.driveauthorization
 
 import android.accounts.Account
+import android.accounts.AccountManager
 import android.app.Activity
 import android.content.Context
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
@@ -16,6 +17,7 @@ import expo.modules.kotlin.records.Field
 import expo.modules.kotlin.records.Record
 
 private const val REQUEST_CODE = 0x0D51
+private const val CHOOSE_ACCOUNT_REQUEST_CODE = 0x0D52
 private const val GOOGLE_ACCOUNT_TYPE = "com.google"
 
 class AuthorizeOptions : Record {
@@ -30,6 +32,7 @@ class AuthorizeOptions : Record {
  */
 class DriveAuthorizationModule : Module() {
   private var pendingPromise: Promise? = null
+  private var pendingChoice: Promise? = null
 
   private val context: Context
     get() = requireNotNull(appContext.reactContext) { "The React context is not available." }
@@ -91,7 +94,45 @@ class DriveAuthorizationModule : Module() {
         .addOnFailureListener { error -> promise.reject("ERR_REVOKE", error.message, error) }
     }
 
+    // The system account chooser lists the Google accounts on the phone without the
+    // GET_ACCOUNTS permission. The authorization API alone reuses the account it granted last.
+    AsyncFunction("chooseAccountAsync") { selectedEmail: String?, promise: Promise ->
+      val activity = appContext.currentActivity
+      if (activity == null) {
+        promise.reject("ERR_AUTH_FAILED", "The app is not in the foreground.", null)
+        return@AsyncFunction
+      }
+      val intent = AccountManager.newChooseAccountIntent(
+        selectedEmail?.let { Account(it, GOOGLE_ACCOUNT_TYPE) },
+        null,
+        arrayOf(GOOGLE_ACCOUNT_TYPE),
+        null,
+        null,
+        null,
+        null
+      )
+      pendingChoice?.reject("ERR_AUTH_CANCELLED", "A new account choice replaced this one.", null)
+      pendingChoice = promise
+      try {
+        activity.startActivityForResult(intent, CHOOSE_ACCOUNT_REQUEST_CODE)
+      } catch (error: Exception) {
+        pendingChoice = null
+        promise.reject("ERR_AUTH_FAILED", error.message, error)
+      }
+    }
+
     OnActivityResult { _, payload ->
+      if (payload.requestCode == CHOOSE_ACCOUNT_REQUEST_CODE) {
+        val choice = pendingChoice ?: return@OnActivityResult
+        pendingChoice = null
+        val email = payload.data?.getStringExtra(AccountManager.KEY_ACCOUNT_NAME)
+        if (payload.resultCode != Activity.RESULT_OK || email == null) {
+          choice.reject("ERR_AUTH_CANCELLED", "The person closed the account chooser.", null)
+        } else {
+          choice.resolve(email)
+        }
+        return@OnActivityResult
+      }
       if (payload.requestCode != REQUEST_CODE) return@OnActivityResult
       val promise = pendingPromise ?: return@OnActivityResult
       pendingPromise = null

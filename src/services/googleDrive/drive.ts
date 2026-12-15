@@ -12,6 +12,7 @@ interface DriveAuthorizationModule {
   }): Promise<{ accessToken: string; grantedScopes: string[] }>;
   clearTokenAsync(token: string): Promise<void>;
   revokeAccessAsync(scopes: string[], accountEmail: string): Promise<void>;
+  chooseAccountAsync(selectedEmail: string | null): Promise<string>;
 }
 
 const nativeAuthorization =
@@ -107,6 +108,17 @@ export async function connectDriveAccount(session: DriveSession): Promise<string
 
 export async function revokeDriveAccess(accountEmail: string): Promise<void> {
   await nativeAuthorization?.revokeAccessAsync([DRIVE_BACKUP_SCOPE], accountEmail);
+}
+
+/** Opens the Android account chooser and returns the email of the chosen Google account. */
+export async function chooseDriveAccount(selectedEmail: string | null): Promise<string> {
+  if (!nativeAuthorization) throw new DriveBackupError("auth", "Google Drive is not available.");
+  try {
+    return await nativeAuthorization.chooseAccountAsync(selectedEmail);
+  } catch (error) {
+    if (errorCode(error) === "ERR_AUTH_CANCELLED") throw cancelledError();
+    throw new DriveBackupError("auth", "OpenLog cannot open your Google accounts.");
+  }
 }
 
 const MAX_ATTEMPTS = 6;
