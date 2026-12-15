@@ -81,6 +81,7 @@ const root = ${JSON.stringify(new URL("../src/", import.meta.url).href)};
 const fakes = {
   "expo-file-system": ${JSON.stringify(fakeFileSystem)},
   "expo-file-system/legacy": "export {};",
+  "react-native-quick-crypto": 'export { randomUUID } from "node:crypto";',
   "expo-sqlite": "export const defaultDatabaseDirectory = null;",
   "@/services/db/database": ${JSON.stringify(fakeDatabase)},
   "@/modules/entry/store/EntryStore": "export function notifyStoreReload() {}",

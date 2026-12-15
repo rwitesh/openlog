@@ -63,6 +63,7 @@ const fakes = {
     "export function reportError(scope, error) { (globalThis.__reportedErrors ??= []).push(error); } export function logDevWarning() {}",
   "@/services/media": \`export * from "\${root}services/media/storage.ts"; export * from "\${root}services/media/attachments.ts";\`,
   "expo-document-picker": "export {};",
+  "react-native-quick-crypto": 'export { randomUUID } from "node:crypto";',
   "react-native": "export const Alert = { alert() {} };",
   "react-native-file-viewer-turbo": "export function open() {}",
 };
