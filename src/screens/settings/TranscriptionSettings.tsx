@@ -1,4 +1,5 @@
 import Feather from "@expo/vector-icons/Feather";
+import { useState } from "react";
 import { ActivityIndicator, Alert, Pressable, StyleSheet, View } from "react-native";
 import { analytics } from "@/config/analytics";
 import {
@@ -22,20 +23,22 @@ import {
   stopTranscriptionModelDownload,
   useTranscriptionModels,
 } from "@/services/transcription/model";
-import { ThemedText } from "@/shared/components/ThemedText";
+import { Sheet, SheetActions, SheetTitle, ThemedText } from "@/shared/components";
 import { reportError } from "@/shared/utils/devLog";
-import { press, radius, space, typography, useTheme } from "@/theme";
+import { metrics, press, radius, space, typography, useTheme } from "@/theme";
+
+const ON_DEVICE_NOTE = "Runs on your phone. Voice notes are never uploaded.";
 
 function modelSubtitle(model: TranscriptionModel, state: ModelStatus): string {
   switch (state.status) {
     case "missing":
-      return `${model.summary} · ${formatModelSize(model)}`;
+      return `${model.maker} · ${model.summary} · ${formatModelSize(model)}`;
     case "downloading":
       return `Downloading ${state.percent}% of ${formatModelSize(model)}`;
     case "verifying":
       return "Checking the download";
     case "ready":
-      return model.summary;
+      return `${model.maker} · ${model.summary}`;
     case "failed":
       return "Download failed. Tap to try again.";
   }
@@ -50,16 +53,19 @@ export function TranscriptionSettingsScreen() {
   const plusStatus = usePlusStatus();
   const hasPlus = plusStatus === "active";
   const { activeId, statuses } = useTranscriptionModels();
+  // The model whose details sheet is open. A long press opens it for any model.
+  const [detailsId, setDetailsId] = useState<string | null>(null);
+  const details = TRANSCRIPTION_MODELS.find((model) => model.id === detailsId);
   const downloadingId = TRANSCRIPTION_MODELS.find((model) => {
     const { status } = statuses[model.id];
     return status === "downloading" || status === "verifying";
   })?.id;
 
-  /** The only dialog for a downloaded model: Cancel and Remove sit at opposite ends. */
   const confirmRemove = (model: TranscriptionModel) => {
+    setDetailsId(null);
     confirmDestructive(
       `Remove ${model.name}?`,
-      `By ${model.maker} · ${model.license}. This frees ${formatModelSize(model)}.`,
+      `This frees ${formatModelSize(model)}. You can download it again later.`,
       "Remove",
       async () => {
         try {
@@ -72,17 +78,18 @@ export function TranscriptionSettingsScreen() {
     );
   };
 
+  const activateModel = (model: TranscriptionModel) => {
+    setActiveTranscriptionModel(model.id).catch((error) =>
+      reportError("transcription:setActiveModel", error)
+    );
+  };
+
   const handleModelPress = async (model: TranscriptionModel) => {
     const { status } = statuses[model.id];
     if (status === "ready") {
-      // A tap switches to a downloaded model. Tapping the model in use offers to remove it.
-      if (model.id === activeId) {
-        confirmRemove(model);
-        return;
-      }
-      setActiveTranscriptionModel(model.id).catch((error) =>
-        reportError("transcription:setActiveModel", error)
-      );
+      // A tap switches to a downloaded model. Tapping the model in use shows its details.
+      if (model.id === activeId) setDetailsId(model.id);
+      else activateModel(model);
       return;
     }
     if (status !== "missing" && status !== "failed") return;
@@ -175,22 +182,140 @@ export function TranscriptionSettingsScreen() {
             subtitle={modelSubtitle(model, statuses[model.id])}
             badge={modelBadge(model)}
             onPress={() => void handleModelPress(model)}
-            onLongPress={
-              statuses[model.id].status === "ready" ? () => confirmRemove(model) : undefined
-            }
+            onLongPress={() => setDetailsId(model.id)}
             showChevron={false}
-            accessibilityLabel={`${model.name} by ${model.maker}, ${modelSubtitle(model, statuses[model.id])}${model.id === activeId ? ", in use" : ""}`}
+            accessibilityLabel={`${model.name}, ${modelSubtitle(model, statuses[model.id])}${model.id === activeId ? ", in use" : ""}`}
           />
         ))}
         <ThemedText style={[typography.caption, styles.caption, { color: colors.textSecondary }]}>
-          Runs on your phone. Voice notes are never uploaded.
+          {`${ON_DEVICE_NOTE} Touch and hold a model for details.`}
         </ThemedText>
       </SettingsGroup>
+
+      <Sheet visible={details !== undefined} onClose={() => setDetailsId(null)}>
+        {details ? (
+          <ModelDetails
+            model={details}
+            status={statuses[details.id].status}
+            inUse={details.id === activeId}
+            canDownload={downloadingId === undefined}
+            onStop={stopTranscriptionModelDownload}
+            onClose={() => setDetailsId(null)}
+            onRemove={() => confirmRemove(details)}
+            onUse={() => {
+              setDetailsId(null);
+              activateModel(details);
+            }}
+            onDownload={() => {
+              setDetailsId(null);
+              void handleModelPress(details);
+            }}
+          />
+        ) : null}
+      </Sheet>
     </SettingsScreenScroll>
   );
 }
 
+function ModelDetails({
+  model,
+  status,
+  inUse,
+  onClose,
+  onRemove,
+  onUse,
+  onDownload,
+  onStop,
+  canDownload,
+}: {
+  model: TranscriptionModel;
+  status: ModelStatus["status"];
+  inUse: boolean;
+  canDownload: boolean;
+  onStop: () => void;
+  onClose: () => void;
+  onRemove: () => void;
+  onUse: () => void;
+  onDownload: () => void;
+}) {
+  const { colors } = useTheme().theme;
+  const facts: { icon: keyof typeof Feather.glyphMap; text: string }[] = [
+    {
+      icon: "hard-drive",
+      text:
+        status === "ready"
+          ? `Uses ${formatModelSize(model)} on your phone`
+          : `Download size: ${formatModelSize(model)}`,
+    },
+    { icon: "file-text", text: `License: ${model.license}` },
+    { icon: "lock", text: ON_DEVICE_NOTE },
+  ];
+  const close = { label: "Close", onPress: onClose };
+  const actions = (() => {
+    switch (status) {
+      case "ready":
+        return {
+          secondary: { label: "Remove", onPress: onRemove, destructive: true },
+          primary: inUse ? close : { label: "Use", onPress: onUse },
+        };
+      case "downloading":
+        return { secondary: close, primary: { label: "Stop", onPress: onStop, destructive: true } };
+      case "verifying":
+        return { secondary: close };
+      case "missing":
+      case "failed":
+        // One download at a time, so another model's download hides this button.
+        return {
+          secondary: close,
+          primary: canDownload ? { label: "Download", onPress: onDownload } : undefined,
+        };
+    }
+  })();
+
+  return (
+    <View style={styles.details}>
+      <SheetTitle title={model.name} body={`By ${model.maker}${inUse ? " · In use" : ""}`} />
+      <View style={styles.points}>
+        {model.highlights.map((text) => (
+          <View key={text} style={styles.point}>
+            <View style={styles.bulletBox}>
+              <View style={[styles.bullet, { backgroundColor: colors.textSecondary }]} />
+            </View>
+            <ThemedText style={[typography.caption, styles.pointText, { color: colors.text }]}>
+              {text}
+            </ThemedText>
+          </View>
+        ))}
+      </View>
+      <View style={styles.points}>
+        {facts.map(({ icon, text }) => (
+          <View key={text} style={styles.point}>
+            <Feather name={icon} size={metrics.iconSm} color={colors.textSecondary} />
+            <ThemedText
+              style={[typography.caption, styles.pointText, { color: colors.textSecondary }]}
+            >
+              {text}
+            </ThemedText>
+          </View>
+        ))}
+      </View>
+      <SheetActions {...actions} />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  details: { gap: space.md },
+  points: { gap: space.sm },
+  point: { flexDirection: "row", alignItems: "flex-start", gap: space.sm },
+  pointText: { flex: 1 },
+  bulletBox: {
+    width: metrics.iconSm,
+    height: typography.caption.lineHeight,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  bullet: { width: 5, height: 5, borderRadius: 2.5 },
   intro: {
     marginHorizontal: space.xl,
     marginBottom: space.lg,

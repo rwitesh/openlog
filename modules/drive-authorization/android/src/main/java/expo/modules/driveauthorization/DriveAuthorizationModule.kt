@@ -94,7 +94,17 @@ class DriveAuthorizationModule : Module() {
         .addOnFailureListener { error -> promise.reject("ERR_REVOKE", error.message, error) }
     }
 
-    // The system account chooser lists the Google accounts on the phone without the
+    // Without GET_ACCOUNTS, Android shows an app only the accounts that the person picked for it
+    // in the system chooser. OpenLog lists those in its own sheet.
+    AsyncFunction("listAccountsAsync") {
+      try {
+        AccountManager.get(context).getAccountsByType(GOOGLE_ACCOUNT_TYPE).map { it.name }
+      } catch (error: SecurityException) {
+        emptyList<String>()
+      }
+    }
+
+    // The system account chooser lists every Google account on the phone without the
     // GET_ACCOUNTS permission. The authorization API alone reuses the account it granted last.
     AsyncFunction("chooseAccountAsync") { selectedEmail: String?, promise: Promise ->
       val activity = appContext.currentActivity

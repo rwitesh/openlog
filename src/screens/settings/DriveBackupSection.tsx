@@ -1,6 +1,6 @@
 import Feather from "@expo/vector-icons/Feather";
 import * as Clipboard from "expo-clipboard";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -29,6 +29,7 @@ import {
   type DriveFile,
   type DriveSession,
   getDriveBackupAvailability,
+  listDriveAccounts,
 } from "@/services/googleDrive/drive";
 import {
   BackupIntegrityError,
@@ -51,7 +52,7 @@ import {
 } from "@/services/googleDrive/state";
 import { openPaywall } from "@/services/purchases/plusActions";
 import { usePlusStatus } from "@/services/purchases/purchases";
-import { Sheet, ThemedText } from "@/shared/components";
+import { Sheet, SheetActions, SheetTitle, ThemedText } from "@/shared/components";
 import { PlusTag } from "@/shared/components/PlusTag";
 import { formatBytes } from "@/shared/utils/appInfo";
 import { reportError } from "@/shared/utils/devLog";
@@ -74,8 +75,18 @@ const AUTOMATIC_LABELS: Record<AutomaticBackup, string> = {
   off: "Off",
 };
 
+/** What happens after the person picks a Google account. */
+type AccountPurpose = "setup" | "restore" | "switch";
+
+const ACCOUNT_PURPOSE_TEXT: Record<AccountPurpose, string> = {
+  setup: "OpenLog saves the backup in the Google Drive of this account.",
+  restore: "OpenLog looks for a backup in the Google Drive of this account.",
+  switch: "OpenLog saves future backups in the Google Drive of this account.",
+};
+
 type Flow =
   | { step: "idle" }
+  | { step: "account"; purpose: AccountPurpose; accounts: string[]; selected: string | null }
   | { step: "setup"; session: DriveSession; change: boolean }
   | { step: "recovery"; code: string }
   | { step: "automatic" }
@@ -131,6 +142,8 @@ export function DriveBackupSection() {
   const [flow, setFlow] = useState<Flow>({ step: "idle" });
   // Which control waits for Google or for a new backup header.
   const [connecting, setConnecting] = useState<"setup" | "restore" | "encryption" | null>(null);
+  // Stops a double tap from opening the account list or the system chooser twice.
+  const choosing = useRef(false);
   const hasPlus = usePlusStatus() === "active";
   const availability = getDriveBackupAvailability();
   const running = activity.kind !== "idle";
@@ -170,11 +183,8 @@ export function DriveBackupSection() {
     ]);
   };
 
-  /**
-   * Null opens the account chooser. Returns false when the person closed a Google screen or the
-   * connection failed.
-   */
-  const startSetup = async (accountEmail: string | null = null): Promise<boolean> => {
+  /** Returns false when the person closed a Google screen or the connection failed. */
+  const startSetup = async (accountEmail: string): Promise<boolean> => {
     if (connecting || running) return false;
     setConnecting("setup");
     try {
@@ -253,10 +263,47 @@ export function DriveBackupSection() {
     void backUpNow();
   };
 
+  /** Shows the accounts that OpenLog knows. With none, it goes straight to the Android chooser. */
+  const chooseAccount = async (purpose: AccountPurpose, selected: string | null) => {
+    if (connecting || running || choosing.current) return;
+    choosing.current = true;
+    try {
+      const known = await listDriveAccounts();
+      // An account connected before OpenLog used the system chooser can be hidden from the list.
+      const accounts = selected && !known.includes(selected) ? [selected, ...known] : known;
+      if (accounts.length === 0) await addAccount(purpose, selected);
+      else setFlow({ step: "account", purpose, accounts, selected });
+    } finally {
+      choosing.current = false;
+    }
+  };
+
+  // Android shows an account to OpenLog only after the person picks it in the system chooser.
+  const addAccount = async (purpose: AccountPurpose, selected: string | null) => {
+    setFlow({ step: "idle" });
+    let chosen: string;
+    try {
+      chosen = await chooseDriveAccount(selected);
+    } catch (error) {
+      if (isCancelled(error)) return;
+      reportError("driveBackup:chooseAccount", error);
+      Alert.alert("Can’t open your Google accounts", messageFor(error, "Try again."));
+      return;
+    }
+    await continueWithAccount(purpose, chosen);
+  };
+
+  const continueWithAccount = async (purpose: AccountPurpose, accountEmail: string) => {
+    setFlow({ step: "idle" });
+    if (purpose === "setup") await startSetup(accountEmail);
+    else if (purpose === "restore") await startRestore(accountEmail);
+    else confirmSwitch(accountEmail);
+  };
+
   // Drive backup is part of OpenLog+. Restore stays free, so nobody is locked out of a backup.
   const turnOn = async () => {
     if (!hasPlus && !(await openPaywall("settings"))) return;
-    await startSetup();
+    await chooseAccount("setup", null);
   };
 
   const finishSetup = async (session: DriveSession, password: string | null) => {
@@ -276,20 +323,17 @@ export function DriveBackupSection() {
     }
   };
 
-  /** Null uses the backup account when backup is on, and opens the account chooser when it is off. */
-  const startRestore = async (accountEmail: string | null = null) => {
+  const startRestore = async (accountEmail: string) => {
     if (connecting || running) return;
     setConnecting("restore");
     try {
-      const { session, existing } = await connectForDriveBackup({
-        accountEmail: accountEmail ?? (config.enabled ? config.accountEmail : null),
-      });
+      const { session, existing } = await connectForDriveBackup({ accountEmail });
       if (!existing || existing.snapshots.length === 0) {
         Alert.alert("No backup found", `${session.accountEmail} has no OpenLog backup.`, [
           { text: "OK", style: "cancel" },
           {
             text: "Use another account",
-            onPress: () => void restoreFromAnotherAccount(session.accountEmail),
+            onPress: () => void chooseAccount("restore", session.accountEmail),
           },
         ]);
         return;
@@ -301,17 +345,6 @@ export function DriveBackupSection() {
       Alert.alert("Can’t connect", messageFor(error, "Check your connection, then try again."));
     } finally {
       setConnecting(null);
-    }
-  };
-
-  const restoreFromAnotherAccount = async (current: string | null) => {
-    setFlow({ step: "idle" });
-    try {
-      await startRestore(await chooseDriveAccount(current));
-    } catch (error) {
-      if (isCancelled(error)) return;
-      reportError("driveBackup:chooseAccount", error);
-      Alert.alert("Can’t connect", messageFor(error, "Try again."));
     }
   };
 
@@ -422,19 +455,9 @@ export function DriveBackupSection() {
     );
   };
 
-  const switchAccount = async () => {
+  const confirmSwitch = (chosen: string) => {
     const previous = config.accountEmail;
-    if (connecting || running || !previous) return;
-    let chosen: string;
-    try {
-      chosen = await chooseDriveAccount(previous);
-    } catch (error) {
-      if (isCancelled(error)) return;
-      reportError("driveBackup:chooseAccount", error);
-      Alert.alert("Can’t switch account", messageFor(error, "Try again."));
-      return;
-    }
-    if (chosen === previous) return;
+    if (!previous || chosen === previous) return;
     const run = async () => {
       try {
         await turnOffDriveBackup({ deleteFromDrive: false });
@@ -567,7 +590,7 @@ export function DriveBackupSection() {
               title="Google account"
               subtitle={config.accountEmail ?? "Not connected"}
               showChevron={!running && !connecting}
-              onPress={switchAccount}
+              onPress={() => void chooseAccount("switch", config.accountEmail)}
             />
             <ToggleRow
               label="Encrypt with a password"
@@ -596,7 +619,11 @@ export function DriveBackupSection() {
           subtitle={activity.kind === "restore" && progress ? progress : "Choose a backup"}
           badge={restoreBadge}
           showChevron={!running && !connecting}
-          onPress={() => void startRestore()}
+          onPress={() =>
+            void (config.enabled && config.accountEmail
+              ? startRestore(config.accountEmail)
+              : chooseAccount("restore", null))
+          }
         />
       </SettingsGroup>
 
@@ -638,12 +665,25 @@ export function DriveBackupSection() {
         ) : null}
       </Sheet>
 
+      <Sheet visible={flow.step === "account"} onClose={() => setFlow({ step: "idle" })}>
+        {flow.step === "account" ? (
+          <AccountPicker
+            accounts={flow.accounts}
+            selected={flow.selected}
+            body={ACCOUNT_PURPOSE_TEXT[flow.purpose]}
+            onPick={(email) => void continueWithAccount(flow.purpose, email)}
+            onAdd={() => void addAccount(flow.purpose, flow.selected)}
+            onCancel={() => setFlow({ step: "idle" })}
+          />
+        ) : null}
+      </Sheet>
+
       <Sheet visible={flow.step === "pick"} onClose={() => setFlow({ step: "idle" })}>
         {flow.step === "pick" ? (
           <SnapshotPicker
             listing={flow.listing}
             accountEmail={flow.session.accountEmail ?? ""}
-            onChangeAccount={() => void restoreFromAnotherAccount(flow.session.accountEmail)}
+            onChangeAccount={() => void chooseAccount("restore", flow.session.accountEmail)}
             onCancel={() => setFlow({ step: "idle" })}
             onPick={(snapshot) =>
               void pickSnapshot({ session: flow.session, listing: flow.listing, snapshot })
@@ -671,20 +711,6 @@ export function DriveBackupSection() {
         ) : null}
       </Sheet>
     </>
-  );
-}
-
-function SheetTitle({ title, body }: { title: string; body?: string }) {
-  const { theme } = useTheme();
-  return (
-    <View style={styles.titleBlock}>
-      <ThemedText weight="semibold" style={[typography.settingLabel, { color: theme.colors.text }]}>
-        {title}
-      </ThemedText>
-      {body ? (
-        <ThemedText style={[styles.body, { color: theme.colors.textSecondary }]}>{body}</ThemedText>
-      ) : null}
-    </View>
   );
 }
 
@@ -724,52 +750,6 @@ function SecretField({
         ]}
         accessibilityLabel={placeholder}
       />
-    </View>
-  );
-}
-
-function SheetActions({
-  busy,
-  confirmLabel,
-  onCancel,
-  onConfirm,
-}: {
-  busy: boolean;
-  confirmLabel?: string;
-  onCancel?: () => void;
-  onConfirm?: () => void;
-}) {
-  const { theme } = useTheme();
-  const { colors } = theme;
-  return (
-    <View style={styles.actions}>
-      {onCancel ? (
-        <Pressable
-          onPress={onCancel}
-          disabled={busy}
-          style={({ pressed }) => [styles.action, pressed && press]}
-          accessibilityRole="button"
-        >
-          <ThemedText weight="medium" style={{ color: colors.textSecondary }}>
-            Cancel
-          </ThemedText>
-        </Pressable>
-      ) : (
-        <View />
-      )}
-      {busy ? (
-        <ActivityIndicator size="small" color={colors.marker} style={styles.action} />
-      ) : !onConfirm ? null : (
-        <Pressable
-          onPress={onConfirm}
-          style={({ pressed }) => [styles.action, pressed && press]}
-          accessibilityRole="button"
-        >
-          <ThemedText weight="medium" style={{ color: colors.accent }}>
-            {confirmLabel}
-          </ThemedText>
-        </Pressable>
-      )}
     </View>
   );
 }
@@ -857,20 +837,19 @@ function SetupForm({
             autoComplete="new-password"
             onSubmit={() => void submit()}
           />
-          <ThemedText style={[styles.body, { color: colors.destructive }]}>
+          <ThemedText style={[typography.caption, { color: colors.destructive }]}>
             If you lose the password and the recovery code, nobody can open the backup.
           </ThemedText>
         </>
       ) : (
-        <ThemedText style={[styles.body, { color: colors.textSecondary }]}>
+        <ThemedText style={[typography.caption, { color: colors.textSecondary }]}>
           Without encryption, anyone with access to your Google account can read the backup.
         </ThemedText>
       )}
       <SheetActions
         busy={busy}
-        confirmLabel={change ? "Save" : "Turn on"}
-        onCancel={onCancel}
-        onConfirm={() => void submit()}
+        secondary={{ label: "Cancel", onPress: onCancel }}
+        primary={{ label: change ? "Save" : "Turn on", onPress: () => void submit() }}
       />
     </View>
   );
@@ -911,7 +890,7 @@ function RecoveryCode({ code, onDone }: { code: string; onDone: () => void }) {
           </ThemedText>
         </Pressable>
       </View>
-      <SheetActions busy={false} confirmLabel="I saved it" onConfirm={onDone} />
+      <SheetActions primary={{ label: "I saved it", onPress: onDone }} />
     </View>
   );
 }
@@ -934,7 +913,7 @@ function AutomaticPicker({
           key={option}
           onPress={() => onPick(option)}
           style={({ pressed }) => [
-            styles.snapshotRow,
+            styles.listRow,
             { borderColor: colors.separator },
             pressed && press,
           ]}
@@ -949,6 +928,77 @@ function AutomaticPicker({
           ) : null}
         </Pressable>
       ))}
+    </View>
+  );
+}
+
+function AccountPicker({
+  accounts,
+  selected,
+  body,
+  onPick,
+  onAdd,
+  onCancel,
+}: {
+  accounts: string[];
+  selected: string | null;
+  body: string;
+  onPick: (email: string) => void;
+  onAdd: () => void;
+  onCancel: () => void;
+}) {
+  const { theme } = useTheme();
+  const { colors } = theme;
+  return (
+    <View style={styles.sheet}>
+      <SheetTitle title="Choose a Google account" body={body} />
+      <View>
+        {accounts.map((email) => (
+          <Pressable
+            key={email}
+            onPress={() => onPick(email)}
+            style={({ pressed }) => [
+              styles.listRow,
+              { borderColor: colors.separator },
+              pressed && press,
+            ]}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: email === selected }}
+          >
+            <View style={styles.accountLabel}>
+              <View style={[styles.avatar, { backgroundColor: colors.surfaceMuted }]}>
+                <ThemedText weight="semibold" style={{ color: colors.textSecondary }}>
+                  {email.charAt(0).toUpperCase()}
+                </ThemedText>
+              </View>
+              <ThemedText
+                numberOfLines={1}
+                style={[typography.settingLabel, styles.accountEmail, { color: colors.text }]}
+              >
+                {email}
+              </ThemedText>
+            </View>
+            {email === selected ? (
+              <Feather name="check" size={metrics.iconSm} color={colors.accent} />
+            ) : null}
+          </Pressable>
+        ))}
+        <Pressable
+          onPress={onAdd}
+          style={({ pressed }) => [styles.listRow, styles.lastRow, pressed && press]}
+          accessibilityRole="button"
+        >
+          <View style={styles.accountLabel}>
+            <View style={[styles.avatar, { backgroundColor: colors.surfaceMuted }]}>
+              <Feather name="plus" size={metrics.iconSm} color={colors.accent} />
+            </View>
+            <ThemedText weight="medium" style={[typography.settingLabel, { color: colors.accent }]}>
+              Use another account
+            </ThemedText>
+          </View>
+        </Pressable>
+      </View>
+      <SheetActions secondary={{ label: "Cancel", onPress: onCancel }} />
     </View>
   );
 }
@@ -979,7 +1029,7 @@ function SnapshotPicker({
           key={file.id}
           onPress={() => onPick(file)}
           style={({ pressed }) => [
-            styles.snapshotRow,
+            styles.listRow,
             { borderColor: colors.separator },
             pressed && press,
           ]}
@@ -1004,7 +1054,7 @@ function SnapshotPicker({
           Use another account
         </ThemedText>
       </Pressable>
-      <SheetActions busy={false} onCancel={onCancel} />
+      <SheetActions secondary={{ label: "Cancel", onPress: onCancel }} />
     </View>
   );
 }
@@ -1044,9 +1094,8 @@ function UnlockForm({
       />
       <SheetActions
         busy={busy}
-        confirmLabel="Continue"
-        onCancel={onCancel}
-        onConfirm={() => void submit()}
+        secondary={{ label: "Cancel", onPress: onCancel }}
+        primary={{ label: "Continue", onPress: () => void submit() }}
       />
     </View>
   );
@@ -1068,13 +1117,6 @@ const styles = StyleSheet.create({
   },
   sheet: {
     gap: space.md,
-  },
-  titleBlock: {
-    gap: space.xs,
-  },
-  body: {
-    fontSize: typography.caption.fontSize,
-    lineHeight: typography.caption.lineHeight,
   },
   switchRow: {
     flexDirection: "row",
@@ -1114,20 +1156,30 @@ const styles = StyleSheet.create({
     letterSpacing: 1,
     textAlign: "center",
   },
-  snapshotRow: {
+  accountLabel: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.md,
+  },
+  accountEmail: {
+    flex: 1,
+  },
+  avatar: {
+    width: metrics.btnSm,
+    height: metrics.btnSm,
+    borderRadius: metrics.btnSm / 2,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  lastRow: {
+    borderBottomWidth: 0,
+  },
+  listRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     minHeight: metrics.btnLg,
     borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  actions: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-  },
-  action: {
-    minHeight: metrics.btnLg,
-    justifyContent: "center",
-    paddingHorizontal: space.xs,
   },
 });

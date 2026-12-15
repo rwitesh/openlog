@@ -1,4 +1,5 @@
 import {
+  ActivityIndicator,
   Modal,
   Pressable,
   type StyleProp,
@@ -10,8 +11,9 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useAppLocked } from "@/services/auth";
-import { radius, space, useTheme } from "@/theme";
+import { metrics, press, radius, space, typography, useTheme } from "@/theme";
 import { useKeyboardInset } from "./Layout";
+import { ThemedText } from "./ThemedText";
 
 /** Page left visible above a keyboard-docked sheet, so the context it belongs to never disappears. */
 const DOCKED_PEEK = space.xxxl * 3;
@@ -93,7 +95,85 @@ export function Sheet({
   );
 }
 
+/** The heading of a sheet: a title and an optional short explanation. */
+export function SheetTitle({ title, body }: { title: string; body?: string }) {
+  const { colors } = useTheme().theme;
+  return (
+    <View style={styles.titleBlock}>
+      <ThemedText weight="semibold" style={[typography.settingLabel, { color: colors.text }]}>
+        {title}
+      </ThemedText>
+      {body ? (
+        <ThemedText style={[styles.body, { color: colors.textSecondary }]}>{body}</ThemedText>
+      ) : null}
+    </View>
+  );
+}
+
+interface SheetAction {
+  label: string;
+  onPress: () => void;
+  destructive?: boolean;
+}
+
+/**
+ * The text buttons at the foot of a sheet. The secondary action sits on the left and the primary
+ * on the right. While `busy`, a spinner replaces the primary action and the secondary is disabled.
+ */
+export function SheetActions({
+  busy = false,
+  secondary,
+  primary,
+}: {
+  busy?: boolean;
+  secondary?: SheetAction;
+  primary?: SheetAction;
+}) {
+  const { colors } = useTheme().theme;
+  const button = (action: SheetAction, color: string) => (
+    <Pressable
+      onPress={action.onPress}
+      disabled={busy}
+      style={({ pressed }) => [styles.action, pressed && press]}
+      accessibilityRole="button"
+    >
+      <ThemedText
+        weight="medium"
+        style={{ color: action.destructive ? colors.destructive : color }}
+      >
+        {action.label}
+      </ThemedText>
+    </Pressable>
+  );
+  return (
+    <View style={styles.actions}>
+      {secondary ? button(secondary, colors.textSecondary) : <View />}
+      {busy ? (
+        <ActivityIndicator size="small" color={colors.marker} style={styles.action} />
+      ) : primary ? (
+        button(primary, colors.accent)
+      ) : null}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  titleBlock: {
+    gap: space.xs,
+  },
+  body: {
+    fontSize: typography.caption.fontSize,
+    lineHeight: typography.caption.lineHeight,
+  },
+  actions: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+  },
+  action: {
+    minHeight: metrics.btnLg,
+    justifyContent: "center",
+    paddingHorizontal: space.xs,
+  },
   overlay: {
     flex: 1,
     justifyContent: "flex-end",

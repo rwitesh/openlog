@@ -13,7 +13,6 @@ import { reportError } from "@/shared/utils/devLog";
 import { backupCrypto, hashFile, sealFile } from "./crypto";
 import {
   cancelledError,
-  chooseDriveAccount,
   connectDriveAccount,
   DriveBackupError,
   type DriveFile,
@@ -382,15 +381,11 @@ async function removeOldFiles(input: {
 }
 
 /** Opens the Google screen, then reports the backup that the chosen account already holds. */
-export async function connectForDriveBackup(input: {
-  /** Null opens the account chooser. */
-  accountEmail: string | null;
-}): Promise<{
+export async function connectForDriveBackup(input: { accountEmail: string }): Promise<{
   session: DriveSession;
   existing: DriveBackupListing | null;
 }> {
-  const accountEmail = input.accountEmail ?? (await chooseDriveAccount(null));
-  const session: DriveSession = { accountEmail, interactive: true };
+  const session: DriveSession = { accountEmail: input.accountEmail, interactive: true };
   await connectDriveAccount(session);
   return { session, existing: await findDriveBackup(session) };
 }

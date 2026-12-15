@@ -12,6 +12,7 @@ interface DriveAuthorizationModule {
   }): Promise<{ accessToken: string; grantedScopes: string[] }>;
   clearTokenAsync(token: string): Promise<void>;
   revokeAccessAsync(scopes: string[], accountEmail: string): Promise<void>;
+  listAccountsAsync(): Promise<string[]>;
   chooseAccountAsync(selectedEmail: string | null): Promise<string>;
 }
 
@@ -108,6 +109,18 @@ export async function connectDriveAccount(session: DriveSession): Promise<string
 
 export async function revokeDriveAccess(accountEmail: string): Promise<void> {
   await nativeAuthorization?.revokeAccessAsync([DRIVE_BACKUP_SCOPE], accountEmail);
+}
+
+/**
+ * The Google accounts that the person already picked for OpenLog. Android hides the others until
+ * the person picks them in {@link chooseDriveAccount}.
+ */
+export async function listDriveAccounts(): Promise<string[]> {
+  try {
+    return (await nativeAuthorization?.listAccountsAsync()) ?? [];
+  } catch {
+    return [];
+  }
 }
 
 /** Opens the Android account chooser and returns the email of the chosen Google account. */

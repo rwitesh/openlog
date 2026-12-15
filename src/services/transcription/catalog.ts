@@ -26,6 +26,8 @@ export interface TranscriptionModel {
   readonly maker: string;
   /** One short line about what the model is good at. */
   readonly summary: string;
+  /** Short points for the model's details sheet. Each point is one short sentence. */
+  readonly highlights: readonly string[];
   readonly license: string;
   /** How sherpa-onnx runs the model. */
   readonly engine: "nemo_transducer" | "whisper";
@@ -43,6 +45,11 @@ export const TRANSCRIPTION_MODELS: readonly TranscriptionModel[] = [
     name: "Parakeet TDT 0.6B v3",
     maker: "NVIDIA",
     summary: "Fast · 25 European languages",
+    highlights: [
+      "Stays fast on long voice notes.",
+      "Knows 25 European languages and finds the language by itself.",
+      "Adds punctuation and capital letters.",
+    ],
     license: "CC BY 4.0",
     engine: "nemo_transducer",
     maxSegmentSeconds: 60,
@@ -76,6 +83,11 @@ export const TRANSCRIPTION_MODELS: readonly TranscriptionModel[] = [
     name: "Whisper Large v3 Turbo",
     maker: "OpenAI",
     summary: "Accurate · 99 languages",
+    highlights: [
+      "Accurate with accents and background noise.",
+      "Knows 99 languages and finds the language by itself.",
+      "Slower than Parakeet on long voice notes.",
+    ],
     license: "MIT",
     engine: "whisper",
     maxSegmentSeconds: 28,
