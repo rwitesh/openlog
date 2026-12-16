@@ -354,7 +354,7 @@ export function DataBackupSettingsScreen() {
       "Delete timeline data?",
       `This deletes all entries, tags, photos, videos, voice notes, and files on this phone. You can’t undo this.\n\n${
         getDriveConfig().enabled
-          ? "Your backups stay, but OpenLog keeps only the last 7 on Google Drive. New backups replace the old ones."
+          ? "Your backups stay, but OpenLog keeps only the last 3 on Google Drive. New backups replace the old ones."
           : "Your backups stay."
       }`,
       "Delete",

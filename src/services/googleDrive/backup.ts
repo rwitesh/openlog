@@ -388,7 +388,7 @@ async function uploadMissingMedia(input: {
 }
 
 /**
- * Deletes snapshots past the newest seven, then media that no kept snapshot uses. Media is
+ * Deletes snapshots past the newest three, then media that no kept snapshot uses. Media is
  * deleted only when the media list of every kept snapshot is known.
  */
 async function removeOldFiles(input: {

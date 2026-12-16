@@ -187,7 +187,7 @@ export function DriveBackupSection() {
     }
     Alert.alert(
       "Your timeline is empty",
-      "OpenLog keeps the last 7 backups. An empty backup can replace one that has your entries.",
+      "OpenLog keeps the last 3 backups. An empty backup can replace one that has your entries.",
       [
         { text: "Cancel", style: "cancel" },
         { text: "Back up", onPress: () => void run() },
@@ -1061,7 +1061,7 @@ function SnapshotPicker({
     <View style={styles.sheet}>
       <SheetTitle
         title="Choose a backup"
-        body={`Backups in ${accountEmail}. OpenLog keeps the last 7.`}
+        body={`Backups in ${accountEmail}. OpenLog keeps the last 3.`}
       />
       {listing.snapshots.map(({ file, createdAt }, index) => (
         <Pressable

@@ -311,7 +311,7 @@ test("only media that Drive does not hold is uploaded, and a changed hash upload
   assert.deepEqual(planMediaUploads({ media: [b, b], remote: [] }), [b]);
 });
 
-test("retention keeps the newest seven snapshots", () => {
+test("retention keeps the newest three snapshots", () => {
   const remote = [];
   for (let i = 1; i <= 10; i++) {
     remote.push({ id: `s${i}`, name: snapshotObjectName(i * 1000, "ab") });
@@ -321,9 +321,9 @@ test("retention keeps the newest seven snapshots", () => {
   const plan = planSnapshotRetention(remote);
   assert.deepEqual(
     plan.keep.map((o) => o.id),
-    ["s10", "s9", "s8", "s7", "s6", "s5", "s4"]
+    ["s10", "s9", "s8"]
   );
-  assert.deepEqual(plan.remove.map((o) => o.id).sort(), ["bad", "s1", "s2", "s3"]);
+  assert.deepEqual(plan.remove.map((o) => o.id).sort(), ["bad", "s1", "s2", "s3", "s4", "s5", "s6", "s7"]);
   assert.equal(parseSnapshotCreatedAt(snapshotObjectName(1234, "ff")), 1234);
   assert.equal(planSnapshotRetention(remote.slice(0, 3)).remove.length, 0);
 });

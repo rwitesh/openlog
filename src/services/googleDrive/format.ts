@@ -20,7 +20,7 @@ export const DRIVE_BACKUP_SCOPE = "https://www.googleapis.com/auth/drive.appdata
 export const HEADER_OBJECT = "openlog-backup-header.json";
 export const SNAPSHOT_PREFIX = "snapshot-";
 export const MEDIA_PREFIX = "media-";
-export const SNAPSHOTS_TO_KEEP = 7;
+export const SNAPSHOTS_TO_KEEP = 3;
 
 const HEADER_FORMAT = "openlog-drive-backup";
 const SNAPSHOT_FORMAT = "openlog-drive-snapshot";
