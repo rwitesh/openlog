@@ -1,0 +1,49 @@
+{
+  "cli_version": "0.13.6",
+  "checkpoint_id": "01M9ZRGGP3Q2F1TV6N2ETFS8SK",
+  "session_id": "43ca8e89-72a5-41fd-9bde-dcfbc917930f",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-16T15:46:07.137088Z",
+  "branch": "feat/openlog-plus-transcription",
+  "checkpoints_count": 1,
+  "save_step_count": 1,
+  "files_touched": [
+    "package.json",
+    "pnpm-lock.yaml"
+  ],
+  "agent": "Claude Code",
+  "model": "claude-opus-5-5",
+  "turn_id": "af44e8a02e01",
+  "compact_transcript_start": 0,
+  "token_usage": {
+    "input_tokens": 12,
+    "cache_creation_tokens": 17559,
+    "cache_read_tokens": 638198,
+    "output_tokens": 3594,
+    "api_call_count": 5
+  },
+  "session_token_usage": {
+    "input_tokens": 30,
+    "cache_creation_tokens": 98266,
+    "cache_read_tokens": 1399048,
+    "output_tokens": 11663,
+    "api_call_count": 13
+  },
+  "redaction": {
+    "replacements": 3,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 2,
+      "key_context": 1,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 1
+  }
+}

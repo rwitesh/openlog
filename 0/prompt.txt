@@ -1,0 +1,38 @@
+<pasted_content id="d961">
+mprove your app's performance with bitmap image optimization
+Your app is manually downloading and decoding images from the network in the following places:
+
+* Decoded in V3.a.c (android.graphics.BitmapFactory.decodeStream)
+   * Downloaded in x0.s.m (java.net.HttpURLConnection.getInputStream)
+* Decoded in V3.a.e (android.graphics.BitmapFactory.decodeStream)
+   * Downloaded in x0.s.m (java.net.HttpURLConnection.getInputStream)
+* Decoded in Z3.g.d (android.graphics.BitmapFactory.decodeStream)
+   * Downloaded in x0.s.m (java.net.HttpURLConnection.getInputStream)
+* Decoded in l2.H.b (android.graphics.BitmapFactory.decodeStream)
+   * Downloaded in x0.s.m (java.net.HttpURLConnection.getInputStream)
+* Decoded in l2.H.e (android.graphics.BitmapFactory.decodeStream)
+   * Downloaded in x0.s.m (java.net.HttpURLConnection.getInputStream)
+
+This can lead to excessive memory usage, slow performance, and app crashes. To reduce memory usage, we recommend using an image-loading library to automatically handle downsampling, caching, and memory management for you.
+</pasted_content id="d961">
+
+<pasted_content id="d961">
+Improve your app's memory and performance with R8 optimization
+Your R8 configuration could be causing higher memory usage and lower performance. Address the following to improve your app's optimization:
+
+Optimization isn't enabled
+Optimized resource shrinking isn't enabled
+Upgrade your Android Gradle plugin to version 9.0 or higher
+</pasted_content id="d961">
+
+Fodun thiese two suggestions anty thing you can do bes to fix or is it reuqired, there is a open pr and branch you cna push on that same work
+
+---
+
+<task-notification>
+<task-id>bfafbnruf</task-id>
+<tool-use-id>toolu_01WbzcHHPxzKJ6P2bFTvtutA</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-rwitesh-Work-openlog/43ca8e89-72a5-41fd-9bde-dcfbc917930f/tasks/bfafbnruf.output</output-file>
+<status>completed</status>
+<summary>Background command "Build an optimized arm64 release APK" completed (exit code 0)</summary>
+</task-notification>
