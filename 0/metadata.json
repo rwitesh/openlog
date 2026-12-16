@@ -1,0 +1,55 @@
+{
+  "cli_version": "0.13.6",
+  "checkpoint_id": "01M9YNF7WW7B6KVDHNYZT3D29Y",
+  "session_id": "afc0a7cf-da8e-4d4f-9799-928df280d7ef",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-16T05:33:45.629503Z",
+  "branch": "feat/openlog-plus-transcription",
+  "checkpoints_count": 4,
+  "save_step_count": 3,
+  "files_touched": [
+    "modules/backup-service/android/src/main/java/expo/modules/backupservice/BackupService.kt",
+    "src/screens/settings/DataBackupSettings.tsx",
+    "src/screens/settings/DriveBackupSection.tsx",
+    "src/services/googleDrive/backup.ts",
+    "src/services/googleDrive/restore.ts",
+    "src/services/notifications/notifications.ts"
+  ],
+  "agent": "Claude Code",
+  "model": "claude-opus-5-5",
+  "turn_id": "b23dbcbded83",
+  "checkpoint_transcript_start": 543,
+  "transcript_lines_at_start": 543,
+  "compact_transcript_start": 52,
+  "token_usage": {
+    "input_tokens": 86,
+    "cache_creation_tokens": 159213,
+    "cache_read_tokens": 8932532,
+    "output_tokens": 43578,
+    "api_call_count": 37
+  },
+  "session_token_usage": {
+    "input_tokens": 174,
+    "cache_creation_tokens": 413961,
+    "cache_read_tokens": 17744412,
+    "output_tokens": 108208,
+    "api_call_count": 76
+  },
+  "redaction": {
+    "replacements": 82,
+    "layers": {
+      "betterleaks": 68,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 2,
+      "credentialed_uri": 0,
+      "entropy": 7,
+      "key_context": 8,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 4
+  }
+}

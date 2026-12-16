@@ -1,0 +1,45 @@
+{
+  "cli_version": "0.13.6",
+  "checkpoint_id": "01M9YNF7WW7B6KVDHNYZT3D29Y",
+  "strategy": "manual-commit",
+  "branch": "feat/openlog-plus-transcription",
+  "checkpoints_count": 4,
+  "files_touched": [
+    "modules/backup-service/android/src/main/java/expo/modules/backupservice/BackupService.kt",
+    "src/screens/settings/DataBackupSettings.tsx",
+    "src/screens/settings/DriveBackupSection.tsx",
+    "src/services/googleDrive/backup.ts",
+    "src/services/googleDrive/restore.ts",
+    "src/services/notifications/notifications.ts"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 86,
+    "cache_creation_tokens": 159213,
+    "cache_read_tokens": 8932532,
+    "output_tokens": 43578,
+    "api_call_count": 37
+  },
+  "redaction": {
+    "replacements": 82,
+    "layers": {
+      "betterleaks": 68,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 2,
+      "credentialed_uri": 0,
+      "entropy": 7,
+      "key_context": 8,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
