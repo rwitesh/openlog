@@ -8,7 +8,7 @@ import {
   releaseImportGate,
   waitForExportGate,
 } from "@/services/backup/utils";
-import { getBackupStatus } from "@/services/backup/utils/status";
+import { getBackupStatus, setBackupResult } from "@/services/backup/utils/status";
 import { mediaDirectory } from "@/services/media/storage";
 import { hasPlusAccess } from "@/services/purchases/purchases";
 import { logDevWarning, reportError } from "@/shared/utils/devLog";
@@ -97,7 +97,11 @@ export async function readBackupHeader(input: {
 }): Promise<DriveBackupHeader | null> {
   const headers = input.files.filter((file) => file.name === HEADER_OBJECT);
   if (headers.length === 0) return null;
-  if (headers.length > 1) throw new BackupIntegrityError("The backup header is damaged.");
+  if (headers.length > 1)
+    throw new BackupIntegrityError(
+      "OpenLog can’t open this backup.",
+      "Drive holds more than one header."
+    );
   const bytes = await downloadBytes({
     session: input.session,
     file: headers[0],
@@ -121,7 +125,9 @@ export async function readSnapshot(input: {
   if (expected) {
     const hash = backupCrypto.createSha256();
     hash.update(stored);
-    if (hash.hex() !== expected) throw new BackupIntegrityError();
+    if (hash.hex() !== expected) {
+      throw new BackupIntegrityError(undefined, "Snapshot SHA-256 mismatch.");
+    }
   }
   const plain = keys
     ? openBytes({ crypto: backupCrypto, keys, objectName: file.name, sealed: stored })
@@ -180,14 +186,14 @@ export async function restoreFromDrive(input: {
   snapshot: DriveFile;
   /** Null when the backup is not encrypted. */
   dataKey: Uint8Array | null;
-}): Promise<{ entries: number; backupResumed: boolean }> {
+}): Promise<{ entries: number }> {
   const { listing, dataKey } = input;
   if (getDriveActivity().kind !== "idle") {
-    throw new DriveBackupError("server", "A backup or restore is already running.");
+    throw new DriveBackupError("busy", "A backup or restore is already running.");
   }
   const status = getBackupStatus();
   if (status.isExporting || status.isImporting) {
-    throw new DriveBackupError("server", "Wait for the current backup or restore to finish.");
+    throw new DriveBackupError("busy", "Wait for the current backup or restore to finish.");
   }
 
   const controller = new AbortController();
@@ -196,6 +202,7 @@ export async function restoreFromDrive(input: {
   const keys = dataKey ? deriveBackupKeys(backupCrypto, dataKey) : null;
   const staging = new Directory(Paths.cache, `openlog-drive-restore-${Date.now()}`);
   setDriveActivity({ kind: "restore", phase: "preparing", done: 0, total: 0 });
+  setBackupResult("driveRestore", { state: "running", at: Date.now() });
   let committed = false;
   try {
     const snapshot = await readSnapshot({ session, file: input.snapshot, keys });
@@ -218,10 +225,7 @@ export async function restoreFromDrive(input: {
     const downloadBytesTotal = pending.reduce((sum, item) => sum + item.size, 0);
     const required = downloadBytesTotal * (keys ? 2 : 1) + IMPORT_SAFETY_BUFFER_BYTES;
     if (Paths.availableDiskSpace > 0 && Paths.availableDiskSpace < required) {
-      throw new DriveBackupError(
-        "server",
-        "There is not enough free storage on this device to restore."
-      );
+      throw new DriveBackupError("server", "Free up storage on this phone.");
     }
 
     const remoteByName = new Map<string, DriveFile>();
@@ -238,9 +242,7 @@ export async function restoreFromDrive(input: {
       });
       const remote = remoteByName.get(item.object);
       if (!remote) {
-        throw new BackupIntegrityError(
-          "A file is missing from this backup. Choose another backup."
-        );
+        throw new BackupIntegrityError(undefined, "A media file is not on Drive.");
       }
       const download = new File(staging, `${index}.download`);
       const target = new File(stagedMedia, item.name);
@@ -265,7 +267,7 @@ export async function restoreFromDrive(input: {
         await download.move(target);
       }
       if (sha256 !== item.sha256 || (target.info().size ?? 0) !== item.size) {
-        throw new BackupIntegrityError();
+        throw new BackupIntegrityError(undefined, "Media SHA-256 or size mismatch.");
       }
     }
 
@@ -292,13 +294,19 @@ export async function restoreFromDrive(input: {
       releaseImportGate();
     }
     committed = true;
+    const done = {
+      state: "done",
+      at: Date.now(),
+      entries: snapshot.manifest.counts.entry,
+    } as const;
+    setBackupResult("driveRestore", done);
 
     // The timeline is now replaced. A failure from here on must not report a failed restore.
     try {
       // Without OpenLog+, the person asked only for a restore. Backup must not start by itself
       // when they get OpenLog+ later.
       if (!getDriveConfig().enabled && !(await hasPlusAccess())) {
-        return { entries: snapshot.manifest.counts.entry, backupResumed: false };
+        return { entries: done.entries };
       }
       // The key and the config are saved apart. With no backup ID in between, a stop there cannot
       // leave this device writing to its old backup with the new key.
@@ -314,18 +322,32 @@ export async function restoreFromDrive(input: {
         lastBackup: {
           at: parseSnapshotCreatedAt(input.snapshot.name) ?? 0,
           bytes: listing.files.reduce((sum, file) => sum + Number(file.size ?? 0), 0),
-          entries: snapshot.manifest.counts.entry,
+          entries: done.entries,
         },
         lastError: null,
       });
     } catch (error) {
       reportError("driveBackup:resumeAfterRestore", error);
-      return { entries: snapshot.manifest.counts.entry, backupResumed: false };
+      setBackupResult("driveRestore", { ...done, driveBackupOff: true });
     }
-    return { entries: snapshot.manifest.counts.entry, backupResumed: true };
+    return { entries: done.entries };
   } catch (error) {
-    if (controller.signal.aborted && !committed) throw cancelledError();
-    throw error;
+    const cancelled = error instanceof DriveBackupError && error.code === "cancelled";
+    const stopped = !committed && (cancelled || controller.signal.aborted);
+    const known = error instanceof DriveBackupError || error instanceof BackupIntegrityError;
+    // Only messages written for people are stored and shown. Others can hold file paths.
+    const message = known ? error.message : "Try again.";
+    setBackupResult(
+      "driveRestore",
+      stopped
+        ? { state: "stopped" }
+        : {
+            state: "failed",
+            at: Date.now(),
+            message,
+          }
+    );
+    throw stopped ? cancelledError() : error;
   } finally {
     restoreController = null;
     setDriveActivity({ kind: "idle" });

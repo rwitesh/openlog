@@ -13,6 +13,12 @@ import {
 
 import { SettingsGroup, SettingsRow, ToggleRow } from "@/modules/settings";
 import { hasLocalContentForImport, hasTimelineEntries } from "@/services/backup/import";
+import {
+  type BackupResult,
+  getBackupResult,
+  setBackupResult,
+  useBackupResult,
+} from "@/services/backup/utils/status";
 import { syncDriveBackupSchedule } from "@/services/googleDrive/background";
 import {
   cancelDriveBackup,
@@ -34,6 +40,7 @@ import {
 import {
   BackupIntegrityError,
   fromBase64,
+  SNAPSHOTS_TO_KEEP,
   WrongBackupSecretError,
 } from "@/services/googleDrive/format";
 import {
@@ -50,6 +57,7 @@ import {
   useDriveActivity,
   useDriveBackupConfig,
 } from "@/services/googleDrive/state";
+import { notifyBackupError, notifyBackupImportComplete } from "@/services/notifications";
 import { openPaywall } from "@/services/purchases/plusActions";
 import { usePlusStatus } from "@/services/purchases/purchases";
 import { Sheet, SheetActions, SheetTitle, ThemedText } from "@/shared/components";
@@ -99,12 +107,32 @@ type Flow =
       snapshot: DriveFile | null;
     };
 
-function formatDate(timestamp: number): string {
+export function formatDate(timestamp: number): string {
   return new Date(timestamp).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+}
+
+/** The subtitle of a restore row that does not run. */
+export function restoreSubtitle(result: BackupResult | undefined, fallback: string): string {
+  if (result?.state === "failed") return `Restore failed. ${result.message}`;
+  if (result?.state === "stopped") return "Stopped. Your timeline did not change.";
+  if (result?.state !== "done") return fallback;
+  const entries = `${result.entries.toLocaleString()} ${result.entries === 1 ? "entry" : "entries"}`;
+  return `Restored ${entries} · ${formatDate(result.at)}`;
+}
+
+/** Tells the person, before a restore, what happens to the timeline on this phone. */
+export function restoreWarning(replaces: boolean): string {
+  return replaces
+    ? "It replaces your current timeline and anything you add before it finishes. You can’t undo this."
+    : "It replaces anything you add before it finishes.";
 }
 
 function isCancelled(error: unknown): boolean {
   return error instanceof DriveBackupError && error.code === "cancelled";
+}
+
+function isBusy(error: unknown): error is DriveBackupError {
+  return error instanceof DriveBackupError && error.code === "busy";
 }
 
 function messageFor(error: unknown, fallback: string): string {
@@ -134,11 +162,17 @@ function activityText(activity: DriveActivity): string | null {
 }
 
 /** The Google Drive group of the Data & backup screen, with its setup and restore sheets. */
-export function DriveBackupSection() {
+export function DriveBackupSection({
+  isWatching,
+}: {
+  /** False when the person left the screen, so the result of a run needs a notification. */
+  isWatching: () => boolean;
+}) {
   const { theme } = useTheme();
   const { colors } = theme;
   const config = useDriveBackupConfig();
   const activity = useDriveActivity();
+  const restoreResult = useBackupResult("driveRestore");
   const [flow, setFlow] = useState<Flow>({ step: "idle" });
   // Which control waits for Google or for a new backup header.
   const [connecting, setConnecting] = useState<"setup" | "restore" | "encryption" | null>(null);
@@ -177,7 +211,10 @@ export function DriveBackupSection() {
         await runDriveBackup({ trigger: "manual" });
       } catch (error) {
         if (isCancelled(error)) return;
-        Alert.alert("Can’t back up", messageFor(error, "The backup did not finish. Try again."));
+        const message = messageFor(error, "Try again.");
+        // A run that started stores its error, and the row shows it.
+        if (isBusy(error)) Alert.alert("Can’t back up", message);
+        else if (!isWatching()) void notifyBackupError("Can’t back up", message);
       }
     };
     // Google Drive keeps a few backups, so an empty one can push a real one out.
@@ -187,7 +224,7 @@ export function DriveBackupSection() {
     }
     Alert.alert(
       "Your timeline is empty",
-      "OpenLog keeps the last 3 backups. An empty backup can replace one that has your entries.",
+      `OpenLog keeps the last ${SNAPSHOTS_TO_KEEP} backups. An empty backup can replace one that has your entries.`,
       [
         { text: "Cancel", style: "cancel" },
         { text: "Back up", onPress: () => void run() },
@@ -235,7 +272,7 @@ export function DriveBackupSection() {
       if (latest) {
         Alert.alert(
           "Backup found",
-          `This account has a backup from ${formatDate(latest.createdAt)}. Use it for new backups, or restore it?`,
+          `This account has a backup from ${formatDate(latest.createdAt)}. If you continue, new backups replace the old ones. OpenLog keeps the last ${SNAPSHOTS_TO_KEEP}.`,
           [
             cancel,
             {
@@ -418,40 +455,36 @@ export function DriveBackupSection() {
       listing.snapshots.find((item) => item.file.id === snapshot.id)?.createdAt ?? 0;
     const run = async () => {
       try {
-        const { entries, backupResumed } = await restoreFromDrive({
-          session,
-          listing,
-          snapshot,
-          dataKey,
-        });
+        const { entries } = await restoreFromDrive({ session, listing, snapshot, dataKey });
         await syncDriveBackupSchedule();
-        const restored = `${entries.toLocaleString()} ${entries === 1 ? "entry" : "entries"} restored.`;
-        Alert.alert(
-          "Restore complete",
-          !hasPlus
-            ? restored
-            : backupResumed
-              ? `${restored} OpenLog now backs up to this Google account.`
-              : `${restored} Drive backup is off. Turn it on to back up this device.`
-        );
+        if (!isWatching()) void notifyBackupImportComplete(entries);
       } catch (error) {
-        if (isCancelled(error)) {
-          Alert.alert("Restore stopped", "Your timeline did not change.");
+        if (isCancelled(error)) return;
+        if (isBusy(error)) {
+          Alert.alert("Can’t restore", error.message);
           return;
         }
         reportError("driveBackup:restore", error);
-        Alert.alert(
-          "Can’t restore",
-          `${messageFor(error, "The restore did not finish.")} Your timeline did not change.`
-        );
+        const result = getBackupResult("driveRestore");
+        if (result?.state === "failed" && !isWatching()) {
+          void notifyBackupError(
+            "Can’t restore",
+            `${result.message} Your timeline did not change.`
+          );
+        }
       }
     };
     const replaces = await hasLocalContentForImport();
+    const startsBackup =
+      hasPlus && !(config.enabled && config.backupId === listing.header.backupId);
     Alert.alert(
       "Restore this backup?",
-      replaces
-        ? `Backup from ${formatDate(createdAt)}.\n\nIt replaces your current timeline. You can’t undo this.`
-        : `Backup from ${formatDate(createdAt)}.`,
+      [
+        `Backup from ${formatDate(createdAt)}. ${restoreWarning(replaces)}`,
+        startsBackup ? "OpenLog then backs up to this Google account." : null,
+      ]
+        .filter(Boolean)
+        .join("\n\n"),
       [
         { text: "Cancel", style: "cancel" },
         { text: "Restore", style: replaces ? "destructive" : "default", onPress: () => void run() },
@@ -555,6 +588,7 @@ export function DriveBackupSection() {
   };
 
   const statusLine = (() => {
+    if (config.lastError) return `Backup failed. ${config.lastError.message}`;
     if (!config.lastBackup) return "No backup yet";
     return `Last backup ${formatDate(config.lastBackup.at)} · ${formatBytes(config.lastBackup.bytes)}`;
   })();
@@ -612,17 +646,13 @@ export function DriveBackupSection() {
               icon="cloud"
               title="Back up now"
               subtitle={activity.kind === "backup" && progress ? progress : statusLine}
+              subtitleIsError={activity.kind !== "backup" && config.lastError !== null}
               badge={backupBadge}
               showChevron={false}
               onPress={() => {
                 if (!running && !connecting) void backUpNow();
               }}
             />
-            {config.lastError ? (
-              <ThemedText style={[styles.caption, { color: colors.destructive }]}>
-                {`Last backup failed: ${config.lastError.message}`}
-              </ThemedText>
-            ) : null}
             <SettingsRow
               icon="user"
               title="Google account"
@@ -630,18 +660,48 @@ export function DriveBackupSection() {
               showChevron={!running && !connecting}
               onPress={() => void chooseAccount("switch", config.accountEmail)}
             />
+          </>
+        ) : null}
+        <SettingsRow
+          icon="rotate-ccw"
+          title="Restore from Google Drive"
+          subtitle={
+            activity.kind === "restore" && progress
+              ? progress
+              : connecting === "restore"
+                ? "Connecting to Google"
+                : restoreResult?.state === "done" && restoreResult.driveBackupOff && !config.enabled
+                  ? "Restored. Turn on Google Drive backup again."
+                  : restoreSubtitle(restoreResult, "Choose a backup")
+          }
+          subtitleIsError={restoreResult?.state === "failed" && connecting !== "restore"}
+          badge={restoreBadge}
+          showChevron={!running && !connecting}
+          onPress={() => {
+            if (running || connecting) return;
+            // The person saw the failure and tries again.
+            if (restoreResult?.state === "failed") setBackupResult("driveRestore", undefined);
+            void (config.enabled && config.accountEmail
+              ? startRestore(config.accountEmail)
+              : chooseAccount("restore", null));
+          }}
+        />
+        {backupOn ? (
+          <SettingsRow
+            icon="clock"
+            title="Automatic backup"
+            subtitle={AUTOMATIC_LABELS[config.automatic]}
+            onPress={() => setFlow({ step: "automatic" })}
+          />
+        ) : null}
+        {backupOn ? (
+          <>
             <ToggleRow
               label="Encrypt with a password"
               subtitle={connecting === "encryption" ? "Making a new backup" : undefined}
               value={config.encrypted}
               disabled={running || connecting !== null}
               onValueChange={(encrypt) => void changeEncryption(encrypt)}
-            />
-            <SettingsRow
-              icon="clock"
-              title="Automatic backup"
-              subtitle={AUTOMATIC_LABELS[config.automatic]}
-              onPress={() => setFlow({ step: "automatic" })}
             />
             <ToggleRow
               label="Back up on Wi-Fi only"
@@ -651,18 +711,6 @@ export function DriveBackupSection() {
             />
           </>
         ) : null}
-        <SettingsRow
-          icon="rotate-ccw"
-          title="Restore from Google Drive"
-          subtitle={activity.kind === "restore" && progress ? progress : "Choose a backup"}
-          badge={restoreBadge}
-          showChevron={!running && !connecting}
-          onPress={() =>
-            void (config.enabled && config.accountEmail
-              ? startRestore(config.accountEmail)
-              : chooseAccount("restore", null))
-          }
-        />
       </SettingsGroup>
 
       <Sheet
@@ -876,8 +924,8 @@ function SetupForm({
             autoComplete="new-password"
             onSubmit={() => void submit()}
           />
-          <ThemedText style={[typography.caption, { color: colors.destructive }]}>
-            If you lose the password and the recovery code, nobody can open the backup.
+          <ThemedText style={[typography.caption, { color: colors.textSecondary }]}>
+            Keep this password safe. You need it to restore the backup.
           </ThemedText>
         </>
       ) : (
@@ -902,7 +950,7 @@ function RecoveryCode({ code, onDone }: { code: string; onDone: () => void }) {
     <View style={styles.sheet}>
       <SheetTitle
         title="Save your recovery code"
-        body="If you forget the password, use this code. OpenLog shows it only once."
+        body="If you forget the password, this code opens the backup. OpenLog shows the code only once."
       />
       <View style={[styles.codeBox, { backgroundColor: colors.surfaceMuted }]}>
         <ThemedText
@@ -929,6 +977,9 @@ function RecoveryCode({ code, onDone }: { code: string; onDone: () => void }) {
           </ThemedText>
         </Pressable>
       </View>
+      <ThemedText style={[typography.caption, { color: colors.destructive }]}>
+        If you lose both the password and the recovery code, nobody can open the backup.
+      </ThemedText>
       <SheetActions primary={{ label: "I saved it", onPress: onDone }} />
     </View>
   );
@@ -1061,7 +1112,7 @@ function SnapshotPicker({
     <View style={styles.sheet}>
       <SheetTitle
         title="Choose a backup"
-        body={`Backups in ${accountEmail}. OpenLog keeps the last 3.`}
+        body={`Backups in ${accountEmail}. OpenLog keeps the last ${SNAPSHOTS_TO_KEEP}.`}
       />
       {listing.snapshots.map(({ file, createdAt }, index) => (
         <Pressable
@@ -1144,7 +1195,7 @@ function UnlockForm({
           accessibilityRole="button"
         >
           <ThemedText weight="medium" style={[typography.caption, { color: colors.accent }]}>
-            Lost the password? Start a new backup
+            Lost the password and the recovery code? Start a new backup
           </ThemedText>
         </Pressable>
       ) : null}

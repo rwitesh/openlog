@@ -20,6 +20,8 @@ interface SettingsRowProps {
   icon: SettingsRowIcon;
   title: string;
   subtitle: string;
+  /** Shows the subtitle in the error color. */
+  subtitleIsError?: boolean;
   badge?: ReactNode;
   onPress: () => void;
   onLongPress?: () => void;
@@ -54,6 +56,7 @@ export function SettingsRow({
   icon,
   title,
   subtitle,
+  subtitleIsError = false,
   badge,
   onPress,
   showChevron = true,
@@ -104,7 +107,13 @@ export function SettingsRow({
           <ThemedText weight="semibold" style={[styles.title, { color: colors.text }]}>
             {title}
           </ThemedText>
-          <ThemedText style={[styles.subtitle, { color: colors.textSecondary }]} numberOfLines={1}>
+          <ThemedText
+            style={[
+              styles.subtitle,
+              { color: subtitleIsError ? colors.destructive : colors.textSecondary },
+            ]}
+            numberOfLines={1}
+          >
             {subtitle}
           </ThemedText>
         </View>

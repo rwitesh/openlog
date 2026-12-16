@@ -2,7 +2,7 @@ import { useFocusEffect } from "@react-navigation/native";
 import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
 import { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Alert, Pressable, StyleSheet, View } from "react-native";
+import { ActivityIndicator, Alert, AppState, Pressable, StyleSheet, View } from "react-native";
 
 import { analytics } from "@/config/analytics";
 import { measureTimelineStorage, type TimelineStorage, useEntries } from "@/modules/entry";
@@ -19,6 +19,7 @@ import {
   cancelActiveImport,
   copyBackupToDirectory,
   exportBackupArchive,
+  getBackupResult,
   hasLocalContentForImport,
   type InspectBackupResult,
   importBackupArchive,
@@ -26,11 +27,14 @@ import {
   MissingBackupMediaError,
   pickBackupArchiveFile,
   pickBackupDestinationDirectory,
+  setBackupResult,
   setExportController,
   setImportController,
+  useBackupResult,
   useBackupStatus,
 } from "@/services/backup";
-import { getDriveConfig } from "@/services/googleDrive/state";
+import { SNAPSHOTS_TO_KEEP } from "@/services/googleDrive/format";
+import { getDriveConfig, useDriveActivity } from "@/services/googleDrive/state";
 import {
   dismissBackupProgressNotification,
   notifyBackupError,
@@ -42,10 +46,14 @@ import { ThemedText } from "@/shared/components/ThemedText";
 import { logDevWarning, reportError } from "@/shared/utils";
 import { formatBytes } from "@/shared/utils/appInfo";
 import { press, radius, space, typography, useTheme } from "@/theme";
-import { DriveBackupSection } from "./DriveBackupSection";
+import {
+  DriveBackupSection,
+  formatDate,
+  restoreSubtitle,
+  restoreWarning,
+} from "./DriveBackupSection";
 
-const IMPORT_FAILURE_MESSAGE =
-  "Your timeline did not change. Check the file and your storage, then try again.";
+const IMPORT_FAILURE_MESSAGE = "Check the file, then try again.";
 
 const STORAGE_PARTS: { key: keyof TimelineStorage; label: string }[] = [
   { key: "photo", label: "Photos" },
@@ -73,13 +81,32 @@ function useTimelineStorage(busy: boolean): {
   return { usage, refresh };
 }
 
+// A run outlives the screen that started it, so this is not state of one screen.
+let screenFocused = false;
+
+/** True while the person can see a result in its row. Otherwise, it needs a notification. */
+function isWatching(): boolean {
+  return screenFocused && AppState.currentState === "active";
+}
+
 /** Data & backup category screen: Google Drive backup, local backup, and storage. */
 export function DataBackupSettingsScreen() {
   const { theme } = useTheme();
   const { colors } = theme;
   const { clearAll } = useEntries();
   const { isExporting, isImporting } = useBackupStatus();
-  const storage = useTimelineStorage(isImporting);
+  const driveRestoring = useDriveActivity().kind === "restore";
+  const backupResult = useBackupResult("localBackup");
+  const restoreResult = useBackupResult("localRestore");
+  const storage = useTimelineStorage(isImporting || driveRestoring);
+  useFocusEffect(
+    useCallback(() => {
+      screenFocused = true;
+      return () => {
+        screenFocused = false;
+      };
+    }, [])
+  );
 
   const handleExport = async () => {
     if (isExporting || isImporting) return;
@@ -97,6 +124,8 @@ export function DataBackupSettingsScreen() {
 
     const controller = new AbortController();
     setExportController(controller);
+    const previous = getBackupResult("localBackup");
+    setBackupResult("localBackup", { state: "running", at: Date.now() });
 
     void notifyBackupProgress("Saving the backup", "Preparing the backup");
 
@@ -114,7 +143,7 @@ export function DataBackupSettingsScreen() {
         },
       });
 
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted) throw new Error("Backup cancelled");
 
       if (targetDir) {
         try {
@@ -159,15 +188,17 @@ export function DataBackupSettingsScreen() {
         byte_size: result.byteSize,
       });
 
-      void notifyBackupExportComplete(entryCount, result.byteSize);
-
-      Alert.alert(
-        "Backup saved",
-        `${entryCount.toLocaleString()} ${entryCount === 1 ? "entry" : "entries"} saved.`,
-        [{ text: "Done" }]
-      );
+      setBackupResult("localBackup", {
+        state: "done",
+        at: Date.now(),
+        entries: entryCount,
+        bytes: result.byteSize,
+      });
+      if (isWatching()) void dismissBackupProgressNotification();
+      else void notifyBackupExportComplete(entryCount, result.byteSize);
     } catch (error) {
       if (controller.signal.aborted) {
+        setBackupResult("localBackup", previous);
         void dismissBackupProgressNotification();
         return;
       }
@@ -175,9 +206,12 @@ export function DataBackupSettingsScreen() {
       // The export already reported the missing media.
       if (!missingMedia) reportError("backup:export", error);
       analytics.capture("backup_export_failed");
-      const message = missingMedia ? error.message : "Check your storage, then try again.";
-      void notifyBackupError("Can’t back up", message);
-      Alert.alert("Can’t back up", message);
+      const message = missingMedia
+        ? "An attached file is missing."
+        : "Check your storage, then try again.";
+      setBackupResult("localBackup", { state: "failed", at: Date.now(), message });
+      if (isWatching()) void dismissBackupProgressNotification();
+      else void notifyBackupError("Can’t back up", message);
     } finally {
       setExportController(null);
     }
@@ -196,6 +230,7 @@ export function DataBackupSettingsScreen() {
   ) => {
     const controller = new AbortController();
     setImportController(controller);
+    setBackupResult("localRestore", { state: "running", at: Date.now() });
 
     void notifyBackupProgress("Restoring the backup", "Reading the backup");
 
@@ -230,21 +265,16 @@ export function DataBackupSettingsScreen() {
         byte_size: byteSize ?? null,
       });
 
-      void dismissBackupProgressNotification();
-      void notifyBackupImportComplete(importedCount);
-
-      Alert.alert(
-        "Restore complete",
-        `${importedCount.toLocaleString()} ${importedCount === 1 ? "entry" : "entries"} restored.`,
-        [{ text: "Done" }]
-      );
+      setBackupResult("localRestore", { state: "done", at: Date.now(), entries: importedCount });
+      if (isWatching()) void dismissBackupProgressNotification();
+      else void notifyBackupImportComplete(importedCount);
     } catch (error) {
       if (controller.signal.aborted) {
         analytics.capture("backup_import_cancelled", {
           byte_size: expectedArchiveBytes ?? null,
         });
+        setBackupResult("localRestore", { state: "stopped" });
         void dismissBackupProgressNotification();
-        Alert.alert("Restore stopped", "Your timeline did not change.");
         return;
       }
       reportError("backup:import", error);
@@ -261,8 +291,9 @@ export function DataBackupSettingsScreen() {
         byte_size: byteSize ?? null,
       });
       const message = IMPORT_FAILURE_MESSAGE;
-      void notifyBackupError("Can’t restore", message);
-      Alert.alert("Can’t restore", message);
+      setBackupResult("localRestore", { state: "failed", at: Date.now(), message });
+      if (isWatching()) void dismissBackupProgressNotification();
+      else void notifyBackupError("Can’t restore", `${message} Your timeline did not change.`);
     } finally {
       setImportController(null);
       try {
@@ -277,7 +308,9 @@ export function DataBackupSettingsScreen() {
   };
 
   const handleImport = async () => {
-    if (isImporting || isExporting) return;
+    if (isImporting || isExporting || driveRestoring) return;
+    // The person saw the failure and tries again.
+    if (restoreResult?.state === "failed") setBackupResult("localRestore", undefined);
 
     let fileUri: string | null = null;
     try {
@@ -302,10 +335,7 @@ export function DataBackupSettingsScreen() {
         // ignore
       }
       analytics.capture("backup_inspect_failed", { byte_size: byteSize ?? null });
-      Alert.alert(
-        "Can’t open the backup",
-        "This file is damaged or incomplete. Choose another backup file."
-      );
+      Alert.alert("Can’t open the backup", "Choose another backup file.");
       try {
         new File(fileUri).delete();
       } catch {
@@ -330,9 +360,7 @@ export function DataBackupSettingsScreen() {
     const alreadyHasContent = await hasLocalContentForImport();
     Alert.alert(
       "Restore this backup?",
-      alreadyHasContent
-        ? `${entryLabel} from ${dateStr}.\n\nIt replaces your current timeline. You can’t undo this.`
-        : `${entryLabel} from ${dateStr}.`,
+      `${entryLabel} from ${dateStr}. ${restoreWarning(alreadyHasContent)}`,
       [
         { text: "Cancel", style: "cancel", onPress: cancelImport },
         {
@@ -354,7 +382,7 @@ export function DataBackupSettingsScreen() {
       "Delete timeline data?",
       `This deletes all entries, tags, photos, videos, voice notes, and files on this phone. You can’t undo this.\n\n${
         getDriveConfig().enabled
-          ? "Your backups stay, but OpenLog keeps only the last 3 on Google Drive. New backups replace the old ones."
+          ? `Your backups stay, but OpenLog keeps only the last ${SNAPSHOTS_TO_KEEP} on Google Drive. New backups replace the old ones.`
           : "Your backups stay."
       }`,
       "Delete",
@@ -366,15 +394,22 @@ export function DataBackupSettingsScreen() {
 
   return (
     <SettingsScreenScroll>
-      <DriveBackupSection />
+      <DriveBackupSection isWatching={isWatching} />
 
       <SettingsGroup label="LOCAL BACKUP">
         <SettingsRow
           icon="upload"
           title="Save a local backup"
           subtitle={
-            isExporting ? "Saving the backup" : "Saves a backup file to a folder you choose"
+            isExporting
+              ? "Saving the backup"
+              : backupResult?.state === "done"
+                ? `Last backup ${formatDate(backupResult.at)} · ${formatBytes(backupResult.bytes ?? 0)}`
+                : backupResult?.state === "failed"
+                  ? `Backup failed. ${backupResult.message}`
+                  : "Saves a backup file to a folder you choose"
           }
+          subtitleIsError={!isExporting && backupResult?.state === "failed"}
           badge={
             isExporting ? (
               <View style={styles.inFlightRow}>
@@ -404,7 +439,12 @@ export function DataBackupSettingsScreen() {
         <SettingsRow
           icon="download"
           title="Restore a local backup"
-          subtitle={isImporting ? "Restoring the backup" : "Opens a backup file"}
+          subtitle={
+            isImporting
+              ? "Restoring the backup"
+              : restoreSubtitle(restoreResult, "Opens a backup file")
+          }
+          subtitleIsError={!isImporting && restoreResult?.state === "failed"}
           badge={
             isImporting ? (
               <View style={styles.inFlightRow}>
@@ -425,7 +465,7 @@ export function DataBackupSettingsScreen() {
               </View>
             ) : undefined
           }
-          showChevron={!isImporting}
+          showChevron={!isImporting && !driveRestoring}
           onPress={() => {
             if (!isImporting) void handleImport();
           }}

@@ -125,17 +125,38 @@ export async function sendLocalNotification(
 
 const BACKUP_NOTIFICATION_ID = "openlog-backup-progress";
 
+let backupNotificationQueue: Promise<void> = Promise.resolve();
+let latestBackupNotification = 0;
+
+/**
+ * All backup notifications share one ID, so they run in order and only the latest counts.
+ * Otherwise a slow progress update could bring the notification back after the work ended.
+ */
+function updateBackupNotification(
+  update: (Notifications: NotificationsModule) => Promise<unknown>
+): Promise<void> {
+  const Notifications = getNotifications();
+  if (!Notifications) return Promise.resolve();
+  latestBackupNotification += 1;
+  const turn = latestBackupNotification;
+  backupNotificationQueue = backupNotificationQueue.then(async () => {
+    if (turn !== latestBackupNotification) return;
+    try {
+      await ensureBackupChannels(Notifications);
+      await update(Notifications);
+    } catch (error) {
+      logDevWarning("notifications:backup", error);
+    }
+  });
+  return backupNotificationQueue;
+}
+
 /**
  * Shows or updates an ongoing notification in the notification bar while backup/import is in progress.
  */
-export async function notifyBackupProgress(title: string, body: string): Promise<void> {
-  const Notifications = getNotifications();
-  if (!Notifications) return;
-
-  await ensureBackupChannels(Notifications);
-
-  try {
-    await Notifications.scheduleNotificationAsync({
+export function notifyBackupProgress(title: string, body: string): Promise<void> {
+  return updateBackupNotification((Notifications) =>
+    Notifications.scheduleNotificationAsync({
       identifier: BACKUP_NOTIFICATION_ID,
       content: {
         title,
@@ -145,93 +166,22 @@ export async function notifyBackupProgress(title: string, body: string): Promise
         autoDismiss: false,
       },
       trigger: Platform.OS === "android" ? { channelId: "backup-progress" } : null,
-    });
-  } catch (error) {
-    logDevWarning("notifications:notifyBackupProgress", error);
-  }
+    })
+  );
 }
 
 /**
  * Dismisses the ongoing backup/import notification (e.g. on cancellation).
  */
-export async function dismissBackupProgressNotification(): Promise<void> {
-  const Notifications = getNotifications();
-  if (!Notifications) return;
-
-  try {
-    await Notifications.dismissNotificationAsync(BACKUP_NOTIFICATION_ID);
-  } catch (error) {
-    logDevWarning("notifications:dismissBackupProgress", error);
-  }
+export function dismissBackupProgressNotification(): Promise<void> {
+  return updateBackupNotification((Notifications) =>
+    Notifications.dismissNotificationAsync(BACKUP_NOTIFICATION_ID)
+  );
 }
 
-/**
- * Notifies the user when an archive export has completed packing and saving.
- */
-export async function notifyBackupExportComplete(
-  entryCount: number,
-  byteSize?: number
-): Promise<void> {
-  const Notifications = getNotifications();
-  if (!Notifications) return;
-
-  await ensureBackupChannels(Notifications);
-
-  const sizeText = byteSize ? ` (${formatBytes(byteSize)})` : "";
-  try {
-    await Notifications.scheduleNotificationAsync({
-      identifier: BACKUP_NOTIFICATION_ID,
-      content: {
-        title: "Backup saved",
-        body: `${entryCount.toLocaleString()} ${entryCount === 1 ? "entry" : "entries"}${sizeText}.`,
-        sound: true,
-        sticky: false,
-        autoDismiss: true,
-      },
-      trigger: Platform.OS === "android" ? { channelId: "backup" } : null,
-    });
-  } catch (error) {
-    logDevWarning("notifications:notifyBackupExportComplete", error);
-  }
-}
-
-/**
- * Notifies the user when an archive import has completed.
- */
-export async function notifyBackupImportComplete(importedCount: number): Promise<void> {
-  const Notifications = getNotifications();
-  if (!Notifications) return;
-
-  await ensureBackupChannels(Notifications);
-
-  try {
-    await Notifications.scheduleNotificationAsync({
-      identifier: BACKUP_NOTIFICATION_ID,
-      content: {
-        title: "Restore complete",
-        body: `${importedCount.toLocaleString()} ${importedCount === 1 ? "entry" : "entries"} restored.`,
-        sound: true,
-        sticky: false,
-        autoDismiss: true,
-      },
-      trigger: Platform.OS === "android" ? { channelId: "backup" } : null,
-    });
-  } catch (error) {
-    logDevWarning("notifications:notifyBackupImportComplete", error);
-  }
-}
-
-/**
- * Notifies the user when an archive export or import operation fails.
- */
-export async function notifyBackupError(title: string, body: string): Promise<void> {
-  const Notifications = getNotifications();
-  if (!Notifications) return;
-
-  await ensureBackupChannels(Notifications);
-
-  try {
-    await Notifications.scheduleNotificationAsync({
+function notifyBackupEnd(title: string, body: string): Promise<void> {
+  return updateBackupNotification((Notifications) =>
+    Notifications.scheduleNotificationAsync({
       identifier: BACKUP_NOTIFICATION_ID,
       content: {
         title,
@@ -241,8 +191,34 @@ export async function notifyBackupError(title: string, body: string): Promise<vo
         autoDismiss: true,
       },
       trigger: Platform.OS === "android" ? { channelId: "backup" } : null,
-    });
-  } catch (error) {
-    logDevWarning("notifications:notifyBackupError", error);
-  }
+    })
+  );
+}
+
+/**
+ * Notifies the user when an archive export has completed packing and saving.
+ */
+export function notifyBackupExportComplete(entryCount: number, byteSize?: number): Promise<void> {
+  const sizeText = byteSize ? ` (${formatBytes(byteSize)})` : "";
+  return notifyBackupEnd(
+    "Backup saved",
+    `${entryCount.toLocaleString()} ${entryCount === 1 ? "entry" : "entries"}${sizeText}.`
+  );
+}
+
+/**
+ * Notifies the user when an archive import has completed.
+ */
+export function notifyBackupImportComplete(importedCount: number): Promise<void> {
+  return notifyBackupEnd(
+    "Restore complete",
+    `${importedCount.toLocaleString()} ${importedCount === 1 ? "entry" : "entries"} restored.`
+  );
+}
+
+/**
+ * Notifies the user when an archive export or import operation fails.
+ */
+export function notifyBackupError(title: string, body: string): Promise<void> {
+  return notifyBackupEnd(title, body);
 }
