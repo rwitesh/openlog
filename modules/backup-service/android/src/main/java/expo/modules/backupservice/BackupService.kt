@@ -15,6 +15,7 @@ import com.facebook.react.bridge.Arguments
 import com.facebook.react.jstasks.HeadlessJsTaskConfig
 import expo.modules.kotlin.records.Field
 import expo.modules.kotlin.records.Record
+import expo.modules.kotlin.types.OptimizedRecord
 
 private const val TAG = "BackupService"
 private const val TASK_KEY = "BackupService"
@@ -22,6 +23,8 @@ private const val CHANNEL_ID = "backup-progress"
 private const val NOTIFICATION_ID = 0x0D53
 private const val ACTION_STOP = "expo.modules.backupservice.STOP"
 
+// Without this annotation, Expo reads the record with kotlin-reflect, which fails after R8 optimization.
+@OptimizedRecord
 class BackupProgress : Record {
   @Field val title: String = ""
   @Field val text: String = ""

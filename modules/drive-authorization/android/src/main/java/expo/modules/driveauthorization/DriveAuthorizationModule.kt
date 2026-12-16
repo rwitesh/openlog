@@ -15,11 +15,14 @@ import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import expo.modules.kotlin.records.Field
 import expo.modules.kotlin.records.Record
+import expo.modules.kotlin.types.OptimizedRecord
 
 private const val REQUEST_CODE = 0x0D51
 private const val CHOOSE_ACCOUNT_REQUEST_CODE = 0x0D52
 private const val GOOGLE_ACCOUNT_TYPE = "com.google"
 
+// Without this annotation, Expo reads the record with kotlin-reflect, which fails after R8 optimization.
+@OptimizedRecord
 class AuthorizeOptions : Record {
   @Field val scopes: List<String> = emptyList()
   @Field val accountEmail: String? = null
