@@ -46,6 +46,7 @@ import {
   SNAPSHOT_PREFIX,
   type SnapshotMedia,
   sealBytes,
+  snapshotBytes,
   snapshotObjectName,
   toBase64,
   toHex,
@@ -335,6 +336,7 @@ async function backUp(input: {
   }
   cache.snapshotMedia[snapshotName] = snapshot.media.map((item) => item.object);
   writeDriveCache(cache);
+  const bytes = snapshotBytes({ remote, snapshotName, media: snapshot.media });
 
   // The backup is complete now. A failed cleanup must not report it as failed: the next run
   // deletes what is left.
@@ -342,11 +344,9 @@ async function backUp(input: {
     // A new list sees snapshots that another device uploaded during this run.
     remote = await listAppFiles(session);
     await removeOldFiles({ session, keys, remote, cache });
-    remote = await listAppFiles(session);
   } catch (error) {
     if (!session.signal?.aborted) reportError("driveBackup:cleanup", error);
   }
-  const bytes = remote.reduce((sum, file) => sum + Number(file.size ?? 0), 0);
   return { at: createdAt, bytes, entries: snapshot.manifest.counts.entry };
 }
 

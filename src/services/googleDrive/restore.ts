@@ -34,6 +34,7 @@ import {
   parseSnapshot,
   parseSnapshotCreatedAt,
   planSnapshotRetention,
+  snapshotBytes,
   toBase64,
   unlockDataKey,
 } from "./format";
@@ -323,7 +324,11 @@ export async function restoreFromDrive(input: {
         // time. A snapshot older than the interval makes the next automatic run due at once.
         lastBackup: {
           at: parseSnapshotCreatedAt(input.snapshot.name) ?? 0,
-          bytes: listing.files.reduce((sum, file) => sum + Number(file.size ?? 0), 0),
+          bytes: snapshotBytes({
+            remote: listing.files,
+            snapshotName: input.snapshot.name,
+            media: snapshot.media,
+          }),
           entries: done.entries,
         },
         lastError: null,

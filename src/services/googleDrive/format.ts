@@ -685,6 +685,22 @@ export function planMediaUploads(input: {
   });
 }
 
+/**
+ * The size on Drive of one snapshot and the media it uses. Other files can stay on Drive for a
+ * while after no snapshot uses them, so the total of all files is not the size of a backup.
+ */
+export function snapshotBytes(input: {
+  remote: readonly { name: string; size?: string }[];
+  snapshotName: string;
+  media: readonly SnapshotMedia[];
+}): number {
+  const sizes = new Map(input.remote.map((file) => [file.name, Number(file.size ?? 0)]));
+  const names = new Set([input.snapshotName, ...input.media.map((item) => item.object)]);
+  let bytes = 0;
+  for (const name of names) bytes += sizes.get(name) ?? 0;
+  return bytes;
+}
+
 function snapshotTime(object: RemoteObject): number {
   const created = object.createdTime ? Date.parse(object.createdTime) : Number.NaN;
   return Number.isNaN(created) ? (parseSnapshotCreatedAt(object.name) ?? 0) : created;

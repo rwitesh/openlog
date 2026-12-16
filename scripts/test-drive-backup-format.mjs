@@ -21,6 +21,7 @@ import {
   planSnapshotRetention,
   SEALED_PREFIX_BYTES,
   sealBytes,
+  snapshotBytes,
   snapshotObjectName,
   toBase64,
   unlockDataKey,
@@ -309,6 +310,26 @@ test("only media that Drive does not hold is uploaded, and a changed hash upload
   assert.deepEqual(planMediaUploads({ media: [a, b], remote }), [b]);
   assert.deepEqual(planMediaUploads({ media: [changedA], remote }), [changedA]);
   assert.deepEqual(planMediaUploads({ media: [b, b], remote: [] }), [b]);
+});
+
+test("the size of a backup leaves out files that it does not use", () => {
+  const media = ["photo", "photo", "voice"].map((name) => ({
+    name,
+    sha256: "1".repeat(64),
+    size: 1,
+    object: `media-${name}`,
+  }));
+  const remote = [
+    { name: "header", size: "1" },
+    { name: "snapshot-old", size: "20" },
+    { name: "snapshot-new", size: "30" },
+    { name: "media-photo", size: "400" },
+    { name: "media-voice", size: "5000" },
+    { name: "media-deleted-video", size: "600000" },
+  ];
+
+  assert.equal(snapshotBytes({ remote, snapshotName: "snapshot-new", media }), 5430);
+  assert.equal(snapshotBytes({ remote, snapshotName: "snapshot-new", media: [] }), 30);
 });
 
 test("retention keeps the newest three snapshots", () => {
