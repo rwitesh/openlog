@@ -33,14 +33,13 @@ import {
   useBackupResult,
   useBackupStatus,
 } from "@/services/backup";
+import { startBackupService } from "@/services/backup/service";
 import { SNAPSHOTS_TO_KEEP } from "@/services/googleDrive/format";
 import { getDriveConfig, useDriveActivity } from "@/services/googleDrive/state";
 import {
-  dismissBackupProgressNotification,
   notifyBackupError,
   notifyBackupExportComplete,
   notifyBackupImportComplete,
-  notifyBackupProgress,
 } from "@/services/notifications";
 import { ThemedText } from "@/shared/components/ThemedText";
 import { logDevWarning, reportError } from "@/shared/utils";
@@ -127,19 +126,25 @@ export function DataBackupSettingsScreen() {
     const previous = getBackupResult("localBackup");
     setBackupResult("localBackup", { state: "running", at: Date.now() });
 
-    void notifyBackupProgress("Saving the backup", "Preparing the backup");
+    const service = startBackupService({
+      title: "Local backup",
+      onStop: cancelActiveBackup,
+      progress: { text: "Preparing the backup" },
+    });
 
     try {
       const result = await exportBackupArchive({
         signal: controller.signal,
         onProgress: (processed, total, phase) => {
-          const isEntriesPhase = phase === "entries";
-          const step = isEntriesPhase ? 1 : 10;
-          if (processed % step !== 0 && processed !== total) return;
-          const body = isEntriesPhase
-            ? "Saving your entries"
-            : `Saving files (${processed.toLocaleString()} of ${total.toLocaleString()})`;
-          void notifyBackupProgress("Saving the backup", body);
+          service.update(
+            phase === "entries"
+              ? { text: "Saving your entries" }
+              : {
+                  text: `Saving files (${processed.toLocaleString()} of ${total.toLocaleString()})`,
+                  done: processed,
+                  total,
+                }
+          );
         },
       });
 
@@ -194,12 +199,10 @@ export function DataBackupSettingsScreen() {
         entries: entryCount,
         bytes: result.byteSize,
       });
-      if (isWatching()) void dismissBackupProgressNotification();
-      else void notifyBackupExportComplete(entryCount, result.byteSize);
+      if (!isWatching()) void notifyBackupExportComplete(entryCount, result.byteSize);
     } catch (error) {
       if (controller.signal.aborted) {
         setBackupResult("localBackup", previous);
-        void dismissBackupProgressNotification();
         return;
       }
       const missingMedia = error instanceof MissingBackupMediaError;
@@ -210,16 +213,11 @@ export function DataBackupSettingsScreen() {
         ? "An attached file is missing."
         : "Check your storage, then try again.";
       setBackupResult("localBackup", { state: "failed", at: Date.now(), message });
-      if (isWatching()) void dismissBackupProgressNotification();
-      else void notifyBackupError("Can’t back up", message);
+      if (!isWatching()) void notifyBackupError("Can’t back up", message);
     } finally {
       setExportController(null);
+      service.end();
     }
-  };
-
-  const handleCancelExport = () => {
-    cancelActiveBackup();
-    void dismissBackupProgressNotification();
   };
 
   const executeImport = async (
@@ -232,7 +230,11 @@ export function DataBackupSettingsScreen() {
     setImportController(controller);
     setBackupResult("localRestore", { state: "running", at: Date.now() });
 
-    void notifyBackupProgress("Restoring the backup", "Reading the backup");
+    const service = startBackupService({
+      title: "Local restore",
+      onStop: cancelActiveImport,
+      progress: { text: "Reading the backup" },
+    });
 
     try {
       let lastPercent = -1;
@@ -242,7 +244,11 @@ export function DataBackupSettingsScreen() {
           const percent = totalBytes > 0 ? Math.floor((processedBytes / totalBytes) * 100) : 100;
           if (percent === lastPercent) return;
           lastPercent = percent;
-          void notifyBackupProgress("Restoring the backup", `Reading the backup (${percent}%)`);
+          service.update(
+            percent < 100
+              ? { text: `Reading the backup (${percent}%)`, done: percent, total: 100 }
+              : { text: "Restoring your timeline", canStop: false }
+          );
         },
         counts,
         uncompressedBytes,
@@ -266,15 +272,13 @@ export function DataBackupSettingsScreen() {
       });
 
       setBackupResult("localRestore", { state: "done", at: Date.now(), entries: importedCount });
-      if (isWatching()) void dismissBackupProgressNotification();
-      else void notifyBackupImportComplete(importedCount);
+      if (!isWatching()) void notifyBackupImportComplete(importedCount);
     } catch (error) {
       if (controller.signal.aborted) {
         analytics.capture("backup_import_cancelled", {
           byte_size: expectedArchiveBytes ?? null,
         });
         setBackupResult("localRestore", { state: "stopped" });
-        void dismissBackupProgressNotification();
         return;
       }
       reportError("backup:import", error);
@@ -292,10 +296,11 @@ export function DataBackupSettingsScreen() {
       });
       const message = IMPORT_FAILURE_MESSAGE;
       setBackupResult("localRestore", { state: "failed", at: Date.now(), message });
-      if (isWatching()) void dismissBackupProgressNotification();
-      else void notifyBackupError("Can’t restore", `${message} Your timeline did not change.`);
+      if (!isWatching())
+        void notifyBackupError("Can’t restore", `${message} Your timeline did not change.`);
     } finally {
       setImportController(null);
+      service.end();
       try {
         const tempFile = new File(fileUri);
         if (tempFile.exists && tempFile.uri.includes(Paths.cache.uri)) {
@@ -372,11 +377,6 @@ export function DataBackupSettingsScreen() {
     );
   };
 
-  const handleCancelImport = () => {
-    cancelActiveImport();
-    void dismissBackupProgressNotification();
-  };
-
   const confirmDeleteTimeline = () =>
     confirmDestructive(
       "Delete timeline data?",
@@ -415,7 +415,7 @@ export function DataBackupSettingsScreen() {
               <View style={styles.inFlightRow}>
                 <ActivityIndicator size="small" color={colors.marker} />
                 <Pressable
-                  onPress={handleCancelExport}
+                  onPress={cancelActiveBackup}
                   hitSlop={8}
                   style={({ pressed }) => [styles.cancelBtn, pressed && press]}
                   accessibilityRole="button"
@@ -450,7 +450,7 @@ export function DataBackupSettingsScreen() {
               <View style={styles.inFlightRow}>
                 <ActivityIndicator size="small" color={colors.marker} />
                 <Pressable
-                  onPress={handleCancelImport}
+                  onPress={cancelActiveImport}
                   hitSlop={8}
                   style={({ pressed }) => [styles.cancelBtn, pressed && press]}
                   accessibilityRole="button"

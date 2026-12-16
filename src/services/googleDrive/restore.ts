@@ -37,6 +37,7 @@ import {
   toBase64,
   unlockDataKey,
 } from "./format";
+import { showDriveRun } from "./progress";
 import {
   getDriveActivity,
   getDriveConfig,
@@ -203,6 +204,7 @@ export async function restoreFromDrive(input: {
   const staging = new Directory(Paths.cache, `openlog-drive-restore-${Date.now()}`);
   setDriveActivity({ kind: "restore", phase: "preparing", done: 0, total: 0 });
   setBackupResult("driveRestore", { state: "running", at: Date.now() });
+  const endRun = showDriveRun({ title: "Google Drive restore", onStop: cancelDriveRestore });
   let committed = false;
   try {
     const snapshot = await readSnapshot({ session, file: input.snapshot, keys });
@@ -351,6 +353,7 @@ export async function restoreFromDrive(input: {
   } finally {
     restoreController = null;
     setDriveActivity({ kind: "idle" });
+    endRun();
     if (staging.exists) {
       try {
         staging.delete();

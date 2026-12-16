@@ -52,6 +52,7 @@ import {
   utf8,
   WrongBackupSecretError,
 } from "./format";
+import { showDriveRun } from "./progress";
 import {
   type DriveBackupListing,
   findDriveBackup,
@@ -150,6 +151,11 @@ export async function runDriveBackup({ trigger }: { trigger: BackupTrigger }): P
   const controller = new AbortController();
   activeController = controller;
   setDriveActivity({ kind: "backup", phase: "preparing", done: 0, total: 0 });
+  // An automatic run is already an Android job. Only a run that the person started needs this.
+  const endRun =
+    trigger === "manual"
+      ? showDriveRun({ title: "Google Drive backup", onStop: cancelDriveBackup })
+      : null;
   const run = runBackup({ trigger, controller });
   activeRun = run;
   try {
@@ -158,6 +164,7 @@ export async function runDriveBackup({ trigger }: { trigger: BackupTrigger }): P
     if (activeRun === run) activeRun = null;
     if (activeController === controller) activeController = null;
     setDriveActivity({ kind: "idle" });
+    endRun?.();
   }
 }
 

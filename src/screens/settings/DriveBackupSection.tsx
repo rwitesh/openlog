@@ -43,6 +43,7 @@ import {
   SNAPSHOTS_TO_KEEP,
   WrongBackupSecretError,
 } from "@/services/googleDrive/format";
+import { driveActivityText } from "@/services/googleDrive/progress";
 import {
   cancelDriveRestore,
   type DriveBackupListing,
@@ -51,7 +52,6 @@ import {
 } from "@/services/googleDrive/restore";
 import {
   type AutomaticBackup,
-  type DriveActivity,
   loadDataKey,
   updateDriveConfig,
   useDriveActivity,
@@ -142,25 +142,6 @@ function messageFor(error: unknown, fallback: string): string {
   return fallback;
 }
 
-function activityText(activity: DriveActivity): string | null {
-  if (activity.kind === "backup") {
-    if (activity.phase === "checking")
-      return `Checking files (${activity.done} of ${activity.total})`;
-    if (activity.phase === "uploading")
-      return `Uploading files (${activity.done} of ${activity.total})`;
-    if (activity.phase === "finishing") return "Saving the backup";
-    return "Preparing the backup";
-  }
-  if (activity.kind === "restore") {
-    if (activity.phase === "downloading") {
-      return `Downloading files (${activity.done} of ${activity.total})`;
-    }
-    if (activity.phase === "restoring") return "Restoring your timeline";
-    return "Reading the backup";
-  }
-  return null;
-}
-
 /** The Google Drive group of the Data & backup screen, with its setup and restore sheets. */
 export function DriveBackupSection({
   isWatching,
@@ -185,7 +166,7 @@ export function DriveBackupSection({
   const backupOn = config.enabled && !lapsed;
   const availability = getDriveBackupAvailability();
   const running = activity.kind !== "idle";
-  const progress = activityText(activity);
+  const progress = driveActivityText(activity);
 
   if (availability !== "available") {
     return (

@@ -36,10 +36,10 @@ function getNotifications(): NotificationsModule | null {
   return cachedModule;
 }
 
-let channelsConfigured = false;
+let channelConfigured = false;
 
-async function ensureBackupChannels(Notifications: NotificationsModule): Promise<void> {
-  if (Platform.OS !== "android" || channelsConfigured) {
+async function ensureBackupChannel(Notifications: NotificationsModule): Promise<void> {
+  if (Platform.OS !== "android" || channelConfigured) {
     return;
   }
 
@@ -50,15 +50,9 @@ async function ensureBackupChannels(Notifications: NotificationsModule): Promise
       vibrationPattern: [0, 250, 250, 250],
       lightColor: "#8B5CF6",
     });
-    await Notifications.setNotificationChannelAsync("backup-progress", {
-      name: "Backup & restore progress",
-      importance: Notifications.AndroidImportance.LOW,
-      enableVibrate: false,
-      sound: null,
-    });
-    channelsConfigured = true;
+    channelConfigured = true;
   } catch (error) {
-    logDevWarning("notifications:ensureBackupChannels", error);
+    logDevWarning("notifications:ensureBackupChannel", error);
   }
 }
 
@@ -85,7 +79,7 @@ export async function requestNotificationPermission(): Promise<boolean> {
     }
 
     if (Platform.OS === "android") {
-      await ensureBackupChannels(Notifications);
+      await ensureBackupChannel(Notifications);
     }
 
     return finalStatus === "granted";
@@ -123,76 +117,24 @@ export async function sendLocalNotification(
   }
 }
 
-const BACKUP_NOTIFICATION_ID = "openlog-backup-progress";
+/** One ID, so the result of a run replaces the result of the run before it. */
+const BACKUP_RESULT_ID = "openlog-backup-result";
 
-let backupNotificationQueue: Promise<void> = Promise.resolve();
-let latestBackupNotification = 0;
-
-/**
- * All backup notifications share one ID, so they run in order and only the latest counts.
- * Otherwise a slow progress update could bring the notification back after the work ended.
- */
-function updateBackupNotification(
-  update: (Notifications: NotificationsModule) => Promise<unknown>
-): Promise<void> {
+async function notifyBackupEnd(title: string, body: string): Promise<void> {
   const Notifications = getNotifications();
-  if (!Notifications) return Promise.resolve();
-  latestBackupNotification += 1;
-  const turn = latestBackupNotification;
-  backupNotificationQueue = backupNotificationQueue.then(async () => {
-    if (turn !== latestBackupNotification) return;
-    try {
-      await ensureBackupChannels(Notifications);
-      await update(Notifications);
-    } catch (error) {
-      logDevWarning("notifications:backup", error);
-    }
-  });
-  return backupNotificationQueue;
-}
+  if (!Notifications) return;
 
-/**
- * Shows or updates an ongoing notification in the notification bar while backup/import is in progress.
- */
-export function notifyBackupProgress(title: string, body: string): Promise<void> {
-  return updateBackupNotification((Notifications) =>
-    Notifications.scheduleNotificationAsync({
-      identifier: BACKUP_NOTIFICATION_ID,
-      content: {
-        title,
-        body,
-        sound: false,
-        sticky: true,
-        autoDismiss: false,
-      },
-      trigger: Platform.OS === "android" ? { channelId: "backup-progress" } : null,
-    })
-  );
-}
+  await ensureBackupChannel(Notifications);
 
-/**
- * Dismisses the ongoing backup/import notification (e.g. on cancellation).
- */
-export function dismissBackupProgressNotification(): Promise<void> {
-  return updateBackupNotification((Notifications) =>
-    Notifications.dismissNotificationAsync(BACKUP_NOTIFICATION_ID)
-  );
-}
-
-function notifyBackupEnd(title: string, body: string): Promise<void> {
-  return updateBackupNotification((Notifications) =>
-    Notifications.scheduleNotificationAsync({
-      identifier: BACKUP_NOTIFICATION_ID,
-      content: {
-        title,
-        body,
-        sound: true,
-        sticky: false,
-        autoDismiss: true,
-      },
+  try {
+    await Notifications.scheduleNotificationAsync({
+      identifier: BACKUP_RESULT_ID,
+      content: { title, body, sound: true },
       trigger: Platform.OS === "android" ? { channelId: "backup" } : null,
-    })
-  );
+    });
+  } catch (error) {
+    logDevWarning("notifications:notifyBackupEnd", error);
+  }
 }
 
 /**
