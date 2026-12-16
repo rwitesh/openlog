@@ -80,17 +80,30 @@ export function usePlusStatus(): PlusStatus {
  * Shows the paywall unless OpenLog+ is already active. `source` names the place that asked,
  * so analytics can show which entry point leads to a purchase.
  * `unavailable` means this build has no RevenueCat key.
+ * `onRestoreFailed` runs when Restore on the paywall ends without OpenLog+, because the paywall
+ * itself shows no result.
  */
 export async function unlockPlus({
   source,
+  onRestoreFailed,
 }: {
   source: "voice_note" | "dictation" | "home" | "settings" | "plus_settings";
+  onRestoreFailed: (reason: "not_found" | "error") => void;
 }): Promise<"unlocked" | "dismissed" | "unavailable"> {
   if (!configurePurchases()) return "unavailable";
   if (status === "active") return "unlocked";
   analytics.capture("paywall_opened", { source });
   await RevenueCatUI.presentPaywallIfNeeded({
     requiredEntitlementIdentifier: PLUS_ENTITLEMENT,
+    callbacks: {
+      onRestoreCompleted: ({ customerInfo }) => {
+        if (!applyCustomerInfo(customerInfo)) onRestoreFailed("not_found");
+      },
+      onRestoreError: ({ error }) => {
+        reportError("purchases:paywallRestore", error);
+        onRestoreFailed("error");
+      },
+    },
   });
   // A finished purchase does not prove access: the product must grant the plus entitlement.
   const unlocked = applyCustomerInfo(await Purchases.getCustomerInfo());
