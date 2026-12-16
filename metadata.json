@@ -1,0 +1,39 @@
+{
+  "cli_version": "0.13.6",
+  "checkpoint_id": "01M9YKJJQTCZ5E59ZRNR7T0ZN2",
+  "strategy": "manual-commit",
+  "branch": "feat/openlog-plus-transcription",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "scripts/test-backup-results.mjs",
+    "src/modules/settings/core/SettingsRow.tsx",
+    "src/screens/settings/DataBackupSettings.tsx",
+    "src/screens/settings/DriveBackupSection.tsx",
+    "src/services/backup/utils/status.ts",
+    "src/services/googleDrive/restore.ts",
+    "src/services/notifications/notifications.ts"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": ""
+    }
+  ],
+  "redaction": {
+    "replacements": 78,
+    "layers": {
+      "betterleaks": 68,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 2,
+      "credentialed_uri": 0,
+      "entropy": 7,
+      "key_context": 4,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "cli_version": "0.13.6",
+  "checkpoint_id": "01M9YKJJQTCZ5E59ZRNR7T0ZN2",
+  "session_id": "afc0a7cf-da8e-4d4f-9799-928df280d7ef",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-16T05:00:39.060115Z",
+  "branch": "feat/openlog-plus-transcription",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "scripts/test-backup-results.mjs",
+    "src/modules/settings/core/SettingsRow.tsx",
+    "src/screens/settings/DataBackupSettings.tsx",
+    "src/screens/settings/DriveBackupSection.tsx",
+    "src/services/backup/utils/status.ts",
+    "src/services/googleDrive/restore.ts",
+    "src/services/notifications/notifications.ts"
+  ],
+  "agent": "Claude Code",
+  "model": "claude-opus-5-5",
+  "turn_id": "5d99e62ace1f",
+  "checkpoint_transcript_start": 525,
+  "transcript_lines_at_start": 525,
+  "compact_transcript_start": 50,
+  "session_token_usage": {
+    "input_tokens": 88,
+    "cache_creation_tokens": 254748,
+    "cache_read_tokens": 8811880,
+    "output_tokens": 64630,
+    "api_call_count": 39
+  },
+  "redaction": {
+    "replacements": 78,
+    "layers": {
+      "betterleaks": 68,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 2,
+      "credentialed_uri": 0,
+      "entropy": 7,
+      "key_context": 4,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
