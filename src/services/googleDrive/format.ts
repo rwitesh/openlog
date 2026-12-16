@@ -108,8 +108,8 @@ export class WrongBackupSecretError extends Error {
 }
 
 export class BackupIntegrityError extends Error {
-  constructor(message = "A backup file is damaged. Choose another backup.") {
-    super(message);
+  constructor(message = "Choose another backup.", cause?: unknown) {
+    super(message, { cause });
     this.name = "BackupIntegrityError";
   }
 }
@@ -144,7 +144,10 @@ export function toBase64(bytes: Uint8Array): string {
 
 export function fromBase64(text: string): Uint8Array {
   if (!/^[A-Za-z0-9+/]*={0,2}$/.test(text) || text.length % 4 !== 0) {
-    throw new BackupIntegrityError("The backup header is damaged.");
+    throw new BackupIntegrityError(
+      "OpenLog can’t open this backup.",
+      "The backup header is not valid."
+    );
   }
   const clean = text.replace(/=+$/, "");
   const out = new Uint8Array(Math.floor((clean.length * 3) / 4));
@@ -404,19 +407,31 @@ export function parseBackupHeader(text: string): DriveBackupHeader {
   try {
     data = JSON.parse(text);
   } catch {
-    throw new BackupIntegrityError("The backup header is damaged.");
+    throw new BackupIntegrityError(
+      "OpenLog can’t open this backup.",
+      "The backup header is not valid."
+    );
   }
   if (!isRecord(data) || data.format !== HEADER_FORMAT) {
-    throw new BackupIntegrityError("The backup header is damaged.");
+    throw new BackupIntegrityError(
+      "OpenLog can’t open this backup.",
+      "The backup header is not valid."
+    );
   }
   if (typeof data.version !== "number" || data.version > FORMAT_VERSION) {
-    throw new BackupIntegrityError("A newer version of OpenLog made this backup. Update OpenLog.");
+    throw new BackupIntegrityError("Update OpenLog to open this backup.");
   }
   if (typeof data.backupId !== "string" || !/^[0-9a-f]{32}$/.test(data.backupId)) {
-    throw new BackupIntegrityError("The backup header is damaged.");
+    throw new BackupIntegrityError(
+      "OpenLog can’t open this backup.",
+      "The backup header is not valid."
+    );
   }
   if (typeof data.createdAt !== "number" || !Number.isFinite(data.createdAt)) {
-    throw new BackupIntegrityError("The backup header is damaged.");
+    throw new BackupIntegrityError(
+      "OpenLog can’t open this backup.",
+      "The backup header is not valid."
+    );
   }
   if (data.encryption === null) return data as unknown as DriveBackupHeader;
 
@@ -438,7 +453,11 @@ export function parseBackupHeader(text: string): DriveBackupHeader {
     kdf.parallelism === 1 &&
     isBase64Of(encryption.passwordKey, sealedKeyBytes) &&
     isBase64Of(encryption.recoveryKey, sealedKeyBytes);
-  if (!valid) throw new BackupIntegrityError("The backup header is damaged.");
+  if (!valid)
+    throw new BackupIntegrityError(
+      "OpenLog can’t open this backup.",
+      "The backup header is not valid."
+    );
   return data as unknown as DriveBackupHeader;
 }
 
@@ -593,7 +612,7 @@ export function parseSnapshot(input: {
     throw new BackupIntegrityError();
   }
   if (typeof data.version !== "number" || data.version > FORMAT_VERSION) {
-    throw new BackupIntegrityError("A newer version of OpenLog made this backup. Update OpenLog.");
+    throw new BackupIntegrityError("Update OpenLog to open this backup.");
   }
   assertBackupManifest(data.manifest);
   assertBackupTimelineData(data.timeline);
@@ -632,7 +651,7 @@ export function parseSnapshot(input: {
     totalBytes += item.size as number;
   }
   if (totalBytes > BACKUP_LIMITS.uncompressedBytes) {
-    throw new BackupIntegrityError("This backup is too large to restore.");
+    throw new BackupIntegrityError("This backup is too large.");
   }
   assertBackupCounts({ manifest: data.manifest, timeline: data.timeline, mediaCount: names.size });
   assertBackupMediaReferences(data.timeline.entries, names);

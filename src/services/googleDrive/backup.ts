@@ -91,11 +91,11 @@ export function cancelDriveBackup(): void {
 /** Wi-Fi only applies to every backup, manual or automatic. Returns null when a backup can run. */
 export async function driveNetworkProblem(wifiOnly: boolean): Promise<string | null> {
   const state = await getNetworkStateAsync();
-  if (!state.isConnected) return "No internet connection. Try again later.";
+  if (!state.isConnected) return "No internet connection.";
   return wifiOnly && !isOnWifi(state) ? WIFI_NEEDED : null;
 }
 
-const WIFI_NEEDED = "Connect to Wi-Fi, or turn off Back up on Wi-Fi only.";
+const WIFI_NEEDED = "Connect to Wi-Fi.";
 
 function isOnWifi(state: NetworkState): boolean {
   return state.type === NetworkStateType.WIFI || state.type === NetworkStateType.ETHERNET;
@@ -115,7 +115,8 @@ export async function loadBackupKeys(encrypted: boolean): Promise<BackupKeys | n
   if (!stored) {
     throw new DriveBackupError(
       "auth",
-      "The backup key is missing. Turn Drive backup off and on again."
+      "Turn Drive backup off and on again.",
+      "The data key is not on this phone."
     );
   }
   return deriveBackupKeys(backupCrypto, fromBase64(stored));
@@ -132,7 +133,7 @@ export async function runDriveBackup({ trigger }: { trigger: BackupTrigger }): P
   if (!config.enabled || getDriveBackupAvailability() !== "available") return false;
   if (replacing || getDriveActivity().kind !== "idle") {
     if (trigger === "automatic") return false;
-    throw new DriveBackupError("server", "A backup or restore is already running.");
+    throw new DriveBackupError("busy", "A backup or restore is already running.");
   }
   if (trigger === "automatic") {
     if (config.automatic === "off") return false;
@@ -198,9 +199,11 @@ async function runBackup({
       error instanceof DriveBackupError ||
       error instanceof WrongBackupSecretError ||
       error instanceof BackupIntegrityError;
-    if (!known) reportError("driveBackup:run", error);
+    // An error without a cause is a state that the person can see, such as no Wi-Fi.
+    const expected = error instanceof DriveBackupError && error.cause === undefined;
+    if (!expected) reportError("driveBackup:run", error, { trigger });
     // Only messages written for people are stored and shown. Others can hold file paths.
-    const message = known ? error.message : "The backup did not finish.";
+    const message = known ? error.message : "Try again.";
     updateDriveConfig({ lastError: { at: Date.now(), message } });
     throw error;
   }
@@ -218,13 +221,15 @@ async function backUp(input: {
   if (!header) {
     throw new DriveBackupError(
       "server",
-      "The backup on Google Drive is gone. Turn Drive backup off and on again."
+      "Turn Drive backup off and on again.",
+      "Drive holds no backup header."
     );
   }
   if (header.backupId !== input.backupId || (header.encryption !== null) !== input.encrypted) {
     throw new DriveBackupError(
       "server",
-      "Another device replaced the backup on Google Drive. Turn Drive backup off and on again."
+      "Turn Drive backup off and on again.",
+      "The backup ID or encryption on Drive does not match."
     );
   }
 
@@ -249,7 +254,7 @@ async function backUp(input: {
   try {
     const collected = await collectBackupSnapshot({ createdAt }).catch((error) => {
       if (error instanceof MissingBackupMediaError) {
-        throw new DriveBackupError("server", error.message);
+        throw new DriveBackupError("server", "An attached file is missing.");
       }
       throw error;
     });
@@ -343,10 +348,7 @@ function assertWithinLimits({ manifest, timeline, mediaFiles }: BackupSnapshot):
   const mediaBytes = mediaFiles.map((file) => file.info().size ?? 0);
   if (mediaBytes.some((bytes) => bytes > BACKUP_LIMITS.memberBytes)) {
     const limit = BACKUP_LIMITS.memberBytes / (1024 * 1024);
-    throw new DriveBackupError(
-      "server",
-      `A file in your timeline is larger than ${limit} MB, so OpenLog cannot back up.`
-    );
+    throw new DriveBackupError("server", `A file is larger than ${limit} MB.`);
   }
   try {
     assertBackupExportSizeLimits({
@@ -355,7 +357,7 @@ function assertWithinLimits({ manifest, timeline, mediaFiles }: BackupSnapshot):
       mediaBytes,
     });
   } catch {
-    throw new DriveBackupError("server", "Your timeline is too large for a backup.");
+    throw new DriveBackupError("server", "Your timeline is too large.");
   }
 }
 
@@ -388,8 +390,8 @@ async function uploadMissingMedia(input: {
 }
 
 /**
- * Deletes snapshots past the newest three, then media that no kept snapshot uses. Media is
- * deleted only when the media list of every kept snapshot is known.
+ * Deletes snapshots past the newest SNAPSHOTS_TO_KEEP, then media that no kept snapshot uses.
+ * Media is deleted only when the media list of every kept snapshot is known.
  */
 async function removeOldFiles(input: {
   session: DriveSession;

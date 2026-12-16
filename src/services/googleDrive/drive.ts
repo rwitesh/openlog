@@ -30,14 +30,17 @@ export function getDriveBackupAvailability(): DriveBackupAvailability {
 
 /** A media file was deleted after the backup listed it. The next run backs up the new timeline. */
 export function timelineChangedError(): DriveBackupError {
-  return new DriveBackupError("server", "Your timeline changed during the backup. Try again.");
+  return new DriveBackupError("server", "Try again.", "A media file went away during the backup.");
 }
 
-/** A message that the Data & backup screen can show as it is. */
+/**
+ * A message that the Data & backup screen can show as it is, on one line: under 38 characters, and
+ * only what the person can do. The cause is technical and goes only to error reports.
+ */
 export class DriveBackupError extends Error {
-  readonly code: "auth" | "network" | "quota" | "server" | "cancelled" | "plus";
-  constructor(code: DriveBackupError["code"], message: string) {
-    super(message);
+  readonly code: "auth" | "network" | "quota" | "server" | "cancelled" | "plus" | "busy";
+  constructor(code: DriveBackupError["code"], message: string, cause?: unknown) {
+    super(message, { cause });
     this.name = "DriveBackupError";
     this.code = code;
   }
@@ -74,7 +77,7 @@ async function accessToken(session: DriveSession): Promise<string> {
       interactive: session.interactive,
     });
     if (!result.grantedScopes.includes(DRIVE_BACKUP_SCOPE)) {
-      throw new DriveBackupError("auth", "OpenLog needs access to its Google Drive folder.");
+      throw new DriveBackupError("auth", "Allow access to Google Drive.");
     }
     session.token = result.accessToken;
     return result.accessToken;
@@ -83,9 +86,9 @@ async function accessToken(session: DriveSession): Promise<string> {
     const code = errorCode(error);
     if (code === "ERR_AUTH_CANCELLED") throw cancelledError();
     if (code === "ERR_AUTH_REQUIRED") {
-      throw new DriveBackupError("auth", "Allow Google Drive access, then try again.");
+      throw new DriveBackupError("auth", "Allow access to Google Drive.", error);
     }
-    throw new DriveBackupError("auth", "OpenLog cannot connect to your Google account.");
+    throw new DriveBackupError("auth", "OpenLog can’t connect to Google.", error);
   }
 }
 
@@ -104,7 +107,7 @@ export async function connectDriveAccount(session: DriveSession): Promise<string
   );
   const body = (await response.json()) as { user?: { emailAddress?: string } };
   const email = body.user?.emailAddress;
-  if (!email) throw new DriveBackupError("auth", "Google did not return an account. Try again.");
+  if (!email) throw new DriveBackupError("auth", "Try again.", "Google returned no account.");
   session.accountEmail = email;
   return email;
 }
@@ -132,7 +135,7 @@ export async function chooseDriveAccount(selectedEmail: string | null): Promise<
     return await nativeAuthorization.chooseAccountAsync(selectedEmail);
   } catch (error) {
     if (errorCode(error) === "ERR_AUTH_CANCELLED") throw cancelledError();
-    throw new DriveBackupError("auth", "OpenLog cannot open your Google accounts.");
+    throw new DriveBackupError("auth", "Try again.", error);
   }
 }
 
@@ -171,22 +174,19 @@ async function isRateLimited(response: Response): Promise<boolean> {
 async function errorForResponse(response: Response): Promise<DriveBackupError> {
   const rateLimited = await isRateLimited(response);
   const text = await response.text().catch(() => "");
+  // Drive names the reason with a fixed word, so it holds nothing private.
+  const reason = /"reason":\s*"(\w+)"/.exec(text)?.[1] ?? "no reason";
+  const cause = `Drive HTTP ${response.status}: ${reason}`;
   if (response.status === 403 && /storageQuotaExceeded|quotaExceeded/.test(text)) {
-    return new DriveBackupError(
-      "quota",
-      "Your Google Drive is full. Free up space, then try again."
-    );
+    return new DriveBackupError("quota", "Your Google Drive is full.", cause);
   }
   if (rateLimited) {
-    return new DriveBackupError("server", "Google Drive is busy. Try again later.");
+    return new DriveBackupError("server", "Try again later.", cause);
   }
   if (response.status === 401 || response.status === 403) {
-    return new DriveBackupError(
-      "auth",
-      "Google refused access. Turn Drive backup off and on again."
-    );
+    return new DriveBackupError("auth", "Turn Drive backup off and on again.", cause);
   }
-  return new DriveBackupError("server", `Google Drive returned an error (${response.status}).`);
+  return new DriveBackupError("server", "Try again later.", cause);
 }
 
 /** Retries network errors, rate limits and server errors with backoff. Gets a new token once on 401. */
@@ -212,10 +212,7 @@ async function withRetry<T>({
       // A bad response body does not get better with a retry.
       if (error instanceof DriveBackupError || error instanceof SyntaxError) throw error;
       if (attempt + 1 >= MAX_ATTEMPTS) {
-        throw new DriveBackupError(
-          "network",
-          "No connection to Google Drive. Try again when you are online."
-        );
+        throw new DriveBackupError("network", "No internet connection.", error);
       }
       await backoff(attempt, session.signal);
       continue;
@@ -306,7 +303,11 @@ export async function downloadAppFile(input: {
 }): Promise<void> {
   const { session, file, destination } = input;
   if (Number(file.size ?? 0) > input.maxBytes) {
-    throw new DriveBackupError("server", "A backup file is larger than OpenLog allows.");
+    throw new DriveBackupError(
+      "server",
+      "Choose another backup.",
+      "A Drive file is over the size limit."
+    );
   }
   await withRetry<true>({
     session,
@@ -331,7 +332,7 @@ export async function downloadAppFile(input: {
   const info = destination.info({ md5: true });
   if (file.md5Checksum && info.md5 !== file.md5Checksum) {
     destination.delete();
-    throw new DriveBackupError("server", "A download from Google Drive was damaged. Try again.");
+    throw new DriveBackupError("server", "Try again.", "Download MD5 mismatch.");
   }
 }
 
@@ -471,7 +472,7 @@ export async function uploadAppFile(input: {
 
   if (localMd5 && uploaded.md5Checksum && uploaded.md5Checksum !== localMd5) {
     await deleteAppFile(session, uploaded.id);
-    throw new DriveBackupError("server", "An upload to Google Drive was damaged. Try again.");
+    throw new DriveBackupError("server", "Try again.", "Upload MD5 mismatch.");
   }
   return uploaded;
 }

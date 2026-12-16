@@ -147,7 +147,7 @@ test("the header parser rejects damaged or hostile headers", async () => {
   };
   assert.throws(() => parseBackupHeader("{"), BackupIntegrityError);
   assert.throws(() => parseBackupHeader(bad((h) => (h.format = "other"))), BackupIntegrityError);
-  assert.throws(() => parseBackupHeader(bad((h) => (h.version = 2))), /newer version/);
+  assert.throws(() => parseBackupHeader(bad((h) => (h.version = 2))), /Update OpenLog/);
   assert.throws(
     () => parseBackupHeader(bad((h) => (h.encryption.kdf.memoryKiB = 4 * 1024 * 1024))),
     BackupIntegrityError
@@ -323,7 +323,16 @@ test("retention keeps the newest three snapshots", () => {
     plan.keep.map((o) => o.id),
     ["s10", "s9", "s8"]
   );
-  assert.deepEqual(plan.remove.map((o) => o.id).sort(), ["bad", "s1", "s2", "s3", "s4", "s5", "s6", "s7"]);
+  assert.deepEqual(plan.remove.map((o) => o.id).sort(), [
+    "bad",
+    "s1",
+    "s2",
+    "s3",
+    "s4",
+    "s5",
+    "s6",
+    "s7",
+  ]);
   assert.equal(parseSnapshotCreatedAt(snapshotObjectName(1234, "ff")), 1234);
   assert.equal(planSnapshotRetention(remote.slice(0, 3)).remove.length, 0);
 });
