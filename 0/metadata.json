@@ -1,0 +1,57 @@
+{
+  "cli_version": "0.13.6",
+  "checkpoint_id": "01MA2E0CB6AJ6YKB573V6ZCKY6",
+  "session_id": "7f24ff86-701a-486d-8346-8e465da8f632",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-17T16:40:15.611365Z",
+  "branch": "fix/plus-row-and-drive-wording",
+  "checkpoints_count": 1,
+  "save_step_count": 1,
+  "files_touched": [
+    "App.tsx",
+    "src/navigation/types.ts",
+    "src/screens/settings/DriveBackupSection.tsx",
+    "src/screens/settings/PlusSettings.tsx",
+    "src/screens/settings/Settings.tsx",
+    "src/screens/settings/index.ts",
+    "src/services/purchases/plusActions.ts",
+    "src/services/purchases/purchases.ts"
+  ],
+  "agent": "Claude Code",
+  "model": "claude-opus-5-5",
+  "turn_id": "e164980044e6",
+  "checkpoint_transcript_start": 289,
+  "transcript_lines_at_start": 289,
+  "compact_transcript_start": 30,
+  "token_usage": {
+    "input_tokens": 6,
+    "cache_creation_tokens": 1186,
+    "cache_read_tokens": 491244,
+    "output_tokens": 1222,
+    "api_call_count": 3
+  },
+  "session_token_usage": {
+    "input_tokens": 58,
+    "cache_creation_tokens": 123920,
+    "cache_read_tokens": 3682303,
+    "output_tokens": 26521,
+    "api_call_count": 29
+  },
+  "redaction": {
+    "replacements": 3,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 2,
+      "key_context": 1,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 1
+  }
+}
