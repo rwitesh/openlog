@@ -8,10 +8,11 @@ import {
   Animated,
   type NativeSyntheticEvent,
   Pressable,
-  ScrollView,
+  type StyleProp,
   StyleSheet,
   type TextLayoutEventData,
   View,
+  type ViewStyle,
 } from "react-native";
 import type { RootStackParamList } from "@/navigation/types";
 import { locationPlaceTitle } from "@/services/location/location";
@@ -232,39 +233,18 @@ function EntryRowBase({ entry, animate, activeTagId }: EntryRowProps) {
               />
             </Pressable>
           ) : (
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={[
-                styles.imageRow,
+            <PhotoStrip
+              images={images}
+              entryId={entry.id}
+              onOpen={openImage}
+              style={
                 hasText
                   ? isCompact
                     ? styles.imageAfterTextCompact
                     : styles.imageAfterText
-                  : undefined,
-              ]}
-            >
-              {images.map((uri, index) => (
-                <Pressable
-                  key={uri}
-                  onPress={() => openImage(index)}
-                  style={({ pressed }) => [
-                    styles.thumbnailWrap,
-                    { borderColor: colors.separator },
-                    pressed && press,
-                  ]}
-                >
-                  <Image
-                    source={{ uri }}
-                    style={[styles.thumbnail, { backgroundColor: colors.surfaceMuted }]}
-                    contentFit="cover"
-                    transition={motion.normal}
-                    recyclingKey={`${entry.id}-${index}`}
-                    accessibilityLabel={`Image ${index + 1} of ${images.length}`}
-                  />
-                </Pressable>
-              ))}
-            </ScrollView>
+                  : undefined
+              }
+            />
           )
         ) : null}
 
@@ -325,6 +305,93 @@ function EntryRowBase({ entry, animate, activeTagId }: EntryRowProps) {
 }
 
 export const EntryRow = memo(EntryRowBase);
+
+const TRACK_WIDTH = 36;
+
+/** Photos in a row. A short track under them shows that the row scrolls and where it is. */
+function PhotoStrip({
+  images,
+  entryId,
+  onOpen,
+  style,
+}: {
+  images: string[];
+  entryId: string;
+  onOpen: (index: number) => void;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const { theme } = useTheme();
+  const { colors, motion } = theme;
+  const scrollX = useRef(new Animated.Value(0)).current;
+  const [viewWidth, setViewWidth] = useState(0);
+  const [contentWidth, setContentWidth] = useState(0);
+
+  const overflow = contentWidth - viewWidth;
+  const scrolls = viewWidth > 0 && overflow > 1;
+  const thumbWidth = scrolls
+    ? Math.max(10, Math.round((TRACK_WIDTH * viewWidth) / contentWidth))
+    : TRACK_WIDTH;
+  const thumbX = scrollX.interpolate({
+    inputRange: [0, Math.max(overflow, 1)],
+    outputRange: [0, TRACK_WIDTH - thumbWidth],
+    extrapolate: "clamp",
+  });
+
+  return (
+    <View style={style}>
+      <Animated.ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.imageRow}
+        onLayout={(e) => setViewWidth(e.nativeEvent.layout.width)}
+        onContentSizeChange={(width) => setContentWidth(width)}
+        onScroll={Animated.event([{ nativeEvent: { contentOffset: { x: scrollX } } }], {
+          useNativeDriver: true,
+        })}
+        scrollEventThrottle={16}
+      >
+        {images.map((uri, index) => (
+          <Pressable
+            key={uri}
+            onPress={() => onOpen(index)}
+            style={({ pressed }) => [
+              styles.thumbnailWrap,
+              { borderColor: colors.separator },
+              pressed && press,
+            ]}
+          >
+            <Image
+              source={{ uri }}
+              style={[styles.thumbnail, { backgroundColor: colors.surfaceMuted }]}
+              contentFit="cover"
+              transition={motion.normal}
+              recyclingKey={`${entryId}-${index}`}
+              accessibilityLabel={`Image ${index + 1} of ${images.length}`}
+            />
+          </Pressable>
+        ))}
+      </Animated.ScrollView>
+      {scrolls ? (
+        <View
+          style={[styles.stripTrack, { backgroundColor: colors.separator }]}
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+        >
+          <Animated.View
+            style={[
+              styles.stripThumb,
+              {
+                width: thumbWidth,
+                backgroundColor: colors.textTertiary,
+                transform: [{ translateX: thumbX }],
+              },
+            ]}
+          />
+        </View>
+      ) : null}
+    </View>
+  );
+}
 
 const styles = StyleSheet.create({
   headerRow: {
@@ -413,6 +480,18 @@ const styles = StyleSheet.create({
     width: 172,
     aspectRatio: 4 / 3,
     borderRadius: radius.md,
+  },
+  stripTrack: {
+    alignSelf: "center",
+    width: TRACK_WIDTH,
+    height: 3,
+    borderRadius: 1.5,
+    marginTop: space.sm,
+    overflow: "hidden",
+  },
+  stripThumb: {
+    height: 3,
+    borderRadius: 1.5,
   },
   readMore: {
     fontSize: 13,
