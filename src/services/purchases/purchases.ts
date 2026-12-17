@@ -15,13 +15,11 @@ const configuredKey = Platform.select({
   ios: process.env.EXPO_PUBLIC_REVENUECAT_IOS_KEY,
 });
 
-const DEV_APPLICATION_ID = "share.openlog.mobile.dev";
-
-// A Test Store key gives OpenLog+ for free, so only OpenLog Dev may use one.
-const apiKey =
-  configuredKey?.startsWith("test_") && APPLICATION_ID !== DEV_APPLICATION_ID
-    ? undefined
-    : configuredKey;
+// A Test Store key gives OpenLog+ for free. Only OpenLog Dev may use one: the bundle must not be
+// production, and the installed package must be the ".dev" one that app.config.js makes.
+const isDevApp =
+  process.env.EXPO_PUBLIC_APP_ENV !== "production" && APPLICATION_ID?.endsWith(".dev") === true;
+const apiKey = configuredKey?.startsWith("test_") && !isDevApp ? undefined : configuredKey;
 
 /** `unknown` lasts until the first customer info arrives, and stays when this build has no key. */
 export type PlusStatus = "unknown" | "active" | "inactive";

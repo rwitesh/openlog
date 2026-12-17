@@ -1,8 +1,8 @@
 const { withAppBuildGradle } = require("expo/config-plugins");
 
-// app.json stays the release ledger. With APP_VARIANT=development the build gets its own name and
-// app ID, so it installs beside the store app and never touches that app's data.
-const IS_DEV = process.env.APP_VARIANT === "development";
+// app.json holds the store app and stays the release ledger. Only EXPO_PUBLIC_APP_ENV=production
+// builds it. Any other value, or none, builds OpenLog Dev, which installs beside the store app.
+const IS_PRODUCTION = process.env.EXPO_PUBLIC_APP_ENV === "production";
 
 const RELEASE_BLOCK = /(buildTypes \{[\s\S]*?\n(\s*)release \{\n)/;
 
@@ -23,12 +23,12 @@ function withDebuggableRelease(config) {
 }
 
 module.exports = ({ config }) => {
-  if (!IS_DEV) return config;
+  if (IS_PRODUCTION) return config;
   return withDebuggableRelease({
     ...config,
-    name: "OpenLog Dev",
-    scheme: "openlog-dev",
-    android: { ...config.android, package: "share.openlog.mobile.dev" },
-    ios: { ...config.ios, bundleIdentifier: "share.openlog.mobile.dev" },
+    name: `${config.name} Dev`,
+    scheme: `${config.scheme}-dev`,
+    android: { ...config.android, package: `${config.android.package}.dev` },
+    ios: { ...config.ios, bundleIdentifier: `${config.ios.bundleIdentifier}.dev` },
   });
 };

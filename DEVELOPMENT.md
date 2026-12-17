@@ -14,9 +14,15 @@ pnpm android
 
 The last command builds, installs, and launches the development app, then starts Metro. When several devices are connected, use `pnpm android:device` to select one.
 
-The development app is named OpenLog Dev and uses the package `share.openlog.mobile.dev`. It installs beside the store app and keeps its own data. The local scripts and the EAS `development` profile set `APP_VARIANT=development`. Without it, `app.config.js` returns `app.json` unchanged. Google Play Billing does not work for the dev package, so use the RevenueCat Test Store key in `.env` there.
+`EXPO_PUBLIC_APP_ENV` selects the app. Only `production` builds the store app from `app.json`. Any other value, or none, builds OpenLog Dev: the store app's package with `.dev` added, so it installs beside the store app and keeps its own data. Your `.env` sets `development`, and the EAS profiles set their own value.
 
-The environment template contains `EXPO_PUBLIC_POSTHOG_PROJECT_TOKEN`. Supply a project token to enable analytics, or leave it empty to disable them. Values prefixed with `EXPO_PUBLIC_` are included in the app; do not put secrets there.
+| Variable | `.env` and EAS `development` | EAS `production` |
+| --- | --- | --- |
+| `EXPO_PUBLIC_APP_ENV` | `development` | `production` |
+| `EXPO_PUBLIC_REVENUECAT_ANDROID_KEY` | Test Store key (`test_`) | Google Play key (`goog_`) |
+| `EXPO_PUBLIC_POSTHOG_PROJECT_TOKEN` | Project token, or empty to send nothing | Project token |
+
+The store app ignores a `test_` key. The `android` folder is generated. If you change `EXPO_PUBLIC_APP_ENV` or `app.config.js`, run `pnpm exec expo prebuild --platform android --clean` before the next local build. `pnpm android:release` does this for you. Values that start with `EXPO_PUBLIC_` are included in the app, so do not put secrets there.
 
 ## Daily work
 
@@ -38,6 +44,7 @@ For a USB-connected device, run `pnpm adb:reverse` first to connect port 8081 to
 | `pnpm android:device` | Select a connected device, then build and launch  |
 | `pnpm android:clean`  | Rebuild without native build caches               |
 | `pnpm android:metro`  | Start Metro and open the installed app on Android |
+| `pnpm android:release` | Build and install OpenLog Dev that runs without Metro (arm64) |
 | `pnpm adb:devices`    | List connected devices                            |
 | `pnpm adb:reverse`    | Connect device port 8081 to local Metro over USB  |
 | `pnpm adb:logs`       | Show React Native and Expo logs                   |
@@ -47,7 +54,6 @@ For a USB-connected device, run `pnpm adb:reverse` first to connect port 8081 to
 | `pnpm format`         | Format app source                                 |
 | `pnpm format:check`   | Check app source formatting                       |
 | `pnpm eas:dev`        | Build an Android development APK with EAS         |
-| `pnpm eas:preview`    | Build a standalone Android APK with EAS           |
 | `pnpm eas:prod`       | Build a production Android App Bundle with EAS    |
 
 Use `start:clear` for stale Metro code and `android:clean` for stale native builds. For package changes, use `npx expo install` to match the project’s Expo SDK.
