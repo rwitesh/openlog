@@ -1,45 +1,40 @@
-# OpenLog — Project Guide for Coding Agents
+# OpenLog: Guide for Coding Agents
 
-## Product boundary
+## Product
 
-OpenLog is a local-first personal timeline. People can keep notes, journals, plans, tasks, goals, hobbies, photos, recordings, files, and anything else they choose. Every artifact belongs to one chronological entry; text is optional.
+OpenLog is a local-first personal timeline. An entry can hold text, photos, recordings, files, or anything else, and every item belongs to one entry in time. Text is optional.
 
-Do not describe, name, or design OpenLog as only a journal, task manager, social network, productivity suite, or file manager. Use neutral terms such as **entry**, **timeline**, **content**, **media**, and **attachment** unless the feature requires a narrower term.
+Do not present OpenLog as only a journal, task manager, social network, productivity suite, or file manager. Use neutral words: **entry**, **timeline**, **content**, **media**, **attachment**.
 
-## Product principles
-
-- Protect attention. The writing surface and timeline are essential; dates, rail, and calendar navigation are quiet; media and location stay progressive.
-- Keep one timeline and many retrieval lenses. A grid, search result, or media view filters the same entries; it never creates a parallel data model.
-- Prefer calm, warm, low-contrast UI. Reserve the mood accent for primary actions and the temporal spine. Dark mode is Nocturne Warm (`#141312`), never cold blue.
-- Do not add streaks, badges, vanity metrics, guilt prompts, wallpaper-like decoration, or engagement mechanics.
-- Treat private content as private. Analytics may record coarse product events, never entry text, attachment names, locations, media, or profile values.
+- Protect attention. The writing surface and the timeline come first. Dates, the rail, and the calendar stay quiet. Media and location appear only when needed.
+- Keep one timeline. A grid, a search result, or a media view filters the same entries. It never creates a second data model.
+- Keep the UI calm, warm, and low-contrast. Use the accent color only for primary actions and the time spine. Dark mode is Nocturne Warm (`#141312`), never cold blue.
+- Do not add streaks, badges, vanity metrics, guilt prompts, decoration, or engagement mechanics.
+- Analytics record coarse product events only. Never record entry text, attachment names, locations, media, or profile values.
 
 ## Engineering rules
 
-- Read the relevant code and follow its established contract before editing. Fix the cause, not only the symptom.
-- Keep code that changes together together. Prefer one coherent 100–300 line module over several tiny forwarding files.
-- Create a file only when it owns a distinct reusable concept, platform boundary, or independently testable domain rule. Do not create barrels, wrappers, one-function helpers, or test-only production layers.
-- Colocate single-use UI. Extract a component only when it serves at least two distinct surfaces.
-- Use explicit object-shaped contracts rather than positional argument chains. Keep types strict; never use `any`.
-- Name domain concepts accurately and neutrally. Infrastructure names must describe the mechanism or transaction, not imply that all user content is a journal.
-- Write comments only for an invariant, intentional trade-off, or non-obvious constraint. Do not narrate obvious code or add decorative banners.
-- Preserve local-first behavior. For mutations spanning SQLite and files, commit the database state before destructive cleanup and make recovery deterministic after interruption.
-- Make archive, import, and media code defensive: validate untrusted input before mutation, bound resource use, and leave the existing data recoverable on failure.
+- Read the code and follow its existing contract before you edit. Fix the cause, not only the symptom.
+- Keep code that changes together in one place. One clear 100–300 line module is better than many small forwarding files.
+- Create a file only for a reusable concept, a platform boundary, or a rule that you test on its own. No barrels, wrappers, one-function helpers, or test-only layers.
+- Keep single-use UI next to its screen. Extract a component only when two different screens use it.
+- Use object parameters, not long positional argument lists. Keep types strict. Never use `any`.
+- Name things for what they are. Infrastructure names describe the mechanism, not "journal".
+- Write a comment only for an invariant, a trade-off, or a constraint that the code does not show. Keep it to one line when you can.
+- Keep the app local-first. When a change touches SQLite and files, commit the database first, then do destructive cleanup. Recovery after an interruption must be deterministic.
+- In archive, import, and media code, validate untrusted input before you change data, limit resource use, and leave existing data recoverable if a step fails.
 
-## Writing standards
+## Writing
 
-The repository includes two writing skills in `.agents/skills/` (linked into `.claude/skills/`). Use them for all text that you write or change: code comments, documentation, UI text, error messages, the website, and the changelog.
+Two writing skills are in `.agents/skills/` (linked into `.claude/skills/`). Read the `SKILL.md` before you write, and follow it.
 
-- For technical text, use `simple-english` in pragmatic mode. Technical text includes code comments, READMEs, `docs/`, error messages, UI body text such as alerts and settings descriptions, and agent instructions.
-- For text with a voice, use `plain-english`. This includes the website, store listings, onboarding screens, and the changelog.
-- Never apply both skills to the same text.
-- Before you write, read the `SKILL.md` of the skill. Follow its rules, not your own preferences.
-- Change only the text that breaks a rule. Do not rewrite correct text for style.
-- Do not change code, identifiers, error text quoted from logs or tools, or product names to obey a writing rule.
+- `simple-english` (pragmatic mode): code comments, READMEs, `docs/`, error messages, UI body text, and agent instructions.
+- `plain-english`: the website, store listings, onboarding screens, and the changelog.
+- Never apply both to the same text. Change only text that breaks a rule. Do not change code, identifiers, quoted errors, or product names.
 
-### Changelog and store notes
+### Changelog
 
-`webpage/changelog.html` holds the changelog. The newest `<h2>` section is also the Google Play "What's new" text. Give each version section this shape:
+`webpage/changelog.html` holds the changelog. The newest `<h2>` section is also the Google Play "What's new" text:
 
 ```html
 <h2>1.3.14</h2>
@@ -52,49 +47,75 @@ The repository includes two writing skills in `.agents/skills/` (linked into `.c
 </ul>
 ```
 
-- Write two or three items. Make each item one or two short sentences.
-- Start each item with the result for the reader. Do not start with the work that produced it. Write "You can stop a backup while it runs", not "Aligned the backup packages".
-- Describe what a person sees, does, or gets. If a reader cannot notice the change, do not list it. Put it in the commit message.
-- Do not repeat an item that an earlier version lists.
-- Do not name files, functions, libraries, packages, plugins, or store mechanics.
-- Use one of these tag classes: `changelog-added`, `changelog-improved`, `changelog-changed`, `changelog-fixed`, `changelog-removed`. The class must exist in `webpage/style.css`.
-- Keep lines within 100 columns. The file is HTML, not Markdown.
-- Before you commit, run `node scripts/play-release-notes.mjs X.Y.Z out/`. Read the output. Each whole item must stay in Play's 500-character limit.
+- Write two or three items of one or two short sentences each.
+- Start with what the reader gets: "You can stop a backup while it runs", not "Aligned the backup packages". If a reader cannot notice a change, put it in the commit message instead.
+- Do not repeat an earlier item. Do not name files, functions, libraries, packages, or store mechanics.
+- Use one tag class: `changelog-added`, `changelog-improved`, `changelog-changed`, `changelog-fixed`, or `changelog-removed`.
+- Keep lines within 100 columns.
+- Before you commit, run `node scripts/play-release-notes.mjs X.Y.Z out/` and read the output. Each item must fit Play's 500-character limit.
 
-## Change discipline
+## Working with the owner
 
-- Keep a feature change small and cohesive. Do not use a broad refactor to solve an unrelated problem.
-- Preserve public behavior unless the request explicitly changes it. When a contract changes, update types, persistence, UI, and tests together.
-- When a clear local solution exists, do not add dependencies or new architecture. For Expo packages, use `npx expo install` so versions match the SDK.
-- Do not claim a device-only behavior was verified without running it on a device or emulator.
+The owner works alone and gives agents most of the work. Follow these rules without being asked.
+
+### Scope
+
+- Do what the request asks. If you find other work, name it in one line. Do not do it.
+- Keep a change small. Do not use a broad refactor to solve another problem. Keep public behavior unless the request changes it. When a contract changes, update types, storage, UI, and tests together.
+- Solve the real case. Do not add checks, options, or abstractions for very rare cases. Example: a release check for a key that nobody writes in `eas.json` is over-hardening.
+- Do not add a dependency when a local solution is clear. For Expo packages, use `npx expo install`.
+- Suggest a change only when there is a real need. When the owner must choose, give one recommendation and the reason.
+
+### Git and pull requests
+
+- Start each change on a new branch from a freshly pulled `main`. Use one branch for each pull request.
+- Sign every commit. Do not add AI attribution, such as `Co-Authored-By` lines or "Generated with" text.
+- Keep commit messages and pull request bodies short: what changed, and what you tested.
+- Merge with a merge commit, and only when the owner asks. Never force-push `main`.
+- Do not commit untracked files that you did not create. Example: `docs/openlog-plus-plan.md` stays local.
+
+### Secrets and accounts
+
+- Never print, log, or commit a key value. To identify a key, show only its prefix, for example `goog_` or `test_`.
+- Do not ask the owner to paste keys, passwords, or service-account files into chat.
+- The owner signs in, pays, and accepts terms. Ask before you change a console, store, or account setting, and before you delete data that cannot be restored.
+
+### Builds
+
+- `EXPO_PUBLIC_APP_ENV=production` is the only value that builds the store app. Every other build is OpenLog Dev. `DEVELOPMENT.md` explains the setup.
+- Do not hardcode a package name in app code. A store build must never contain a RevenueCat `test_` key.
+- Do not run destructive commands, such as `expo prebuild --clean`, in the main checkout. Use a scratch copy, or a script that the owner runs.
+
+### The owner's phone
+
+- Before you control a connected phone, make sure that no call is active and that the owner is not using it.
+- Never unlock it, uninstall the app, or clear app data. Ask before you replace the timeline or change a system setting.
+- Never complete a purchase. Open the paywall and stop.
+
+### Reports
+
+- Keep replies short and plain. Use a table to compare things.
+- Say what you tested and how. Say clearly what you did not test. Do not claim device behavior that you did not run on a device or emulator.
 
 ## Release
 
-This project uses local EAS app versions (`eas.json` sets `appVersionSource` to `local`). Treat the committed `app.json` as the release ledger; never query the stores to choose identifiers. Public versions and native upload identifiers are separate values.
+`app.json` is the release ledger (`eas.json` sets `appVersionSource` to `local`). Never query the stores to pick version numbers.
 
-### Preparing a release
+1. In one change, increment `expo.version` in `app.json` and `version` in `package.json` together. Increment `expo.ios.buildNumber` and `expo.android.versionCode` by 1. Add a `<h2>X.Y.Z</h2>` section to the changelog.
+2. Run the checks in [Verification](#verification) and `pnpm expo:doctor`.
+3. After the change is merged to `main`, push a matching tag: `git tag vX.Y.Z && git push origin vX.Y.Z`. Push a tag only when the owner asks, because it submits to production review.
 
-- In one change: increment `expo.version` in `app.json` and `version` in `package.json` together, increment `expo.ios.buildNumber` and `expo.android.versionCode` by 1, and add a `<h2>X.Y.Z</h2>` section to `webpage/changelog.html`.
-- That changelog section is also the Google Play "What's new" text. Follow [Changelog and store notes](#changelog-and-store-notes) for its shape and wording. `scripts/play-release-notes.mjs` converts it and keeps whole items within Play's 500-character limit.
-- Run `pnpm expo:doctor` alongside the usual checks and resolve any mismatch before release.
+`.github/workflows/release-android.yml` then checks the tag, versions, package, and production RevenueCat key, runs the checks, builds on EAS, and uploads release `X.Y.Z (versionCode)` to Google Play.
 
-### Publishing Android
-
-`.github/workflows/release-android.yml` publishes to Google Play. After the release change is merged to `main`, pushing a matching tag (`git tag vX.Y.Z && git push origin vX.Y.Z`) runs it. The workflow checks that the tag, `app.json`, and `package.json` agree, runs Expo doctor, tests, typecheck, and Biome, builds the app bundle on EAS, and submits it to the production track for review as release `X.Y.Z (versionCode)`.
-
-- Pushing a release tag submits to production review. Agents push one only when the user asks for it.
-- If the run fails before the "Upload to Google Play" step, nothing reached Play and the versionCode is unused: fix on `main`, then move the tag with `git tag -f vX.Y.Z && git push -f origin vX.Y.Z`.
-- Once a build is uploaded, its versionCode is spent. Any further store-bound build of the same public version needs `buildNumber` and `versionCode` incremented again first. Never decrement either value.
-- A manual run (Actions → Release Android → Run workflow) must start from `main` and defaults to an internal-track draft; it still spends a versionCode.
-- Credentials never live in the repo. GitHub holds the `EXPO_TOKEN` secret and the `GCP_WORKLOAD_IDENTITY_PROVIDER` and `GCP_PLAY_SERVICE_ACCOUNT` variables; Google access uses keyless Workload Identity Federation in the `rwiteshbera-personal` project, limited to this repository's `main` branch and `v*` tags.
-
-### Manual EAS builds
-
-iOS and any manual production build still go through EAS directly (`pnpm eas:prod` for Android). Commit the version values first. Immediately before you build, run `pnpm exec expo config --type public --json`. Before you trigger the build, state the resolved `version`, `ios.buildNumber`, and `android.versionCode`.
+- If the run fails before "Upload to Google Play", the versionCode is unused. Fix on `main`, then move the tag: `git tag -f vX.Y.Z && git push -f origin vX.Y.Z`.
+- An uploaded build spends its versionCode. Another store build of the same version needs `buildNumber` and `versionCode` incremented again. Never decrement them.
+- A manual run (Actions → Release Android → Run workflow) starts from `main` and makes an internal-track draft. It also spends a versionCode.
+- No credentials live in the repo. GitHub holds `EXPO_TOKEN` and the Google Workload Identity Federation variables (project `rwiteshbera-personal`, limited to `main` and `v*` tags).
+- For iOS or a manual Android build (`pnpm eas:prod`), commit the versions first. Then run `EXPO_PUBLIC_APP_ENV=production pnpm exec expo config --type public --json`, and state the resolved `version`, `ios.buildNumber`, and `android.versionCode` before you build.
 
 ## Verification
 
-Run the checks that cover the change; for ordinary source changes, run all of these:
+For source changes, run:
 
 ```bash
 pnpm test
@@ -102,7 +123,9 @@ pnpm typecheck
 pnpm exec biome check src scripts
 ```
 
-After dependency or Expo config changes, also run `pnpm expo:doctor`. For UI changes, also inspect both light and dark themes. If a relevant Android/iOS target is available, test native filesystem, permissions, media, or interruption behavior on it. If you cannot run that test, state this clearly.
+- After dependency or Expo config changes, also run `pnpm expo:doctor`.
+- For UI changes, check light and dark themes.
+- For native file, permission, media, or interruption behavior, test on a device or emulator. If you cannot, say so.
 
 <!-- entire-agent:begin -->
 Read .entire/agent-guide.md for this repository's workflow, source inspection, and verification guidance.
