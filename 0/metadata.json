@@ -1,0 +1,50 @@
+{
+  "cli_version": "0.13.6",
+  "checkpoint_id": "01MA2EZZWM84WNNGBZHRXC3ZMB",
+  "session_id": "d424ca6f-74b6-45ac-91d1-e3c13774d4a2",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-17T16:57:34.010457Z",
+  "branch": "fix/plus-row-and-drive-wording",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "assets/welcome/coffee.jpg",
+    "assets/welcome/rain-window.jpg",
+    "src/modules/settings/core/SettingsGroup.tsx",
+    "src/modules/timeline/components/TimelineHeader.tsx",
+    "src/screens/settings/DriveBackupSection.tsx",
+    "src/screens/timeline/Timeline.tsx",
+    "src/screens/welcome/WelcomeShowcase.tsx"
+  ],
+  "agent": "Claude Code",
+  "model": "claude-opus-5-5",
+  "turn_id": "ee2ab7fe5e87",
+  "compact_transcript_start": 0,
+  "token_usage": {
+    "input_tokens": 30,
+    "cache_creation_tokens": 24431,
+    "cache_read_tokens": 3707476,
+    "output_tokens": 7807,
+    "api_call_count": 15
+  },
+  "session_token_usage": {
+    "input_tokens": 344,
+    "cache_creation_tokens": 205636,
+    "cache_read_tokens": 27850508,
+    "output_tokens": 61493,
+    "api_call_count": 160
+  },
+  "redaction": {
+    "replacements": 10,
+    "layers": {
+      "betterleaks": 2,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 2,
+      "credentialed_uri": 0,
+      "entropy": 6,
+      "key_context": 2,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
