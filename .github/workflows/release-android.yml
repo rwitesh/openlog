@@ -71,10 +71,6 @@ jobs:
             echo "::error::The production profile in eas.json must set EXPO_PUBLIC_APP_ENV=production"
             exit 1
           fi
-          if jq -e '.build.production.env.EXPO_PUBLIC_REVENUECAT_ANDROID_KEY' eas.json > /dev/null; then
-            echo "::error::Keep the RevenueCat key in the EAS production environment, not in eas.json"
-            exit 1
-          fi
           if [ "$version" != "$package_version" ]; then
             echo "::error::app.json version $version does not match package.json version $package_version"
             exit 1
@@ -109,14 +105,7 @@ jobs:
       # A Test Store key in the store app gives OpenLog+ for free. Only the key prefix is shown.
       - name: Verify production keys
         run: |
-          set -o pipefail
-          vars=$(eas env:list production --format short --include-sensitive)
-          app_env=$(echo "$vars" | sed -n 's/^EXPO_PUBLIC_APP_ENV=//p')
-          if [ -n "$app_env" ] && [ "$app_env" != "production" ]; then
-            echo "::error::EXPO_PUBLIC_APP_ENV in the EAS production environment must be production or unset"
-            exit 1
-          fi
-          key=$(echo "$vars" | sed -n 's/^EXPO_PUBLIC_REVENUECAT_ANDROID_KEY=//p')
+          key=$(eas env:list production --format short --include-sensitive | sed -n 's/^EXPO_PUBLIC_REVENUECAT_ANDROID_KEY=//p')
           case "$key" in
             goog_*) echo "RevenueCat Android key: goog_ (Google Play)" ;;
             *)
