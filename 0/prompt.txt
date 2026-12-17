@@ -1,0 +1,13 @@
+I see CodeQL failure why?
+
+---
+
+how good is this scanner for my work. what else we can do for code quality or writing style or vuln scanning?
+
+---
+
+but then codeql will keep shoing errrro for this error
+
+---
+
+yes delete it and create a PR for this new test. but i am curious is it enought for my github actions free plan
