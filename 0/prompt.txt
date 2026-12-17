@@ -1,0 +1,11 @@
+Merge it
+
+---
+
+check whatever is required, also one anothe new point to add
+
+1. add small or silly good scrollbar that will help me to understand ther are images on the timeline entrt so we can horizontally scroll. this to understnad ther are more images. can u check it create new branch and make good clean fix.
+
+---
+
+you opend containt on phone, you are supposed to stest openlog dev app right?
