@@ -1,0 +1,40 @@
+{
+  "cli_version": "0.13.6",
+  "checkpoint_id": "01MA2DSKMSFSSR9PSAATTVTM0M",
+  "strategy": "manual-commit",
+  "branch": "claude/welcome-showcase-refresh-46fc55",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "src/screens/welcome/WelcomeShowcase.tsx"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 52,
+    "cache_creation_tokens": 122734,
+    "cache_read_tokens": 3191059,
+    "output_tokens": 25299,
+    "api_call_count": 26
+  },
+  "redaction": {
+    "replacements": 3,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 2,
+      "key_context": 1,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}

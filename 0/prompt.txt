@@ -1,0 +1,25 @@
+Background (from the session that started this one):
+OpenLog is a local-first personal timeline app (Expo / React Native, pnpm). Read AGENTS.md first: it holds writing, scope, git and verification rules. OpenLog+ is a RevenueCat subscription that adds on-device voice transcription and Drive backup; everything else stays free. The owner asked to refresh the welcome window because onboarding now leads into backup and transcription too, and the sample UI on the slides no longer matches the real app. Another session is changing Settings (OpenLog+ row, Drive wording) on a separate branch; do not touch `src/screens/settings`.
+
+Task:
+Update the onboarding welcome showcase in `src/screens/welcome/WelcomeShowcase.tsx` (and `Welcome.tsx` only if needed).
+
+1. Copy: the three slides ("Capture life as it happens", "An unbroken timeline", "A calm, private space") read well. Keep their tone. Work in voice transcription (on-device) and Drive backup, which are new OpenLog+ features. Either adjust a slide or add one. Follow the `plain-english` skill in `.agents/skills/` (onboarding text). Do not say "Google Drive" in body text; say "Drive". Don't oversell or push the purchase on the welcome screen.
+2. The sample UI on the slides is hand-drawn and no longer matches the real app. Recommended approach (already chosen): rebuild the samples from the real components that the timeline and compose screens use (entry card, time spine, attachment/voice pill, etc.) with static sample props, so they follow light/dark theme and stay in sync. Do NOT use screenshots/images. If a real component needs DB or navigation context that makes this impractical, use the smallest faithful copy and explain why.
+3. Read the current timeline entry and compose components first (`src/modules/timeline`, `src/screens/compose`) to see what is reusable.
+
+Done = changes committed on your branch (signed commit, no AI attribution), `pnpm test`, `pnpm typecheck`, `pnpm exec biome check src scripts` pass. Do NOT push or open a PR; report the new copy and what the samples now render, so the owner can decide.
+
+Device: the owner's phone (adb ZD222X84Q5, app OpenLog Dev) is in use by another session for testing right now. Don't install on it or run Metro against it. If an Android emulator is available locally you may use it to check light and dark themes and take screenshots; otherwise say clearly that the UI was not checked on a device.
+
+Shared notes folder for this group of sessions (outside the repo; read siblings' notes there, leave hand-over notes or large findings there instead of pasting them into messages): /Users/rwitesh/Library/Application Support/Claude/side-session-notes/local_5c93a432-a0ff-4f36-a35c-d1dc93596987
+
+---
+
+<task-notification>
+<task-id>b5jl6jvrl</task-id>
+<tool-use-id>toolu_01HLSrhmLVMhQjGiehsfUbGe</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-rwitesh-Work-openlog--claude-worktrees-welcome-showcase-refresh-46fc55/7f24ff86-701a-486d-8346-8e465da8f632/tasks/b5jl6jvrl.output</output-file>
+<status>completed</status>
+<summary>Background command "pnpm install --frozen-lockfile &gt; /private/tmp/claude-501/s/148795705597/scratchpad/install.log 2&gt;&amp;1; tail -5 /private/tmp/claude-501/s/148795705597/scratchpad/install.log" completed (exit code 0)</summary>
+</task-notification>
