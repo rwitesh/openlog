@@ -68,6 +68,51 @@ The repository includes two writing skills in `.agents/skills/` (linked into `.c
 - When a clear local solution exists, do not add dependencies or new architecture. For Expo packages, use `npx expo install` so versions match the SDK.
 - Do not claim a device-only behavior was verified without running it on a device or emulator.
 
+## Working with the owner
+
+The owner works alone and prompts agents for most work. Follow these rules without being asked.
+
+### Scope
+
+- Do what the request asks. If you find other work, name it in one line. Do not do it.
+- Solve the real case. Do not add checks, options, or abstractions for very rare cases. Example: a release check for a key that nobody writes in `eas.json` is over-hardening.
+- Do not make suggestions only to have something to say. Suggest a change only when there is a real need.
+- If a choice is the owner's to make, give one recommendation and the reason. Do not list every option.
+
+### Git and pull requests
+
+- Start each change on a new branch from a freshly pulled `main`. Use one branch for each pull request.
+- Sign every commit. SSH signing is set up in the repository.
+- Do not add AI attribution, such as `Co-Authored-By` lines or "Generated with" text, to commits or pull requests.
+- Write short commit messages and pull request bodies: what changed, and what was tested.
+- Merge with a merge commit, and only when the owner asks. Do not rebase-merge. Do not force-push `main`.
+- Do not commit untracked files that you did not create. Example: `docs/openlog-plus-plan.md` stays local.
+
+### Secrets and accounts
+
+- Never print, log, or commit key values. To check a key, show only its prefix, for example `goog_` or `test_`.
+- Do not ask the owner to paste keys, passwords, or service-account files into chat.
+- The owner signs in, pays, and accepts terms. Do not do these steps.
+- Ask before you change a cloud console, store, or account setting, and before you delete data that you cannot restore.
+
+### Builds and environments
+
+- `EXPO_PUBLIC_APP_ENV=production` is the only value that builds the store app. Every other build is OpenLog Dev. Do not hardcode either package name in app code. `DEVELOPMENT.md` explains the setup.
+- A store build must never contain a RevenueCat `test_` key.
+- Do not run destructive commands, such as `expo prebuild --clean`, in the main checkout. Use a scratch copy, or a script that the owner runs.
+
+### Testing on the owner's phone
+
+- Before you control a connected phone, make sure that no call is active and that the owner is not using it.
+- Never unlock the phone, uninstall the app, or clear app data. Ask before you replace the timeline or change a system setting.
+- Never complete a purchase. Open the paywall and stop.
+
+### Reports to the owner
+
+- Keep replies short and in plain words. Use a table when you compare things.
+- Say what you tested and how. Say clearly what you did not test.
+- Keep code comments to one line when you can. Write a comment only for the reasons in [Engineering rules](#engineering-rules).
+
 ## Release
 
 This project uses local EAS app versions (`eas.json` sets `appVersionSource` to `local`). Treat the committed `app.json` as the release ledger; never query the stores to choose identifiers. Public versions and native upload identifiers are separate values.
