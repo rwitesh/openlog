@@ -311,9 +311,12 @@ footer {
 footer a {
   color: var(--muted);
 }
+/* Legal pages use a plain font that every device has, so the site still loads no web fonts. */
 .legal {
+  --font-body: Arial, "Helvetica Neue", Helvetica, "Liberation Sans", sans-serif;
   max-width: var(--reading);
   margin: 48px auto 0;
+  font-family: var(--font-body);
 }
 .legal h1 {
   max-width: none;
