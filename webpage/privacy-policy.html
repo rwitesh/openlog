@@ -18,136 +18,214 @@
       <article class="legal">
         <p class="eyebrow">OpenLog / Privacy Policy</p>
         <h1>Privacy Policy</h1>
-        <p class="updated">Last updated: 14 November 2026</p>
+        <p class="updated">Last updated: 17 December 2026</p>
         <p class="lede">
-          OpenLog is an open-source, non-commercial Android app maintained by Rwitesh Bera. This
-          policy covers the app and public website.
+          This policy explains what data OpenLog handles, where it goes, and the choices you have.
+          It covers the OpenLog app and this website.
         </p>
 
-        <h2>Information stored on your device</h2>
+        <section class="summary" aria-labelledby="summary">
+          <h2 id="summary">Summary</h2>
+          <ul>
+            <li>
+              Your timeline stays on your phone, unless you choose to back it up or share it.
+            </li>
+            <li>
+              Cloud backup goes to a storage account that you own. You can encrypt it with a
+              password that only you know.
+            </li>
+            <li>We run no server that stores your content, and we never sell data.</li>
+            <li>
+              The app sends usage events and error reports. They never include what you write,
+              record, or attach.
+            </li>
+            <li>
+              Google Play takes payments. A purchase service checks them with an anonymous ID.
+            </li>
+          </ul>
+        </section>
+
+        <h2>Your content</h2>
         <p>
-          OpenLog does not require an account or provide cloud sync. It stores your timeline on your
-          device so you can create, search, and view entries. Stored information includes entry
-          text, dates, tags, locations, photos, recordings, attachments, your optional profile name,
-          app preferences, and unsaved drafts.
+          Your content is everything you add to OpenLog: entries, dates, tags, places, photos,
+          recordings, files, transcripts, drafts, your optional profile name, and your settings.
+          OpenLog keeps it in app storage on your phone. Photos can keep their original metadata,
+          such as the time or place they were taken.
         </p>
         <p>
-          Some photos stay as original files. They can contain metadata such as capture time or
-          location. OpenLog stores selected media in app storage.
+          We never receive your content. We cannot read it, recover it, or delete it for you.
         </p>
 
-        <h2>Analytics and error reports</h2>
+        <h2>Backups</h2>
         <p>
-          OpenLog uses PostHog for analytics and error reports in the Android app. Events record
-          screen names, app activity, entry actions, media counts, recording duration, backup counts
-          and size, location use, app-lock changes, and notification choices. The app does not ask
-          for analytics consent or provide an in-app way to turn analytics off.
+          Cloud backup is optional and off until you turn it on. It saves a copy of your timeline in
+          a storage account that you own. Today this is Google Drive. The app asks only for access
+          to its own private folder, so it cannot see or change your other files. Your phone
+          uploads the backup straight to your account. It never passes through our servers.
         </p>
         <p>
-          PostHog receives a generated installation ID, app and device details, and the IP address
-          of each request. These details include app version, device model, operating system,
-          language, and time zone. The ID does not contain your name, but it lets PostHog group
-          activity from one installation. The IP address can suggest an approximate region. PostHog
-          processes analytics in the United States.
+          You can protect a cloud backup with a password. The app then encrypts the backup on your
+          phone before it uploads it, so the storage provider cannot read it. The app also shows a
+          recovery code once. Keep the password and the code safe. If you lose both, nobody can
+          open the backup, including us. The provider can still see the number, size, and dates of
+          the backup files.
         </p>
         <p>
-          Regular usage events do not include your profile name, email address, entry text, photos,
-          recordings, attachment names, or exact location coordinates. Error reports can include
-          technical details.
+          Without a password, the backup is protected by your storage provider under its own
+          privacy policy, such as the
+          <a href="https://policies.google.com/privacy" rel="noopener noreferrer"
+            >Google Privacy Policy</a
+          >.
         </p>
         <p>
-          PostHog describes its data handling in its
-          <a href="https://posthog.com/privacy" rel="noopener noreferrer">privacy policy</a>.
+          You can also export your timeline as a backup file. This file is not encrypted. Whoever
+          receives it, such as a folder, an app, or a cloud service that you choose, gets a full
+          copy. When you share a photo or open a file in another app, that app receives the file.
         </p>
-
-        <h2>Location</h2>
         <p>
-          When you choose to add or refresh a location, Android gets your current or recent location
-          and uses its geocoding service to return a place label. That service can receive your
-          coordinates. OpenLog saves the coordinates and place label with your entry or draft. The
-          app does not track your location in the background. Analytics record location use, not your
-          coordinates.
+          Android's own device backup can copy some OpenLog settings. It never copies your content
+          or the key of an encrypted backup.
         </p>
 
-        <h2>Fonts and website</h2>
+        <h2>Features that run on your phone</h2>
         <p>
-          If you choose an optional font, OpenLog downloads it from the jsDelivr CDN. The request
-          includes the font file and standard connection information, such as your IP address. It
-          does not include entry content. The app keeps the font on your device until you remove it
-          or remove the app.
+          Voice transcription and dictation run on your phone. Your recordings and their text are
+          not sent to us or to anyone else. Some features need files that the app downloads when you
+          first use them, such as voice models and optional fonts. These downloads come from public
+          hosts, which receive a normal download request with your IP address and no content.
         </p>
         <p>
-          GitHub Pages hosts the OpenLog website. The site uses system fonts and has no analytics or
-          cookie code. GitHub receives normal page request information, such as your IP address.
-          GitHub explains its data handling in its
-          <a
-            href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement"
-            rel="noopener noreferrer"
-          >
-            privacy statement
-          </a>. The site also links to external services. Their privacy policies apply when you open
-          those links.
+          When you add a place to an entry, the app reads your location once. Android turns it into
+          a place name with its geocoding service. The app never tracks your location in the
+          background.
         </p>
 
-        <h2>Permissions and notifications</h2>
+        <h2>Purchases</h2>
+        <p>
+          Google Play handles payment for OpenLog+. We never see your card or bank details. The app
+          uses a purchase service to check whether OpenLog+ is active. It receives a random
+          anonymous ID, the purchase record from Google Play, app and device details, and your IP
+          address. It never receives your name, your email address, or your content. OpenLog has no
+          account, so restoring a purchase uses your Google Play account.
+        </p>
+
+        <h2>Usage events and error reports</h2>
+        <p>
+          The app sends usage events and error reports to an analytics service. We use them to find
+          bugs and to learn which features people use. The app has no setting to turn this off.
+        </p>
+        <p>
+          Usage events record actions, such as opening a screen, creating an entry, or finishing a
+          backup. Some events add counts or sizes, such as the number of photos added or the size of
+          a backup. Each event also carries a random installation ID, the app version, device model,
+          operating system, language, time zone, and the IP address of the request.
+        </p>
+        <p>
+          Usage events and error reports never include entry text, transcripts, photos, recordings,
+          file names, places, your profile name, or your Google account. The app removes file paths
+          from error reports before it sends them.
+        </p>
+
+        <h2>Permissions</h2>
+        <p>
+          The app asks for a permission only when a feature needs it, such as photos, the
+          microphone, location, files, or notifications. You can turn each permission off in
+          Android settings. Notifications are local notices about backups, restores, and
+          downloads. OpenLog never sends notifications from a server.
+        </p>
+        <p>
+          The optional app lock uses your phone's fingerprint, face, or screen lock. It stops other
+          people from opening the app. It does not encrypt your content on the phone.
+        </p>
+
+        <h2>Services we use</h2>
+        <p>
+          These companies receive data from the app or this website, only for the reasons shown.
+          Each company handles this data under its own privacy policy, which you can read on its
+          website.
+        </p>
         <ul>
-          <li>OpenLog requests photo access when you choose an image.</li>
-          <li>It requests microphone access when you start a recording.</li>
-          <li>It requests foreground location when you choose to add or refresh a place.</li>
-          <li>The system file picker lets you choose attachments and backups.</li>
+          <li>
+            <a href="https://www.google.com" rel="noopener noreferrer">Google</a>:
+            Google Drive for cloud backup, Google Play for payments, and Android geocoding for place
+            names.
+          </li>
+          <li>
+            <a href="https://www.revenuecat.com" rel="noopener noreferrer">RevenueCat</a>:
+            checks purchases.
+          </li>
+          <li>
+            <a href="https://posthog.com" rel="noopener noreferrer">PostHog</a>: usage
+            events and error reports, processed in the United States.
+          </li>
+          <li>
+            <a href="https://huggingface.co" rel="noopener noreferrer">Hugging Face</a>:
+            hosts the voice models.
+          </li>
+          <li>
+            <a href="https://www.jsdelivr.com" rel="noopener noreferrer">jsDelivr</a>: hosts the
+            optional fonts.
+          </li>
+          <li>
+            <a href="https://github.com" rel="noopener noreferrer">GitHub</a>: hosts this website.
+          </li>
         </ul>
+
+        <h2>How long data stays, and how to delete it</h2>
+        <ul>
+          <li>
+            Your content stays on your phone until you delete it or remove the app. Delete timeline
+            data in Settings removes your entries and their media.
+          </li>
+          <li>
+            Cloud backups stay in your own account until you delete them. Turn off cloud backup in
+            the app and choose to delete the backup, or remove OpenLog's access in your account
+            settings.
+          </li>
+          <li>Exported files stay wherever you saved or shared them, until you delete them.</li>
+          <li>
+            We keep usage events and error reports only while they help us improve the app and fix
+            problems. Then we delete them. You can email us to delete them sooner. They do not hold
+            your name, so tell us roughly when you used the app and on which phone model.
+          </li>
+          <li>
+            Google Play and the purchase service keep purchase records as long as they need them for
+            billing, tax, and the law.
+          </li>
+        </ul>
+
+        <h2>Children</h2>
         <p>
-          OpenLog asks for notification permission shortly after the timeline opens. If you allow it,
-          the app shows local backup and import updates. A completion notice can show an entry count
-          and backup size. Your device settings control whether these notices appear on the lock
-          screen. OpenLog does not send remote push notifications.
+          OpenLog is for people aged 13 or older, or older if your country sets a higher minimum
+          age for online services. We do not knowingly collect data from children under 13. If you
+          are a parent and think that your child's data reached us, email us and we will delete it.
         </p>
 
-        <h2>Backups and sharing</h2>
+        <h2>Your rights</h2>
         <p>
-          An exported backup contains your entries, tags, locations, profile name, preferences,
-          attachments, and media. OpenLog compresses the archive but does not encrypt it. You choose
-          where to save or share it. The chosen folder, service, or app receives the copy.
-        </p>
-        <p>
-          Android system backup can copy some app preferences. OpenLog includes only its preferences
-          in that backup, and it leaves out the app lock setting. Your timeline, photos, recordings,
-          and drafts are never part of it. Your device settings control whether the copy happens.
-          When you share a photo or open a file in another app, that app receives the selected file.
+          Depending on where you live, you can have the right to see, correct, or delete data about
+          you. Most of your data is on your phone or in your own storage account, so you control it
+          directly. For anything else, email us.
         </p>
 
-        <h2>Retention and deletion</h2>
+        <h2>Website</h2>
         <p>
-          Saved entries and media stay on your device until you delete them or remove the app.
-          Unsaved drafts stay until you save or discard them. Delete all entries removes entries,
-          tags, and drafts. It also tries to remove media that no remaining entry uses. It does not
-          remove your profile name or preferences.
-        </p>
-        <p>
-          Exported backups, shared files, and system backup copies remain until you or their storage
-          provider deletes them. The app does not promise secure erasure of deleted database data.
+          This website has no analytics, cookies, or web fonts. GitHub, which hosts it, receives
+          normal request details, such as your IP address.
         </p>
 
-        <h2>Security</h2>
+        <h2>Changes to this policy</h2>
         <p>
-          The optional app lock uses your device's biometric or passcode prompt. It does not encrypt
-          entries, media, drafts, or backup files. Protection also depends on your device and its
-          settings.
+          We update this policy when the app starts to collect a new kind of data, uses data in a
+          new way, or adds a service that receives data. The date at the top shows the last change.
+          If a change is large, we will say so in the app or on this website.
         </p>
 
-        <h2>Age and privacy requests</h2>
-        <p>OpenLog does not ask for your age or limit use by age.</p>
+        <h2>Contact</h2>
         <p>
-          Privacy rights depend on where you live. You can send privacy requests to the contact below.
-          OpenLog has no account and keeps no central copy of your timeline.
-        </p>
-
-        <h2>Contact and changes</h2>
-        <p>
-          OpenLog is maintained by Rwitesh Bera as an independent project. For privacy questions,
-          email <a href="mailto:rwiteshbera@gmail.com">rwiteshbera@gmail.com</a>. Google handles
-          email through Gmail. We use your message to reply. We will update this page when our data
-          practices change.
+          OpenLog is made by Rwitesh Bera, an independent developer. Email
+          <a href="mailto:rwiteshbera@gmail.com">rwiteshbera@gmail.com</a> with any question about
+          privacy. We use your email only to reply.
         </p>
       </article>
       <footer>
