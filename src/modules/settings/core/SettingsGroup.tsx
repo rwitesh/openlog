@@ -29,7 +29,7 @@ export function SettingsGroup({
 const styles = StyleSheet.create({
   group: {
     marginHorizontal: space.xl,
-    marginBottom: space.xl,
+    marginBottom: space.lg,
   },
   label: {
     fontSize: 11,

@@ -21,7 +21,6 @@ import {
   SettingsAccessibility,
   SettingsAppearance,
   SettingsDataBackup,
-  SettingsPlus,
   SettingsPrivacy,
   SettingsProfile,
   SettingsTheme,
@@ -223,11 +222,6 @@ function AppNavigator({
         name="SettingsTranscription"
         component={SettingsTranscription}
         options={{ title: "Transcription", headerShadowVisible: false }}
-      />
-      <Stack.Screen
-        name="SettingsPlus"
-        component={SettingsPlus}
-        options={{ title: "OpenLog+", headerShadowVisible: false }}
       />
       <Stack.Screen
         name="SettingsAbout"

@@ -1,6 +1,6 @@
 import { Alert, Platform, ToastAndroid } from "react-native";
 import { reportError } from "@/shared/utils/devLog";
-import { restorePlus, unlockPlus } from "./purchases";
+import { unlockPlus } from "./purchases";
 
 const NO_PURCHASE_FOUND = "No OpenLog+ purchase was found for this Google account.";
 
@@ -28,18 +28,5 @@ export async function openPaywall(
     reportError("purchases:paywall", error);
     Alert.alert("Couldn’t open OpenLog+", "Check your connection and try again.");
     return false;
-  }
-}
-
-export async function restorePurchases(): Promise<void> {
-  try {
-    const restored = await restorePlus();
-    Alert.alert(
-      restored ? "OpenLog+ restored" : "Nothing to restore",
-      restored ? "Your purchase is active on this phone." : NO_PURCHASE_FOUND
-    );
-  } catch (error) {
-    reportError("purchases:restore", error);
-    Alert.alert("Couldn’t restore", "Check your connection and try again.");
   }
 }

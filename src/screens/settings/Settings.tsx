@@ -4,8 +4,10 @@ import { useProfile } from "@/modules/profile";
 import { SettingsGroup, SettingsRow, SettingsScreenScroll } from "@/modules/settings";
 import type { RootStackParamList } from "@/navigation/types";
 import { useBiometricLock } from "@/services/auth";
-import { usePlusStatus } from "@/services/purchases/purchases";
+import { openPaywall } from "@/services/purchases/plusActions";
+import { managePlus, type PlusStatus, usePlusStatus } from "@/services/purchases/purchases";
 import { APP_VERSION } from "@/shared/utils";
+import { reportError } from "@/shared/utils/devLog";
 import { ACCENT_OPTIONS, type ThemeMode, usePreferences, useTheme } from "@/theme";
 
 type Props = NativeStackScreenProps<RootStackParamList, "Settings">;
@@ -14,6 +16,12 @@ const THEME_LABELS: Record<ThemeMode, string> = {
   light: "Light",
   dark: "Dark",
   system: "System",
+};
+
+const PLUS_SUBTITLES: Record<PlusStatus, string> = {
+  active: "Active",
+  inactive: "Inactive",
+  unknown: "Transcription and Drive backup",
 };
 
 /**
@@ -27,7 +35,7 @@ export function SettingsScreen({ navigation }: Props) {
   const { preferences } = usePreferences();
   const { name } = useProfile();
   const { enabled: biometricLock } = useBiometricLock();
-  const hasPlus = usePlusStatus() === "active";
+  const plusStatus = usePlusStatus();
   const { colors } = theme;
 
   const { appearance } = preferences;
@@ -41,9 +49,14 @@ export function SettingsScreen({ navigation }: Props) {
         <SettingsRow
           icon={{ ionicons: "diamond-outline" }}
           title="OpenLog+"
-          subtitle={hasPlus ? "Active" : "Transcription and Google Drive backup"}
+          subtitle={PLUS_SUBTITLES[plusStatus]}
           tint={colors.marker}
-          onPress={() => navigation.navigate("SettingsPlus")}
+          // The RevenueCat screens hold purchase, restore and cancellation, so OpenLog has none.
+          onPress={() => {
+            if (plusStatus === "active") {
+              managePlus().catch((error) => reportError("purchases:customerCenter", error));
+            } else void openPaywall("plus_settings");
+          }}
         />
       </SettingsGroup>
 
@@ -94,7 +107,7 @@ export function SettingsScreen({ navigation }: Props) {
         <SettingsRow
           icon="hard-drive"
           title="Data & backup"
-          subtitle="Google Drive, local backup, storage"
+          subtitle="Drive, local backup, storage"
           onPress={() => navigation.navigate("SettingsDataBackup")}
         />
 

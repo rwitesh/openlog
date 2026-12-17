@@ -170,7 +170,7 @@ export function DriveBackupSection({
 
   if (availability !== "available") {
     return (
-      <SettingsGroup label="GOOGLE DRIVE">
+      <SettingsGroup label="DRIVE">
         <SettingsRow
           icon="cloud-off"
           title="Google Drive backup"
@@ -264,7 +264,7 @@ export function DriveBackupSection({
           ]
         );
       } else {
-        Alert.alert("Backup found", "This backup is empty. Use it for new backups?", [
+        Alert.alert("No backups yet", "This account has no OpenLog backups yet. Back up to it?", [
           cancel,
           keep,
         ]);
@@ -604,7 +604,7 @@ export function DriveBackupSection({
 
   return (
     <>
-      <SettingsGroup label="GOOGLE DRIVE">
+      <SettingsGroup label="DRIVE">
         <ToggleRow
           label="Back up to Google Drive"
           subtitle={

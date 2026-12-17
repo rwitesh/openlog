@@ -112,12 +112,6 @@ export async function unlockPlus({
   return unlocked ? "unlocked" : "dismissed";
 }
 
-/** Restores earlier purchases. Call this only from a user action. */
-export async function restorePlus(): Promise<boolean> {
-  if (!configurePurchases()) return false;
-  return applyCustomerInfo(await Purchases.restorePurchases());
-}
-
 /** Opens the RevenueCat Customer Center to manage or cancel the subscription. */
 export async function managePlus(): Promise<void> {
   if (!configurePurchases()) return;

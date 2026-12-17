@@ -1,7 +1,8 @@
 import Feather from "@expo/vector-icons/Feather";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import {
   Animated,
+  Image,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
   Pressable,
@@ -11,51 +12,97 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { TimelineRail } from "@/modules/timeline/components/TimelineRail";
-import { AudioWaveform } from "@/shared/components";
+import { ComposeAttachments, DateTimeBadges } from "@/modules/compose";
+import { EntryRow, TagChip } from "@/modules/entry";
+import { TimelineRail } from "@/modules/timeline";
+import { AudioWaveform } from "@/shared/components/AudioWaveform";
 import { ThemedText } from "@/shared/components/ThemedText";
-import {
-  metrics,
-  press,
-  radius,
-  space,
-  type ThemeColors,
-  typography,
-  useEntryPreferences,
-  useTheme,
-} from "@/theme";
-
-const CTA_BLUE = "#3663E9";
-
-// Predictable timestamps for the preview: 28th and 14th of August 2026.
-const TS_DAY_28 = 1787875200000;
-const TS_DAY_14 = 1786665600000;
+import type { Entry, Tag } from "@/shared/types";
+import { metrics, press, radius, space, typography, useTheme } from "@/theme";
 
 const SHOWCASE_SLIDES = [
   {
     key: "capture",
     title: "Capture life as it happens",
-    subtitle:
-      "Notes, moments, plans, goals, to-dos, photos, or voice notes. A home for whatever is on your mind.",
+    subtitle: "Text, photos, voice notes, files. Whatever is on your mind.",
+  },
+  {
+    key: "voice",
+    title: "Say it out loud",
+    subtitle: "Record a voice note when typing feels slow.",
   },
   {
     key: "timeline",
     title: "An unbroken timeline",
-    subtitle:
-      "Your moments connect along a living thread. Days flow together naturally, at your own rhythm.",
-  },
-  {
-    key: "privacy",
-    title: "A calm, private space",
-    subtitle:
-      "Your entries stay on your device. Never shared, never sold, and always in your control.",
+    subtitle: "Everything on one thread, kept on your phone. Back it up anytime.",
   },
 ] as const;
 
-function BlinkingCursor({ color }: { color: string }) {
+type SlideKey = (typeof SHOWCASE_SLIDES)[number]["key"];
+
+// Local clock times, so the samples read the same in every time zone.
+const at = (month: number, day: number, hour: number, minute: number) =>
+  new Date(2026, month - 1, day, hour, minute).getTime();
+
+// Bundled CC0 photos (Unsplash, via Wikimedia Commons). The URIs go through the same image
+// components that show real entry photos.
+const RAIN_PHOTO = Image.resolveAssetSource(require("../../../assets/welcome/rain-window.jpg")).uri;
+const COFFEE_PHOTO = Image.resolveAssetSource(require("../../../assets/welcome/coffee.jpg")).uri;
+
+const SAMPLE_PLACE = { latitude: 35.0116, longitude: 135.7681, name: "Kyoto" };
+const TAG_TRAVEL: Tag = { id: "sample-travel", name: "Travel", colorId: "sage" };
+
+const TIMELINE_SAMPLES: Entry[] = [
+  {
+    id: "sample-coffee",
+    createdAt: at(8, 28, 8, 40),
+    updatedAt: at(8, 28, 8, 40),
+    text: "Morning coffee on the balcony. The street is still quiet.",
+    images: [COFFEE_PHOTO],
+    audios: [],
+    attachments: [],
+    tags: [],
+    location: SAMPLE_PLACE,
+  },
+  {
+    id: "sample-tickets",
+    createdAt: at(8, 14, 21, 30),
+    updatedAt: at(8, 14, 21, 30),
+    text: "Train tickets for the trip.",
+    images: [],
+    audios: [],
+    attachments: [
+      { uri: "sample-tickets.pdf", name: "Tickets.pdf", mime: "application/pdf", size: 184_000 },
+    ],
+    tags: [],
+  },
+];
+
+/** Shows a sample of real app UI; it takes no touches and stays out of the screen reader. */
+function SampleFrame({ children, inset = false }: { children: ReactNode; inset?: boolean }) {
+  const { colors } = useTheme().theme;
+  return (
+    <View
+      pointerEvents="none"
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={[
+        styles.sampleFrame,
+        inset && styles.sampleFrameInset,
+        { backgroundColor: colors.surface, borderColor: colors.separator },
+      ]}
+    >
+      {children}
+    </View>
+  );
+}
+
+function BlinkingCursor() {
+  const { colors, motion } = useTheme().theme;
   const opacity = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
+    if (motion.level === "reduced") return;
     const anim = Animated.loop(
       Animated.sequence([
         Animated.timing(opacity, { toValue: 0, duration: 480, useNativeDriver: true }),
@@ -64,210 +111,100 @@ function BlinkingCursor({ color }: { color: string }) {
     );
     anim.start();
     return () => anim.stop();
-  }, [opacity]);
+  }, [opacity, motion.level]);
 
-  return <Animated.View style={[styles.cursor, { backgroundColor: color, opacity }]} />;
+  return <Animated.View style={[styles.cursor, { backgroundColor: colors.accent, opacity }]} />;
 }
 
-function CaptureGraphic({ colors }: { colors: ThemeColors }) {
+function CaptureSample() {
+  const { colors, typography: themeType } = useTheme().theme;
+  return (
+    <SampleFrame>
+      <DateTimeBadges when={at(8, 28, 22, 42)} location={SAMPLE_PLACE} readOnly />
+      <View style={styles.composeBody}>
+        <View style={styles.composeLine}>
+          <ThemedText style={[themeType.composerText, styles.shrink, { color: colors.text }]}>
+            Rain on the window all evening.
+          </ThemedText>
+          <BlinkingCursor />
+        </View>
+        <View style={styles.chipRow}>
+          <TagChip tag={TAG_TRAVEL} />
+        </View>
+      </View>
+      <View style={styles.composeMedia}>
+        <ComposeAttachments imageUris={[RAIN_PHOTO]} onRemoveImage={() => {}} />
+      </View>
+    </SampleFrame>
+  );
+}
+
+// Copies the layout of AudioDraftPreview: that component opens a native audio player, and the
+// welcome screen has no recording for it to load.
+function VoiceNoteSample() {
+  const { colors } = useTheme().theme;
   return (
     <View
       style={[
-        styles.cardGraphic,
+        styles.voiceNote,
         { backgroundColor: colors.surfaceMuted, borderColor: colors.separator },
       ]}
     >
-      <View style={styles.cardGraphicHeader}>
-        <ThemedText weight="medium" style={[typography.caption, { color: colors.textSecondary }]}>
-          Today · 10:42 PM
-        </ThemedText>
-        <View style={styles.quietLocLockup}>
-          <Feather name="map-pin" size={11} color={colors.textTertiary} />
-          <ThemedText style={[typography.caption, { color: colors.textSecondary }]}>
-            Tokyo
-          </ThemedText>
-        </View>
+      <View style={[styles.voicePlay, { backgroundColor: colors.marker }]}>
+        <Feather name="play" size={metrics.iconSm} color="#FFFFFF" />
       </View>
-
-      <View style={styles.cardGraphicBody}>
-        <ThemedText style={[typography.entryText, { color: colors.text }]}>
-          Rain smells crazy tonight
-        </ThemedText>
-        <BlinkingCursor color={colors.accent} />
+      <View style={styles.voiceWave}>
+        <AudioWaveform seed="welcome-voice-note" progress={0} height={22} />
+        <ThemedText style={[typography.caption, { color: colors.textSecondary }]}>0:42</ThemedText>
       </View>
-
-      <View style={styles.chipsRow}>
-        <View
-          style={[
-            styles.audioPill,
-            { backgroundColor: colors.surface, borderColor: colors.separator },
-          ]}
-        >
-          <View style={[styles.audioMicCircle, { backgroundColor: colors.marker }]}>
-            <Feather name="mic" size={10} color="#FFFFFF" />
-          </View>
-          <View style={styles.audioWaveWrap}>
-            <AudioWaveform seed="showcase-audio" progress={0.52} height={16} />
-          </View>
-          <ThemedText style={[typography.caption, { color: colors.textSecondary, fontSize: 11 }]}>
-            0:14
-          </ThemedText>
-        </View>
-
-        <View
-          style={[
-            styles.photoPill,
-            { backgroundColor: colors.surface, borderColor: colors.separator },
-          ]}
-        >
-          <Feather name="image" size={11} color={colors.textSecondary} />
-          <ThemedText
-            weight="medium"
-            style={[styles.photoPillText, { color: colors.textSecondary }]}
-          >
-            coffee.jpg
-          </ThemedText>
-        </View>
+      <View style={[styles.transcribeBtn, { borderColor: colors.separator }]}>
+        <Feather name="type" size={metrics.iconXs} color={colors.textSecondary} />
+        <ThemedText weight="medium" style={[styles.transcribeText, { color: colors.text }]}>
+          Transcribe
+        </ThemedText>
       </View>
     </View>
   );
 }
 
-function TimelineGraphic({ colors }: { colors: ThemeColors }) {
-  const { timelineDensity } = useEntryPreferences();
-  const isCompact = timelineDensity === "compact";
-
+function VoiceSample() {
+  const { colors, typography: themeType } = useTheme().theme;
   return (
-    <View
-      style={[
-        styles.realTimelineBox,
-        { backgroundColor: colors.surfaceMuted, borderColor: colors.separator },
-      ]}
-    >
-      <TimelineRail dayTs={TS_DAY_28} showDate isFirst={false} isLast={false}>
-        <View style={[styles.timelineEntryRow, isCompact && styles.timelineEntryRowCompact]}>
-          <View style={styles.timelineMeta}>
-            <ThemedText
-              weight="medium"
-              style={[styles.timelineMetaText, { color: colors.textSecondary }]}
-            >
-              10:15 AM
-            </ThemedText>
-            <ThemedText style={[styles.timelineMetaDot, { color: colors.textTertiary }]}>
-              ·
-            </ThemedText>
-            <View style={styles.quietLocLockup}>
-              <Feather name="map-pin" size={10} color={colors.textTertiary} />
-              <ThemedText
-                weight="medium"
-                style={[styles.timelineMetaText, { color: colors.textSecondary }]}
-                numberOfLines={1}
-              >
-                Tokyo
-              </ThemedText>
-            </View>
-          </View>
-          <Feather name="more-vertical" size={15} color={colors.textTertiary} />
-        </View>
-        <ThemedText style={[typography.entryText, { color: colors.text }]} numberOfLines={1}>
-          Morning coffee on the balcony.
+    <SampleFrame>
+      <DateTimeBadges when={at(8, 28, 19, 10)} readOnly />
+      <View style={styles.composeBody}>
+        <ThemedText style={[themeType.composerText, { color: colors.text }]}>
+          Walked home along the river. The lanterns were just coming on.
         </ThemedText>
-      </TimelineRail>
-
-      <TimelineRail dayTs={TS_DAY_14} showDate isFirst={false} isLast>
-        <View style={[styles.timelineEntryRow, isCompact && styles.timelineEntryRowCompact]}>
-          <View style={styles.timelineMeta}>
-            <ThemedText
-              weight="medium"
-              style={[styles.timelineMetaText, { color: colors.textSecondary }]}
-            >
-              09:30 PM
-            </ThemedText>
-            <ThemedText style={[styles.timelineMetaDot, { color: colors.textTertiary }]}>
-              ·
-            </ThemedText>
-            <View style={styles.quietLocLockup}>
-              <Feather name="map-pin" size={10} color={colors.textTertiary} />
-              <ThemedText
-                weight="medium"
-                style={[styles.timelineMetaText, { color: colors.textSecondary }]}
-                numberOfLines={1}
-              >
-                Kyoto
-              </ThemedText>
-            </View>
-          </View>
-          <Feather name="more-vertical" size={15} color={colors.textTertiary} />
-        </View>
-        <ThemedText style={[typography.entryText, { color: colors.text }]} numberOfLines={1}>
-          Quiet walk past wooden tea houses.
-        </ThemedText>
-      </TimelineRail>
-    </View>
+        <VoiceNoteSample />
+      </View>
+    </SampleFrame>
   );
 }
 
-function PrivacyGraphic({ colors }: { colors: ThemeColors }) {
+function TimelineSample() {
   return (
-    <View style={styles.privacyGraphicWrap}>
-      <View
-        style={[
-          styles.shieldCircle,
-          {
-            backgroundColor: `${colors.accent}18`,
-            borderColor: `${colors.accent}40`,
-          },
-        ]}
-      >
-        <Feather name="shield" size={32} color={colors.accent} />
-      </View>
-
-      <View style={styles.privacyBadgesCol}>
-        <View
-          style={[
-            styles.privacyBadge,
-            { backgroundColor: colors.surfaceMuted, borderColor: colors.separator },
-          ]}
+    <SampleFrame inset>
+      {TIMELINE_SAMPLES.map((entry, index) => (
+        <TimelineRail
+          key={entry.id}
+          dayTs={entry.createdAt}
+          showDate
+          isFirst={false}
+          isLast={index === TIMELINE_SAMPLES.length - 1}
         >
-          <View style={[styles.badgeIconBox, { backgroundColor: "#3B82F618" }]}>
-            <Feather name="smartphone" size={14} color="#3B82F6" />
-          </View>
-          <ThemedText weight="medium" style={[typography.caption, { color: colors.text }]}>
-            Local first & offline
-          </ThemedText>
-        </View>
-
-        <View
-          style={[
-            styles.privacyBadge,
-            { backgroundColor: colors.surfaceMuted, borderColor: colors.separator },
-          ]}
-        >
-          <View style={[styles.badgeIconBox, { backgroundColor: "#8B5CF618" }]}>
-            <Feather name="lock" size={14} color="#8B5CF6" />
-          </View>
-          <ThemedText weight="medium" style={[typography.caption, { color: colors.text }]}>
-            Private by default
-          </ThemedText>
-        </View>
-
-        <View
-          style={[
-            styles.privacyBadge,
-            { backgroundColor: colors.surfaceMuted, borderColor: colors.separator },
-          ]}
-        >
-          <View style={[styles.badgeIconBox, { backgroundColor: "#10B98118" }]}>
-            <Feather name="download" size={14} color="#10B981" />
-          </View>
-          <ThemedText weight="medium" style={[typography.caption, { color: colors.text }]}>
-            Export & backup anytime
-          </ThemedText>
-        </View>
-      </View>
-    </View>
+          <EntryRow entry={entry} />
+        </TimelineRail>
+      ))}
+    </SampleFrame>
   );
 }
+
+const SLIDE_SAMPLES: Record<SlideKey, () => ReactNode> = {
+  capture: CaptureSample,
+  voice: VoiceSample,
+  timeline: TimelineSample,
+};
 
 interface WelcomeShowcaseProps {
   onFinish: () => void;
@@ -282,6 +219,7 @@ export function WelcomeShowcase({ onFinish }: WelcomeShowcaseProps) {
   const scrollRef = useRef<ScrollView>(null);
   const scrollX = useRef(new Animated.Value(0)).current;
   const [activeSlide, setActiveSlide] = useState(0);
+  const isLastSlide = activeSlide === SHOWCASE_SLIDES.length - 1;
 
   const handleSlideScroll = Animated.event([{ nativeEvent: { contentOffset: { x: scrollX } } }], {
     useNativeDriver: false,
@@ -293,7 +231,7 @@ export function WelcomeShowcase({ onFinish }: WelcomeShowcaseProps) {
   };
 
   const handleNextPress = () => {
-    if (activeSlide < SHOWCASE_SLIDES.length - 1) {
+    if (!isLastSlide) {
       const next = activeSlide + 1;
       scrollRef.current?.scrollTo({ x: next * width, animated: true });
       setActiveSlide(next);
@@ -327,8 +265,14 @@ export function WelcomeShowcase({ onFinish }: WelcomeShowcaseProps) {
         </ThemedText>
         <Pressable
           onPress={onFinish}
+          disabled={isLastSlide}
           hitSlop={space.md}
-          style={({ pressed }) => [styles.skipTopBtn, pressed && press]}
+          style={({ pressed }) => [
+            styles.skipTopBtn,
+            // Hidden, not removed, on the last slide: "Get started" does the same, and the bar keeps its height.
+            isLastSlide && styles.hidden,
+            pressed && press,
+          ]}
           accessibilityRole="button"
           accessibilityLabel="Skip intro"
         >
@@ -349,37 +293,36 @@ export function WelcomeShowcase({ onFinish }: WelcomeShowcaseProps) {
         onMomentumScrollEnd={handleMomentumScrollEnd}
         style={styles.showcaseScroll}
       >
-        {SHOWCASE_SLIDES.map((slide, index) => (
-          <View key={slide.key} style={[styles.slidePage, { width }]}>
-            <View style={styles.slideContent}>
-              {index === 0 ? (
-                <CaptureGraphic colors={colors} />
-              ) : index === 1 ? (
-                <TimelineGraphic colors={colors} />
-              ) : (
-                <PrivacyGraphic colors={colors} />
-              )}
+        {SHOWCASE_SLIDES.map((slide) => {
+          const Sample = SLIDE_SAMPLES[slide.key];
+          return (
+            <View key={slide.key} style={[styles.slidePage, { width }]}>
+              <View style={styles.slideContent}>
+                <View style={styles.sampleSlot}>
+                  <Sample />
+                </View>
 
-              <View style={styles.slideTextBlock}>
-                <ThemedText
-                  weight="semibold"
-                  style={[typography.headerGreeting, styles.slideTitle, { color: colors.text }]}
-                >
-                  {slide.title}
-                </ThemedText>
-                <ThemedText
-                  style={[
-                    typography.headerSubtitle,
-                    styles.slideSubtitle,
-                    { color: colors.textSecondary },
-                  ]}
-                >
-                  {slide.subtitle}
-                </ThemedText>
+                <View style={styles.slideTextBlock}>
+                  <ThemedText
+                    weight="semibold"
+                    style={[typography.headerGreeting, styles.slideTitle, { color: colors.text }]}
+                  >
+                    {slide.title}
+                  </ThemedText>
+                  <ThemedText
+                    style={[
+                      typography.headerSubtitle,
+                      styles.slideSubtitle,
+                      { color: colors.textSecondary },
+                    ]}
+                  >
+                    {slide.subtitle}
+                  </ThemedText>
+                </View>
               </View>
             </View>
-          </View>
-        ))}
+          );
+        })}
       </ScrollView>
 
       <View style={styles.showcaseBottomBar}>
@@ -402,7 +345,7 @@ export function WelcomeShowcase({ onFinish }: WelcomeShowcaseProps) {
             <View style={styles.navBackPlaceholder} />
           )}
 
-          <View style={styles.dotsRow}>
+          <View style={styles.dotsRow} pointerEvents="none">
             {SHOWCASE_SLIDES.map((slide, idx) => {
               const dotWidth = scrollX.interpolate({
                 inputRange: [(idx - 1) * width, idx * width, (idx + 1) * width],
@@ -435,23 +378,17 @@ export function WelcomeShowcase({ onFinish }: WelcomeShowcaseProps) {
             hitSlop={space.sm}
             style={({ pressed }) => [
               styles.navForwardBtn,
-              activeSlide === SHOWCASE_SLIDES.length - 1 && styles.navGetStartedBtn,
-              { backgroundColor: CTA_BLUE },
+              isLastSlide && styles.navGetStartedBtn,
+              { backgroundColor: colors.accent },
               pressed && press,
             ]}
             accessibilityRole="button"
-            accessibilityLabel={
-              activeSlide === SHOWCASE_SLIDES.length - 1 ? "Get Started" : "Next slide"
-            }
+            accessibilityLabel={isLastSlide ? "Get started" : "Next slide"}
           >
             <ThemedText weight="medium" style={[typography.settingLabel, { color: "#FFFFFF" }]}>
-              {activeSlide === SHOWCASE_SLIDES.length - 1 ? "Get Started" : "Next"}
+              {isLastSlide ? "Get started" : "Next"}
             </ThemedText>
-            <Feather
-              name={activeSlide === SHOWCASE_SLIDES.length - 1 ? "check" : "arrow-right"}
-              size={15}
-              color="#FFFFFF"
-            />
+            <Feather name={isLastSlide ? "check" : "arrow-right"} size={15} color="#FFFFFF" />
           </Pressable>
         </View>
       </View>
@@ -461,6 +398,8 @@ export function WelcomeShowcase({ onFinish }: WelcomeShowcaseProps) {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  shrink: { flexShrink: 1 },
+  hidden: { opacity: 0 },
   showcaseTopBar: {
     flexDirection: "row",
     alignItems: "center",
@@ -485,20 +424,28 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.xxl,
     justifyContent: "center",
   },
+  // The text sits at one height on every slide; each sample centres in the space above it.
   slideContent: {
-    flex: 0.78,
+    flex: 1,
+    gap: space.xxl,
+    paddingTop: space.lg,
+    paddingBottom: space.xxxl,
+  },
+  sampleSlot: {
+    flex: 1,
     justifyContent: "center",
-    gap: space.lg,
+    minHeight: 0,
   },
   slideTextBlock: {
     gap: space.sm,
   },
+  // Two lines are kept for every subtitle, so a one-line one doesn't move the title.
+  slideSubtitle: {
+    minHeight: 48,
+  },
   slideTitle: {
     fontSize: 26,
     lineHeight: 32,
-  },
-  slideSubtitle: {
-    lineHeight: 22,
   },
   showcaseBottomBar: {
     paddingHorizontal: space.xxl,
@@ -533,7 +480,11 @@ const styles = StyleSheet.create({
   navGetStartedBtn: {
     paddingHorizontal: space.xl,
   },
+  // Centred on the screen, whatever the widths of the buttons beside it.
   dotsRow: {
+    position: "absolute",
+    left: 0,
+    right: 0,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
@@ -543,133 +494,77 @@ const styles = StyleSheet.create({
     height: 6,
     borderRadius: 3,
   },
+  sampleFrame: {
+    width: "100%",
+    flexShrink: 1,
+    borderRadius: radius.lg,
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: "hidden",
+    paddingVertical: space.sm,
+  },
+  // The same gutters as the Appearance preview, which also shows rows on a rail.
+  sampleFrameInset: {
+    paddingVertical: space.md,
+    paddingLeft: space.md,
+    paddingRight: space.lg,
+  },
+  // Matches the editor's side padding on the write screen.
+  composeBody: {
+    paddingHorizontal: space.xxl,
+    paddingBottom: space.md,
+    gap: space.md,
+    alignItems: "flex-start",
+  },
+  // A horizontal ScrollView grows to fill its parent; this keeps the strip at its own height.
+  composeMedia: {
+    flexGrow: 0,
+    marginTop: -space.md,
+    paddingBottom: space.md,
+  },
+  composeLine: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  chipRow: {
+    flexDirection: "row",
+  },
   cursor: {
     width: 2,
-    height: 18,
+    height: 20,
     marginLeft: 2,
     borderRadius: 1,
   },
-  cardGraphic: {
-    width: "100%",
-    borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    padding: space.lg,
+  voiceNote: {
+    alignSelf: "stretch",
+    flexDirection: "row",
+    alignItems: "center",
     gap: space.md,
-  },
-  cardGraphicHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-  quietLocLockup: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 3,
-  },
-  cardGraphicBody: {
-    flexDirection: "row",
-    alignItems: "center",
-    minHeight: 28,
-  },
-  chipsRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.sm,
-    flexWrap: "wrap",
-  },
-  audioPill: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.xs + 2,
-    paddingLeft: 4,
-    paddingRight: space.sm,
-    paddingVertical: 4,
-    borderRadius: 999,
+    borderRadius: radius.md,
     borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: space.md,
+    paddingVertical: space.sm,
   },
-  audioMicCircle: {
-    width: 18,
-    height: 18,
-    borderRadius: 9,
+  voicePlay: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     alignItems: "center",
     justifyContent: "center",
   },
-  audioWaveWrap: {
-    width: 90,
+  voiceWave: {
+    flex: 1,
+    gap: space.xs,
+    minWidth: 0,
   },
-  photoPill: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    paddingHorizontal: space.sm,
-    paddingVertical: 5,
-    borderRadius: 999,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  photoPillText: {
-    fontSize: 11,
-    lineHeight: 13,
-  },
-  realTimelineBox: {
-    width: "100%",
-    borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    paddingVertical: space.md,
-    paddingHorizontal: space.sm,
-  },
-  timelineEntryRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: space.xs,
-  },
-  timelineEntryRowCompact: {
-    marginBottom: 2,
-  },
-  timelineMeta: {
+  transcribeBtn: {
     flexDirection: "row",
     alignItems: "center",
     gap: space.xs,
-  },
-  timelineMetaText: {
-    fontSize: 12,
-    lineHeight: 14,
-  },
-  timelineMetaDot: {
-    fontSize: 12,
-    lineHeight: 14,
-  },
-  privacyGraphicWrap: {
-    width: "100%",
-    alignItems: "center",
-    gap: space.lg,
-  },
-  shieldCircle: {
-    width: 68,
-    height: 68,
-    borderRadius: 34,
     borderWidth: StyleSheet.hairlineWidth,
-    alignItems: "center",
-    justifyContent: "center",
+    borderRadius: radius.sm,
+    paddingHorizontal: space.sm,
+    paddingVertical: space.xs,
   },
-  privacyBadgesCol: {
-    width: "100%",
-    gap: space.sm,
-  },
-  privacyBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.sm,
-    paddingHorizontal: space.md,
-    paddingVertical: space.sm,
-    borderRadius: radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  badgeIconBox: {
-    width: 26,
-    height: 26,
-    borderRadius: 6,
-    alignItems: "center",
-    justifyContent: "center",
-  },
+  transcribeText: { fontSize: 13, lineHeight: 18 },
+  // SettingsGroup sets its own side margin for the settings screen; the frame already insets it.
 });

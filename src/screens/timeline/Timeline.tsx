@@ -27,7 +27,8 @@ export function TimelineScreen({ navigation }: { navigation: Nav }) {
   const [searchActive, setSearchActive] = useState(false);
   // Only people without OpenLog+ see the diamond. "unknown" also hides it, so it never flashes
   // for subscribers and builds without purchases never show it.
-  const showPlus = usePlusStatus() === "inactive";
+  const plusStatus = usePlusStatus();
+  const showPlus = plusStatus === "inactive";
 
   const permissionAskedRef = useRef(false);
 
@@ -74,6 +75,7 @@ export function TimelineScreen({ navigation }: { navigation: Nav }) {
   return (
     <View style={[styles.flex, { backgroundColor: colors.background }]}>
       <TimelineHeader
+        hasPlus={plusStatus === "active"}
         onOpenPlus={showPlus ? () => void openPaywall("home") : undefined}
         onOpenSearch={() => setSearchActive(true)}
         onOpenCalendar={() => setDayPickerOpen(true)}
