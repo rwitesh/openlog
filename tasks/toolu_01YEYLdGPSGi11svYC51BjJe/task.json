@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_01YEYLdGPSGi11svYC51BjJe",
+  "agent_id": "a5de78a5f389a7f75",
+  "subagent_type": "general-purpose",
+  "task_description": "Marketing and copy review of slides",
+  "token_usage": {
+    "input_tokens": 10,
+    "cache_creation_tokens": 79059,
+    "cache_read_tokens": 287168,
+    "output_tokens": 4571,
+    "api_call_count": 5
+  },
+  "started_at": "2026-12-17T22:28:43.614538+05:30",
+  "completed_at": "2026-12-17T22:29:32.362448+05:30"
+}
