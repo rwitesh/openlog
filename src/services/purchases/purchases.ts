@@ -3,6 +3,7 @@ import { Platform } from "react-native";
 import Purchases, { type CustomerInfo, LOG_LEVEL } from "react-native-purchases";
 import RevenueCatUI from "react-native-purchases-ui";
 import { analytics } from "@/config/analytics";
+import { APPLICATION_ID } from "@/shared/utils/appInfo";
 import { reportError } from "@/shared/utils/devLog";
 
 /** The RevenueCat entitlement that OpenLog+ grants. It must match the dashboard identifier. */
@@ -14,11 +15,13 @@ const configuredKey = Platform.select({
   ios: process.env.EXPO_PUBLIC_REVENUECAT_IOS_KEY,
 });
 
-/**
- * A Test Store key ("test_…") unlocks OpenLog+ without payment. Only debug builds may use one,
- * so a release build that picks it up from a local .env runs with purchases off instead.
- */
-const apiKey = !__DEV__ && configuredKey?.startsWith("test_") ? undefined : configuredKey;
+const DEV_APPLICATION_ID = "share.openlog.mobile.dev";
+
+// A Test Store key gives OpenLog+ for free, so only OpenLog Dev may use one.
+const apiKey =
+  configuredKey?.startsWith("test_") && APPLICATION_ID !== DEV_APPLICATION_ID
+    ? undefined
+    : configuredKey;
 
 /** `unknown` lasts until the first customer info arrives, and stays when this build has no key. */
 export type PlusStatus = "unknown" | "active" | "inactive";
