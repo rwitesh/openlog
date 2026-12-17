@@ -28,6 +28,8 @@ concurrency:
   cancel-in-progress: false
 
 env:
+  # app.config.js builds the store app only for this value. eas.json sets the same value on EAS.
+  EXPO_PUBLIC_APP_ENV: production
   PLAY_PACKAGE_NAME: share.openlog.mobile
   PLAY_TRACK: ${{ inputs.track || 'production' }}
   PLAY_STATUS: ${{ inputs.status || 'completed' }}
@@ -52,14 +54,23 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Verify release version
+      - name: Verify release config
         id: version
         run: |
           config=$(pnpm exec expo config --type public --json)
           version=$(echo "$config" | jq -r '.version')
           version_code=$(echo "$config" | jq -r '.android.versionCode')
+          package=$(echo "$config" | jq -r '.android.package')
           package_version=$(jq -r '.version' package.json)
-          echo "Resolved version=$version android.versionCode=$version_code"
+          echo "Resolved package=$package version=$version android.versionCode=$version_code"
+          if [ "$package" != "$PLAY_PACKAGE_NAME" ]; then
+            echo "::error::The app config resolves to $package, not $PLAY_PACKAGE_NAME"
+            exit 1
+          fi
+          if [ "$(jq -r '.build.production.env.EXPO_PUBLIC_APP_ENV' eas.json)" != "production" ]; then
+            echo "::error::The production profile in eas.json must set EXPO_PUBLIC_APP_ENV=production"
+            exit 1
+          fi
           if [ "$version" != "$package_version" ]; then
             echo "::error::app.json version $version does not match package.json version $package_version"
             exit 1
@@ -90,6 +101,18 @@ jobs:
           # pnpm refuses eas-cli's unapproved build scripts (dtrace-provider, protobufjs).
           packager: npm
           token: ${{ secrets.EXPO_TOKEN }}
+
+      # A Test Store key in the store app gives OpenLog+ for free. Only the key prefix is shown.
+      - name: Verify production keys
+        run: |
+          key=$(eas env:list production --format short --include-sensitive | sed -n 's/^EXPO_PUBLIC_REVENUECAT_ANDROID_KEY=//p')
+          case "$key" in
+            goog_*) echo "RevenueCat Android key: goog_ (Google Play)" ;;
+            *)
+              echo "::error::EXPO_PUBLIC_REVENUECAT_ANDROID_KEY in the EAS production environment must be a goog_ key"
+              exit 1
+              ;;
+          esac
 
       - name: Build on EAS
         id: build
