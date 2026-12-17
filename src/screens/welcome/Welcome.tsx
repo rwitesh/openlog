@@ -17,8 +17,6 @@ import { WelcomeShowcase } from "./WelcomeShowcase";
 
 type Props = NativeStackScreenProps<RootStackParamList, "Welcome">;
 
-const CTA_BLUE = "#3663E9";
-
 function headerFor(step: Step) {
   switch (step) {
     case "showcase":
@@ -109,6 +107,7 @@ export function WelcomeScreen({ navigation }: Props) {
             disabled={!canContinue}
             style={({ pressed }) => [
               styles.ctaButton,
+              { backgroundColor: colors.accent, borderColor: colors.accent },
               !canContinue && styles.ctaDimmed,
               canContinue && pressed && press,
             ]}
@@ -172,8 +171,6 @@ const styles = StyleSheet.create({
     height: metrics.btnMd + 8,
     borderRadius: radius.lg,
     borderWidth: StyleSheet.hairlineWidth,
-    backgroundColor: CTA_BLUE,
-    borderColor: CTA_BLUE,
     alignItems: "center",
     justifyContent: "center",
   },

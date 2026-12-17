@@ -6,6 +6,8 @@ import { metrics, radius, space, useTheme } from "@/theme";
 import { HeaderIconActions } from "./HeaderIconActions";
 
 interface TimelineHeaderProps {
+  /** Adds a quiet PLUS pill to the wordmark for people with OpenLog+. */
+  hasPlus?: boolean;
   onOpenPlus?: () => void;
   onOpenSearch: () => void;
   onOpenCalendar: () => void;
@@ -14,6 +16,7 @@ interface TimelineHeaderProps {
 }
 
 export function TimelineHeader({
+  hasPlus = false,
   onOpenPlus,
   onOpenSearch,
   onOpenCalendar,
@@ -44,9 +47,21 @@ export function TimelineHeader({
               resizeMode="cover"
             />
           </View>
-          <ThemedText weight="semibold" style={[styles.brandTitle, { color: colors.text }]}>
-            OpenLog
-          </ThemedText>
+          <View
+            style={styles.wordmark}
+            accessible
+            accessibilityRole="header"
+            accessibilityLabel={hasPlus ? "OpenLog+" : "OpenLog"}
+          >
+            <ThemedText weight="semibold" style={[styles.brandTitle, { color: colors.text }]}>
+              OpenLog
+            </ThemedText>
+            {hasPlus ? (
+              <View style={[styles.plusPill, { backgroundColor: `${colors.marker}26` }]}>
+                <ThemedText style={[styles.plusText, { color: colors.marker }]}>PLUS</ThemedText>
+              </View>
+            ) : null}
+          </View>
         </View>
 
         <HeaderIconActions
@@ -88,6 +103,25 @@ const styles = StyleSheet.create({
   icon: {
     width: "100%",
     height: "100%",
+  },
+  wordmark: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.sm,
+  },
+  plusPill: {
+    height: 18,
+    paddingHorizontal: 6,
+    borderRadius: 9,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  plusText: {
+    fontFamily: "BricolageGrotesque-Bold",
+    fontSize: 10,
+    lineHeight: 12,
+    letterSpacing: 0.8,
+    includeFontPadding: false,
   },
   brandTitle: {
     fontFamily: "BricolageGrotesque-Bold",
