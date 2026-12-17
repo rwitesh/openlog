@@ -3,7 +3,7 @@
   "checkpoint_id": "01MA2E0CB6AJ6YKB573V6ZCKY6",
   "strategy": "manual-commit",
   "branch": "fix/plus-row-and-drive-wording",
-  "checkpoints_count": 1,
+  "checkpoints_count": 4,
   "files_touched": [
     "App.tsx",
     "src/navigation/types.ts",
@@ -21,25 +21,32 @@
       "compact_transcript": "/0/transcript.jsonl",
       "content_hash": "/0/content_hash.txt",
       "prompt": "/0/prompt.txt"
+    },
+    {
+      "metadata": "/1/metadata.json",
+      "transcript": "/1/full.jsonl",
+      "compact_transcript": "/1/transcript.jsonl",
+      "content_hash": "/1/content_hash.txt",
+      "prompt": "/1/prompt.txt"
     }
   ],
   "token_usage": {
-    "input_tokens": 6,
-    "cache_creation_tokens": 1186,
-    "cache_read_tokens": 491244,
-    "output_tokens": 1222,
-    "api_call_count": 3
+    "input_tokens": 164,
+    "cache_creation_tokens": 118807,
+    "cache_read_tokens": 10732777,
+    "output_tokens": 25582,
+    "api_call_count": 77
   },
   "redaction": {
-    "replacements": 3,
+    "replacements": 15,
     "layers": {
-      "betterleaks": 0,
+      "betterleaks": 2,
       "connection_string": 0,
       "credential_key": 0,
-      "credential_value": 0,
+      "credential_value": 2,
       "credentialed_uri": 0,
-      "entropy": 2,
-      "key_context": 1,
+      "entropy": 8,
+      "key_context": 5,
       "provider_token": 0,
       "shell_stdin": 0
     }
