@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_01MbeN1vF54hAxQGt6yadx2z",
+  "agent_id": "a0822ff72114502ec",
+  "subagent_type": "general-purpose",
+  "task_description": "Review dev/prod split change",
+  "token_usage": {
+    "input_tokens": 16,
+    "cache_creation_tokens": 79770,
+    "cache_read_tokens": 493880,
+    "output_tokens": 9361,
+    "api_call_count": 8
+  },
+  "started_at": "2026-12-17T14:15:31.897392+05:30",
+  "completed_at": "2026-12-17T14:17:44.105698+05:30"
+}

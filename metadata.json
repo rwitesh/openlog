@@ -1,0 +1,53 @@
+{
+  "cli_version": "0.13.6",
+  "checkpoint_id": "01MA1K1NA0BBX9BYPJ2FJRQY6Z",
+  "strategy": "manual-commit",
+  "branch": "chore/one-app-env",
+  "checkpoints_count": 11,
+  "files_touched": [
+    ".github/workflows/release-android.yml",
+    "DEVELOPMENT.md",
+    "app.config.js",
+    "eas.json",
+    "package.json",
+    "src/services/purchases/purchases.ts"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 150,
+    "cache_creation_tokens": 179796,
+    "cache_read_tokens": 18189592,
+    "output_tokens": 35712,
+    "api_call_count": 63,
+    "subagent_tokens": {
+      "input_tokens": 16,
+      "cache_creation_tokens": 79770,
+      "cache_read_tokens": 493880,
+      "output_tokens": 9361,
+      "api_call_count": 8
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 118,
+    "layers": {
+      "betterleaks": 10,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 18,
+      "credentialed_uri": 0,
+      "entropy": 57,
+      "key_context": 37,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
