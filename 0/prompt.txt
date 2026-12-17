@@ -1,0 +1,41 @@
+Background (from the session that started this one):
+OpenLog is a local-first personal timeline app for Android (Expo SDK 57, React Native, pnpm). The user owns it and publishes the website from `webpage/` to GitHub Pages when it reaches `main` (`.github/workflows/pages.yml`); app releases are separate (tags). PR 22 just merged into `main`: it added OpenLog+ (paid via Google Play, managed by RevenueCat with no user login, anonymous ID), on-device voice transcription models, and Google Drive backup to the private appDataFolder with optional end-to-end password encryption made on the phone. The current privacy policy and terms predate this and are wrong (they say no cloud sync, non-commercial). The user wants a professional, plainly written, accurate rewrite, committed on a new branch, with no PR. Constraints: commits must be signed; never add Claude attribution to commits; do not push or open a PR unless asked; do not touch the uncommitted file `docs/openlog-plus-plan.md` if present; never put secrets or keys in text.
+
+Task:
+Rewrite `webpage/privacy-policy.html` and `webpage/terms.html` into a current, professional version that matches what the app actually does now. Commit on this new branch. Do NOT open a pull request and do NOT push unless the user asks.
+
+Steps:
+1. Run `git fetch origin` and make sure this branch is based on the latest `origin/main` (PR 22, OpenLog+ with Google Drive backup and RevenueCat, is now merged there). If the worktree was cut from an older local `main`, rebase this fresh branch onto `origin/main` before any edits.
+2. Read both pages in full and the code they describe. Check each claim against the source:
+   - Drive backup: `src/services/googleDrive/*` (scope `drive.appdata` only, private app data folder, optional password encryption with AES-256-GCM / Argon2id, recovery code shown once, keys made on the phone, last 3 snapshots kept, delete-from-Drive option revokes access), `src/screens/settings/DriveBackupSection.tsx`.
+   - Purchases: `src/services/purchases/purchases.ts` (RevenueCat, anonymous app user ID, no login, payments through Google Play, entitlement `openlog_pro` shown as OpenLog+; features: voice transcription, dictation, voice models, Drive backup; restore from Drive stays free).
+   - Analytics and error reporting: find what `src/config/analytics` and `reportError` send and to whom; AGENTS.md says analytics may record only coarse product events, never entry text, attachment names, locations, media or profile values. Describe exactly what is collected.
+   - On-device transcription models (downloaded model files, where from), local file backup/export/import, permissions the app requests (`app.json`, Android manifest plugins), the data sync foreground service.
+   - URLs in `src/shared/constants/product.ts` must keep working (`privacy-policy.html`, `terms.html` names stay).
+3. Known wrong text today: privacy policy line ~29 says OpenLog does not provide cloud sync; the pages call the app non-commercial; terms say no account sign-in or cloud sync. Fix all such claims. Also add what is missing: third parties (Google Drive / Google sign-in, Google Play billing, RevenueCat, any analytics or crash service actually used), subscriptions and auto-renewal, cancellation and refunds through Google Play, what happens when OpenLog+ ends, lost password plus recovery code means the backup cannot be opened, data deletion (local, Drive, RevenueCat anonymous record), children, changes to the policy, contact, effective date 2026-12-17 (or the date you commit).
+4. Look at how well-known apps word these pages (for example Signal, Day One, Bear, Obsidian, 1Password privacy policies and terms) for structure and tone only. Do not copy their text. Aim for short, plain, professional: a clear summary up top, then sections with headings, no legal padding, no marketing. Cut what is overwritten; add detail only where a reader or Google Play review needs it. Do not invent facts, company names, addresses or legal entities; if the operator name or contact email is unclear, keep what the current pages use and list open questions for the user.
+5. Writing rules: AGENTS.md says the website uses the `plain-english` skill (`.agents/skills/` or `.claude/skills/`); read its SKILL.md before writing and follow it. Keep the existing HTML structure, CSS classes and `webpage/style.css` look; keep lines within 100 columns. Product neutrality: OpenLog is a personal timeline, not only a journal.
+6. Check: open both pages in a browser (built-in browser with a local file or simple static server) in light and dark, confirm no broken markup or links. Run `pnpm exec biome check src scripts` only if you touched code (you should not need to).
+7. Commit with a signed commit (signing is configured in this repo). Commit message like `docs: rewrite the privacy policy and terms`. No Claude attribution or Co-Authored-By lines anywhere. Do not push, do not open a PR.
+
+Done = both pages rewritten, accurate to the code, committed on this branch; report a short summary of what changed, the facts you verified, and any open questions (for example the legal operator name, contact email, governing law) for the user.
+
+Shared notes folder for this group of sessions (outside the repo; read siblings' notes there, leave hand-over notes or large findings there instead of pasting them into messages): /Users/rwitesh/Library/Application Support/Claude/side-session-notes/local_bcead735-c6cc-46b7-9a30-dadcc308302a
+
+---
+
+<cross-session-message from="local_bcead735-c6cc-46b7-9a30-dadcc308302a" from-name="RevenueCat subscriptions for app monetization">
+The user answered the 4 open questions. Update both pages, then make a new signed commit on the same branch. Do not push. Do not open a PR. No attribution.
+
+1. Who runs OpenLog: keep it as now, Rwitesh Bera, an individual developer, with the existing contact email.
+2. Governing law: the user is in India and the app is global. In the terms, say that the laws of India govern the terms. Keep the consumer-rights clause next to it: nothing in the terms takes away rights that a person has under the consumer laws of their own country. Do not name a court or a city.
+3. Children: OpenLog is for people aged 13 or older, or the minimum age to use online services in their country if that is higher. Say that we do not knowingly collect data from children under 13, and that a parent can contact us to have it deleted. Use the same age in both pages.
+4. Data retention: give no fixed number of days, because we cannot confirm one. Do not hide or leave out any data that the app collects; every item still stays listed. State the rule plainly instead:
+   - analytics events and error reports are kept only as long as they help to understand how the app is used and to fix problems, then deleted;
+   - purchase records are kept by Google Play and RevenueCat as long as they need them for billing, tax and the law;
+   - Drive backups stay in the person's own Google Drive until they delete them;
+   - everything else stays on the phone until the person deletes it or removes the app.
+   A person can ask us by email to delete analytics data. RevenueCat holds only an anonymous ID.
+
+Keep the existing style and the plain-english rules. When you are done, report the commit hash in one line.
+</cross-session-message>
