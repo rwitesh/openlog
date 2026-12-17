@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_01FCh8SfuRrckv6cPe5K35Ya",
+  "agent_id": "a8ea1e17ac0f6b962",
+  "subagent_type": "general-purpose",
+  "task_description": "Code quality review of PR 29",
+  "token_usage": {
+    "input_tokens": 10,
+    "cache_creation_tokens": 71387,
+    "cache_read_tokens": 250732,
+    "output_tokens": 4965,
+    "api_call_count": 5
+  },
+  "started_at": "2026-12-18T00:05:32.514858+05:30",
+  "completed_at": "2026-12-18T00:06:24.66536+05:30"
+}
