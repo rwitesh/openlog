@@ -317,29 +317,50 @@ footer a {
 }
 .legal h1 {
   max-width: none;
-  margin: 20px 0 0;
-  font-family: var(--font-body);
-  font-size: 1.35rem;
-  font-weight: 700;
-  line-height: 1.4;
-  letter-spacing: 0;
+  margin: 0;
+  font-size: clamp(2rem, 5vw, 2.6rem);
+  line-height: 1.15;
+}
+.legal .eyebrow {
+  margin-bottom: 14px;
+}
+.legal .lede {
+  max-width: none;
+  margin: 18px 0 0;
+  font-size: 1.05rem;
+  line-height: 1.6;
 }
 .legal h2 {
-  margin: 24px 0 6px;
+  margin: 40px 0 8px;
   font-family: var(--font-body);
-  font-size: 1rem;
-  font-weight: 700;
+  font-size: 1.1rem;
+  font-weight: 650;
   line-height: 1.4;
   letter-spacing: 0;
 }
 .legal p,
 .legal ul {
   max-width: none;
+  margin: 0 0 12px;
 }
 .legal ul {
   padding-left: 1.2em;
 }
+.legal li + li {
+  margin-top: 6px;
+}
+.legal .summary {
+  margin: 32px 0 8px;
+  padding: 20px 24px 10px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface-soft);
+}
+.legal .summary h2 {
+  margin-top: 0;
+}
 .updated {
+  margin: 10px 0 0;
   color: var(--muted);
   font-size: 13px;
 }
