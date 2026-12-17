@@ -1,0 +1,16 @@
+<task-notification>
+<task-id>bse0x0moc</task-id>
+<tool-use-id>toolu_0143uQrDnJVSTGEm2V84wqXu</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-rwitesh-Work-openlog/56ba1f18-786d-4fbd-99a5-15dd960b4a85/tasks/bse0x0moc.output</output-file>
+<status>completed</status>
+<summary>Background command "Rebuild and install OpenLog Dev with the final script" completed (exit code 0)</summary>
+</task-notification>
+
+---
+
+no, have u heardened too muh i see  if jq -e '.build.production.env.EXPO_PUBLIC_REVENUECAT_ANDROID_KEY' eas.json > /dev/null; then
+            echo "::error::Keep the RevenueCat key in the EAS production environment, not in eas.json" what it does
+
+---
+
+then dont keep that are too much remove it or cehck if therea are other which is very rare. and fix
