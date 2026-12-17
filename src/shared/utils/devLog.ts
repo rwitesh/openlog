@@ -17,7 +17,9 @@ function redactPaths(text: string): string {
 
 function toReportableError(error: unknown): Error {
   if (!(error instanceof Error)) return new Error(redactPaths(String(error)));
-  const message = redactPaths(error.message);
+  // The message can be the short text that the person sees. The cause tells what really happened.
+  const cause = error.cause === undefined ? "" : ` [${String(error.cause)}]`;
+  const message = redactPaths(`${error.message}${cause}`);
   const reportable = new Error(message);
   reportable.name = error.name;
   reportable.stack = error.stack?.replace(error.message, () => message);

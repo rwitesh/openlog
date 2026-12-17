@@ -29,12 +29,12 @@ export function SettingsGroup({
 const styles = StyleSheet.create({
   group: {
     marginHorizontal: space.xl,
-    marginBottom: space.md,
+    marginBottom: space.xl,
   },
   label: {
     fontSize: 11,
     letterSpacing: 0.8,
-    marginBottom: space.sm,
+    marginBottom: space.xs,
   },
   rows: {
     gap: space.sm + 2,

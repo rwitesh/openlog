@@ -36,29 +36,23 @@ function getNotifications(): NotificationsModule | null {
   return cachedModule;
 }
 
-let channelsConfigured = false;
+let channelConfigured = false;
 
-async function ensureBackupChannels(Notifications: NotificationsModule): Promise<void> {
-  if (Platform.OS !== "android" || channelsConfigured) {
+async function ensureBackupChannel(Notifications: NotificationsModule): Promise<void> {
+  if (Platform.OS !== "android" || channelConfigured) {
     return;
   }
 
   try {
     await Notifications.setNotificationChannelAsync("backup", {
-      name: "Backup & Import",
+      name: "Backup & restore",
       importance: Notifications.AndroidImportance.HIGH,
       vibrationPattern: [0, 250, 250, 250],
       lightColor: "#8B5CF6",
     });
-    await Notifications.setNotificationChannelAsync("backup-progress", {
-      name: "Backup & Import Progress",
-      importance: Notifications.AndroidImportance.LOW,
-      enableVibrate: false,
-      sound: null,
-    });
-    channelsConfigured = true;
+    channelConfigured = true;
   } catch (error) {
-    logDevWarning("notifications:ensureBackupChannels", error);
+    logDevWarning("notifications:ensureBackupChannel", error);
   }
 }
 
@@ -85,7 +79,7 @@ export async function requestNotificationPermission(): Promise<boolean> {
     }
 
     if (Platform.OS === "android") {
-      await ensureBackupChannels(Notifications);
+      await ensureBackupChannel(Notifications);
     }
 
     return finalStatus === "granted";
@@ -123,126 +117,50 @@ export async function sendLocalNotification(
   }
 }
 
-const BACKUP_NOTIFICATION_ID = "openlog-backup-progress";
+/** One ID, so the result of a run replaces the result of the run before it. */
+const BACKUP_RESULT_ID = "openlog-backup-result";
 
-/**
- * Shows or updates an ongoing notification in the notification bar while backup/import is in progress.
- */
-export async function notifyBackupProgress(title: string, body: string): Promise<void> {
+async function notifyBackupEnd(title: string, body: string): Promise<void> {
   const Notifications = getNotifications();
   if (!Notifications) return;
 
-  await ensureBackupChannels(Notifications);
+  await ensureBackupChannel(Notifications);
 
   try {
     await Notifications.scheduleNotificationAsync({
-      identifier: BACKUP_NOTIFICATION_ID,
-      content: {
-        title,
-        body,
-        sound: false,
-        sticky: true,
-        autoDismiss: false,
-      },
-      trigger: Platform.OS === "android" ? { channelId: "backup-progress" } : null,
+      identifier: BACKUP_RESULT_ID,
+      content: { title, body, sound: true },
+      trigger: Platform.OS === "android" ? { channelId: "backup" } : null,
     });
   } catch (error) {
-    logDevWarning("notifications:notifyBackupProgress", error);
-  }
-}
-
-/**
- * Dismisses the ongoing backup/import notification (e.g. on cancellation).
- */
-export async function dismissBackupProgressNotification(): Promise<void> {
-  const Notifications = getNotifications();
-  if (!Notifications) return;
-
-  try {
-    await Notifications.dismissNotificationAsync(BACKUP_NOTIFICATION_ID);
-  } catch (error) {
-    logDevWarning("notifications:dismissBackupProgress", error);
+    logDevWarning("notifications:notifyBackupEnd", error);
   }
 }
 
 /**
  * Notifies the user when an archive export has completed packing and saving.
  */
-export async function notifyBackupExportComplete(
-  entryCount: number,
-  byteSize?: number
-): Promise<void> {
-  const Notifications = getNotifications();
-  if (!Notifications) return;
-
-  await ensureBackupChannels(Notifications);
-
+export function notifyBackupExportComplete(entryCount: number, byteSize?: number): Promise<void> {
   const sizeText = byteSize ? ` (${formatBytes(byteSize)})` : "";
-  try {
-    await Notifications.scheduleNotificationAsync({
-      identifier: BACKUP_NOTIFICATION_ID,
-      content: {
-        title: "Backup saved",
-        body: `${entryCount.toLocaleString()} ${entryCount === 1 ? "entry" : "entries"}${sizeText}.`,
-        sound: true,
-        sticky: false,
-        autoDismiss: true,
-      },
-      trigger: Platform.OS === "android" ? { channelId: "backup" } : null,
-    });
-  } catch (error) {
-    logDevWarning("notifications:notifyBackupExportComplete", error);
-  }
+  return notifyBackupEnd(
+    "Backup saved",
+    `${entryCount.toLocaleString()} ${entryCount === 1 ? "entry" : "entries"}${sizeText}.`
+  );
 }
 
 /**
  * Notifies the user when an archive import has completed.
  */
-export async function notifyBackupImportComplete(importedCount: number): Promise<void> {
-  const Notifications = getNotifications();
-  if (!Notifications) return;
-
-  await ensureBackupChannels(Notifications);
-
-  try {
-    await Notifications.scheduleNotificationAsync({
-      identifier: BACKUP_NOTIFICATION_ID,
-      content: {
-        title: "Backup imported",
-        body: `${importedCount.toLocaleString()} ${importedCount === 1 ? "entry" : "entries"} imported.`,
-        sound: true,
-        sticky: false,
-        autoDismiss: true,
-      },
-      trigger: Platform.OS === "android" ? { channelId: "backup" } : null,
-    });
-  } catch (error) {
-    logDevWarning("notifications:notifyBackupImportComplete", error);
-  }
+export function notifyBackupImportComplete(importedCount: number): Promise<void> {
+  return notifyBackupEnd(
+    "Restore complete",
+    `${importedCount.toLocaleString()} ${importedCount === 1 ? "entry" : "entries"} restored.`
+  );
 }
 
 /**
  * Notifies the user when an archive export or import operation fails.
  */
-export async function notifyBackupError(title: string, body: string): Promise<void> {
-  const Notifications = getNotifications();
-  if (!Notifications) return;
-
-  await ensureBackupChannels(Notifications);
-
-  try {
-    await Notifications.scheduleNotificationAsync({
-      identifier: BACKUP_NOTIFICATION_ID,
-      content: {
-        title,
-        body,
-        sound: true,
-        sticky: false,
-        autoDismiss: true,
-      },
-      trigger: Platform.OS === "android" ? { channelId: "backup" } : null,
-    });
-  } catch (error) {
-    logDevWarning("notifications:notifyBackupError", error);
-  }
+export function notifyBackupError(title: string, body: string): Promise<void> {
+  return notifyBackupEnd(title, body);
 }

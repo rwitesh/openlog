@@ -4,6 +4,7 @@ import { useProfile } from "@/modules/profile";
 import { SettingsGroup, SettingsRow, SettingsScreenScroll } from "@/modules/settings";
 import type { RootStackParamList } from "@/navigation/types";
 import { useBiometricLock } from "@/services/auth";
+import { usePlusStatus } from "@/services/purchases/purchases";
 import { APP_VERSION } from "@/shared/utils";
 import { ACCENT_OPTIONS, type ThemeMode, usePreferences, useTheme } from "@/theme";
 
@@ -26,6 +27,7 @@ export function SettingsScreen({ navigation }: Props) {
   const { preferences } = usePreferences();
   const { name } = useProfile();
   const { enabled: biometricLock } = useBiometricLock();
+  const hasPlus = usePlusStatus() === "active";
   const { colors } = theme;
 
   const { appearance } = preferences;
@@ -35,6 +37,16 @@ export function SettingsScreen({ navigation }: Props) {
 
   return (
     <SettingsScreenScroll>
+      <SettingsGroup>
+        <SettingsRow
+          icon={{ ionicons: "diamond-outline" }}
+          title="OpenLog+"
+          subtitle={hasPlus ? "Active" : "Transcription and Google Drive backup"}
+          tint={colors.marker}
+          onPress={() => navigation.navigate("SettingsPlus")}
+        />
+      </SettingsGroup>
+
       <SettingsGroup>
         <SettingsRow
           icon="user"
@@ -66,10 +78,24 @@ export function SettingsScreen({ navigation }: Props) {
         />
 
         <SettingsRow
+          icon="mic"
+          title="Transcription"
+          subtitle="Voice notes to text"
+          onPress={() => navigation.navigate("SettingsTranscription")}
+        />
+
+        <SettingsRow
           icon="lock"
-          title="Privacy & Data"
+          title="Privacy"
           subtitle={biometricLock ? "App lock on" : "App lock off"}
           onPress={() => navigation.navigate("SettingsPrivacy")}
+        />
+
+        <SettingsRow
+          icon="hard-drive"
+          title="Data & backup"
+          subtitle="Google Drive, local backup, storage"
+          onPress={() => navigation.navigate("SettingsDataBackup")}
         />
 
         <SettingsRow

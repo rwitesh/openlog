@@ -14,6 +14,8 @@ pnpm android
 
 The last command builds, installs, and launches the development app, then starts Metro. When several devices are connected, use `pnpm android:device` to select one.
 
+The development app is named OpenLog Dev and uses the package `share.openlog.mobile.dev`. It installs beside the store app and keeps its own data. The local scripts and the EAS `development` profile set `APP_VARIANT=development`. Without it, `app.config.js` returns `app.json` unchanged. Google Play Billing does not work for the dev package, so use the RevenueCat Test Store key in `.env` there.
+
 The environment template contains `EXPO_PUBLIC_POSTHOG_PROJECT_TOKEN`. Supply a project token to enable analytics, or leave it empty to disable them. Values prefixed with `EXPO_PUBLIC_` are included in the app; do not put secrets there.
 
 ## Daily work

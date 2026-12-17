@@ -12,7 +12,11 @@ import { liveWaveformLevels, meteringToLevel } from "./waveform";
 
 const MAX_LIVE_SAMPLES = 48;
 
-export function useRecording() {
+/**
+ * One recorder. `trackAnalytics: false` keeps its takes out of the voice note events, for
+ * recordings that are not kept, such as dictation.
+ */
+export function useRecording({ trackAnalytics = true }: { trackAnalytics?: boolean } = {}) {
   const coordinator = useAudioCoordinator();
   const recorder = useAudioRecorder(RECORDING_OPTIONS);
   const recorderState = useAudioRecorderState(recorder, RECORDING_POLL_MS);
@@ -60,23 +64,29 @@ export function useRecording() {
 
     await recorder.prepareToRecordAsync();
     recorder.record();
-    analytics.capture("audio_recording_started");
+    if (trackAnalytics) analytics.capture("audio_recording_started");
     return true;
-  }, [coordinator, recorder]);
+  }, [coordinator, recorder, trackAnalytics]);
 
-  const stop = useCallback(async () => {
+  /** Stops the take. Resolves to its file and length, or undefined when nothing was recorded. */
+  const stop = useCallback(async (): Promise<{ uri: string; durationMs: number } | undefined> => {
     const status = recorder.getStatus();
     const levels = liveWaveformLevels(samplesRef.current);
     await recorder.stop();
     void setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).catch(() => {});
 
-    if (recorder.uri) {
-      setRecordedUri(recorder.uri);
-      setRecordedDurationMs(status.durationMillis);
-      setRecordedLevels(levels);
+    if (!recorder.uri) return undefined;
+    setRecordedUri(recorder.uri);
+    setRecordedDurationMs(status.durationMillis);
+    setRecordedLevels(levels);
+    if (trackAnalytics) {
       analytics.capture("audio_recording_stopped", { duration_ms: status.durationMillis });
     }
-  }, [recorder]);
+    return { uri: recorder.uri, durationMs: status.durationMillis };
+  }, [recorder, trackAnalytics]);
+
+  /** The file of the take in progress. Read it while recording: an unmount releases the recorder. */
+  const currentUri = useCallback(() => recorder.uri, [recorder]);
 
   const toggle = useCallback(async () => {
     if (recorderState.isRecording) await stop();
@@ -114,6 +124,9 @@ export function useRecording() {
     recordedUri,
     recordedDurationMs,
     recordedLevels,
+    start,
+    stop,
+    currentUri,
     toggle,
     clear,
     cancel,

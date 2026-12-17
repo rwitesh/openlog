@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { databaseFileBytes } from "@/services/db/database";
 import {
   createEntry,
   deleteAllEntries,
@@ -7,7 +8,9 @@ import {
   filterUnreferencedMedia,
   getEntryById,
   getPagedEntries,
+  listStoredMedia,
   type NewEntryInput,
+  type StoredMediaKind,
   type UpdateEntryInput,
   updateEntry,
 } from "@/services/db/entries";
@@ -16,6 +19,7 @@ import {
   assertMediaPresent,
   deleteMediaFiles,
   deleteUnreferencedMedia,
+  mediaFileBytes,
   releaseMediaCopies,
 } from "@/services/media";
 import type { Entry } from "@/shared/types";
@@ -144,6 +148,27 @@ export async function clearAll(): Promise<void> {
   // Checked against the database, so media a restore published after the clear is kept, and a
   // save still in flight keeps its copy.
   await deleteUnreferencedMedia(filterUnreferencedMedia);
+}
+
+/** Bytes that the timeline uses on this phone: the text in the database, and media by kind. */
+export type TimelineStorage = Record<StoredMediaKind | "text", number>;
+
+export async function measureTimelineStorage(): Promise<TimelineStorage> {
+  const usage: TimelineStorage = {
+    text: databaseFileBytes(),
+    photo: 0,
+    video: 0,
+    audio: 0,
+    file: 0,
+  };
+  // A file that two entries share counts once.
+  const counted = new Set<string>();
+  for (const { filename, kind } of await listStoredMedia()) {
+    if (counted.has(filename)) continue;
+    counted.add(filename);
+    usage[kind] += mediaFileBytes(filename);
+  }
+  return usage;
 }
 
 export async function fetchEntry(id: string): Promise<Entry | null> {

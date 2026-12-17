@@ -81,10 +81,12 @@ const root = ${JSON.stringify(new URL("../src/", import.meta.url).href)};
 const fakes = {
   "expo-file-system": ${JSON.stringify(fakeFileSystem)},
   "expo-file-system/legacy": "export {};",
+  "react-native-quick-crypto": 'export { randomUUID } from "node:crypto";',
   "expo-sqlite": "export const defaultDatabaseDirectory = null;",
   "@/services/db/database": ${JSON.stringify(fakeDatabase)},
   "@/modules/entry/store/EntryStore": "export function notifyStoreReload() {}",
   "@/services/drafts/store": "export async function discardAllDrafts() {}",
+  "@/services/db/settings": "export function notifySettingsReplaced() {}",
   "@/shared/utils/appInfo": "export const APP_VERSION = '1.0.0';",
   "@/shared/utils/devLog": "export function reportError() {} export function logDevWarning() {}",
 };
@@ -187,7 +189,7 @@ test("export fails with the missing-media error when a referenced file is absent
 
   await assert.rejects(exportBackupArchive(), (error) => {
     assert.ok(error instanceof MissingBackupMediaError);
-    assert.match(error.message, /^1 file attached to your entries is missing/);
+    assert.match(error.message, /^1 attached file is missing/);
     return true;
   });
   assert.deepEqual(cachedBackups(), []);

@@ -97,7 +97,7 @@
             "enableMinifyInReleaseBuilds": true,
             "enableShrinkResourcesInReleaseBuilds": true,
             "enablePngCrunchInReleaseBuilds": true,
-            "extraProguardRules": "-dontwarn kotlin.MustUseReturnValues\n-dontwarn kotlinx.io.**\n-dontwarn kotlin.**"
+            "extraProguardRules": "-dontwarn kotlin.MustUseReturnValues\n-dontwarn kotlinx.io.**\n-dontwarn kotlin.**\n-keep class com.k2fsa.sherpa.onnx.** { *; }"
           },
           "ios": {
             "ccacheEnabled": true
@@ -112,7 +112,11 @@
         }
       ],
       "expo-localization",
-      "./plugins/withAndroidBackupRules"
+      "@kesha-antonov/react-native-background-downloader",
+      "expo-background-task",
+      "react-native-quick-crypto",
+      "./plugins/withAndroidBackupRules",
+      "./plugins/withAndroidR8Optimization"
     ],
     "extra": {
       "eas": {

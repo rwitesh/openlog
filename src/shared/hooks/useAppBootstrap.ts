@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { useColorScheme } from "react-native";
 import { getBiometricLockEnabled } from "@/services/auth";
 import { getAllUserPreferences } from "@/services/db/settings";
-import { fontManager } from "@/services/fonts";
+import { FONT_LOAD_TIMEOUT_MS, fontManager } from "@/services/fonts";
 import { logDevWarning, reportError } from "@/shared/utils/devLog";
 import { DEFAULT_PREFERENCES, resolveTheme, resolveThemeMode, type UserPreferences } from "@/theme";
 
@@ -54,7 +54,7 @@ export function useAppBootstrap(): AppBootstrapState {
             try {
               await Promise.race([
                 fontManager.load(selectedFont),
-                new Promise((resolve) => setTimeout(resolve, 2000)),
+                new Promise((resolve) => setTimeout(resolve, FONT_LOAD_TIMEOUT_MS)),
               ]);
             } catch (error) {
               logDevWarning("bootstrap:fontLoad", error);

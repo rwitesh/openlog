@@ -5,6 +5,7 @@ import { strFromU8, Unzip, UnzipInflate, UnzipPassThrough } from "fflate";
 
 import { notifyStoreReload } from "@/modules/entry/store/EntryStore";
 import { runDb } from "@/services/db/database";
+import { notifySettingsReplaced } from "@/services/db/settings";
 import { mediaNameKey } from "@/services/db/validation";
 import { discardAllDrafts } from "@/services/drafts/store";
 import { mediaDirectory } from "@/services/media/storage";
@@ -24,6 +25,7 @@ import {
   waitForExportGate,
 } from "../utils";
 import {
+  type BackupTimelineData,
   type ImportBackupOptions,
   type ImportBackupResult,
   MANIFEST_FILENAME,
@@ -88,18 +90,23 @@ function deleteLiveMedia(filenames: readonly string[]): void {
  * Moves staged media beside the live files and returns the names it added.
  * Media files are immutable and UUID-named, so an existing name already holds that file.
  */
-async function publishStagedMedia(
-  stagedMedia: Directory,
-  mediaNames: ReadonlySet<string>
-): Promise<string[]> {
+async function publishStagedMedia({
+  stagedMedia,
+  mediaNames,
+  replaceLiveMedia,
+}: Pick<StagedRestoreInput, "stagedMedia" | "mediaNames" | "replaceLiveMedia">): Promise<string[]> {
   const live = mediaDirectory();
   live.create({ idempotent: true, intermediates: true });
   const added: string[] = [];
   try {
     for (const filename of mediaNames) {
       const destination = new File(live, filename);
-      if (destination.exists) continue;
-      await new File(stagedMedia, filename).move(destination);
+      const staged = new File(stagedMedia, filename);
+      if (destination.exists) {
+        if (replaceLiveMedia && staged.exists) await staged.move(destination, { overwrite: true });
+        continue;
+      }
+      await staged.move(destination);
       added.push(filename);
     }
     for (const filename of mediaNames) {
@@ -130,13 +137,57 @@ function pruneReplacedMedia(mediaNames: ReadonlySet<string>): void {
   }
 }
 
-/** True when Import needs the explicit destructive confirmation. */
-export async function hasLocalContentForImport(): Promise<boolean> {
-  const hasEntries = await runDb(async (db) => {
+export interface StagedRestoreInput {
+  /** Holds each file in mediaNames that the live media lacks, already checked. */
+  stagedMedia: Directory;
+  /** Already validated with assertBackupTimelineData. */
+  timeline: BackupTimelineData;
+  mediaNames: ReadonlySet<string>;
+  /** A staged file then replaces a live file of the same name, for a live file that is damaged. */
+  replaceLiveMedia?: boolean;
+}
+
+/**
+ * Replaces the local timeline with a staged backup. Every restore goes through here.
+ * The caller holds the import gate. Existing content is only removed after the new rows commit.
+ */
+export async function commitStagedRestore({
+  stagedMedia,
+  timeline,
+  mediaNames,
+  replaceLiveMedia,
+}: StagedRestoreInput): Promise<void> {
+  assertBackupMediaReferences(timeline.entries, mediaNames);
+  const addedMedia = await publishStagedMedia({ stagedMedia, mediaNames, replaceLiveMedia });
+  try {
+    await runDb((db) => replaceTimelineData(db, timeline));
+  } catch (error) {
+    deleteLiveMedia(addedMedia);
+    throw error;
+  }
+  pruneReplacedMedia(mediaNames);
+  // Drafts were written against the replaced timeline.
+  await discardAllDrafts().catch((error) => reportError("backup:importDrafts", error));
+
+  for (const notify of [notifyStoreReload, notifySettingsReplaced]) {
+    try {
+      notify();
+    } catch (error) {
+      reportError("backup:importReload", error);
+    }
+  }
+}
+
+export async function hasTimelineEntries(): Promise<boolean> {
+  return runDb(async (db) => {
     const row = await db.getFirstAsync<{ count: number }>("SELECT COUNT(*) AS count FROM entries");
     return (row?.count ?? 0) > 0;
   });
-  if (hasEntries) return true;
+}
+
+/** True when Import needs the explicit destructive confirmation. */
+export async function hasLocalContentForImport(): Promise<boolean> {
+  if (await hasTimelineEntries()) return true;
   const media = mediaDirectory();
   return media.exists && media.list().some((item) => item instanceof File && item.exists);
 }
@@ -364,7 +415,6 @@ export async function importBackupArchive(
     assertBackupTimelineData(rawTimeline);
 
     assertBackupCounts({ manifest: rawManifest, timeline: rawTimeline, mediaCount });
-    assertBackupMediaReferences(rawTimeline.entries, mediaNames);
     if (options?.counts) {
       if (
         options.counts.entry !== rawManifest.counts.entry ||
@@ -375,24 +425,11 @@ export async function importBackupArchive(
     }
     if (options?.signal?.aborted) throw new Error("Import cancelled");
 
-    // Existing content is only removed after the new rows commit.
-    const addedMedia = await publishStagedMedia(stagingMediaDir, mediaNames);
-    try {
-      await runDb((db) => replaceTimelineData(db, rawTimeline));
-    } catch (error) {
-      deleteLiveMedia(addedMedia);
-      throw error;
-    }
-    pruneReplacedMedia(mediaNames);
-    // Drafts were written against the replaced timeline.
-    await discardAllDrafts().catch((error) => reportError("backup:importDrafts", error));
-
-    try {
-      notifyStoreReload();
-    } catch (error) {
-      reportError("backup:importReload", error);
-    }
-
+    await commitStagedRestore({
+      stagedMedia: stagingMediaDir,
+      timeline: rawTimeline,
+      mediaNames,
+    });
     return { importedCount: rawTimeline.entries.length };
   } catch (error) {
     throw error instanceof Error ? error : new Error("The import could not be completed.");

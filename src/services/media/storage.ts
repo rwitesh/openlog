@@ -1,4 +1,5 @@
 import { Directory, File, Paths } from "expo-file-system";
+import { randomUUID } from "react-native-quick-crypto";
 
 import {
   backupGateGeneration,
@@ -17,14 +18,16 @@ export function mediaFileUri(filename: string): string {
   return new File(mediaDirectory(), filename).uri;
 }
 
+/** The size of a stored media file in bytes, or 0 when the file is missing. */
+export function mediaFileBytes(filename: string): number {
+  const file = new File(mediaDirectory(), filename);
+  return file.exists ? file.size : 0;
+}
+
 /** Generates a collision-free filename for durable media storage. */
 export function createMediaFilename(ext: string): string {
   const cleanExt = ext.replace(/^\./, "").toLowerCase() || "bin";
-  const uuid =
-    typeof crypto !== "undefined" && "randomUUID" in crypto
-      ? crypto.randomUUID()
-      : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-  return `${uuid}.${cleanExt}`;
+  return `${randomUUID()}.${cleanExt}`;
 }
 
 const COPY_ATTEMPTS = 3;

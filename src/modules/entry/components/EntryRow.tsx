@@ -31,6 +31,8 @@ import { TagChipList } from "./TagChip";
 
 /** Tags shown on a timeline row before the rest fold into "+N". */
 const ROW_TAG_LIMIT = 4;
+/** Six preview lines never need more text, and a very long text slows down scrolling. */
+const PREVIEW_LENGTH = 2000;
 
 interface EntryRowProps {
   entry: Entry;
@@ -90,6 +92,7 @@ function EntryRowBase({ entry, animate, activeTagId }: EntryRowProps) {
   };
 
   const bodyText = entry.text?.trim() ? entry.text : undefined;
+  const previewText = bodyText?.slice(0, PREVIEW_LENGTH);
   const images = entry.images ?? [];
   const audios = entry.audios ?? [];
   const attachments = entry.attachments ?? [];
@@ -186,7 +189,7 @@ function EntryRowBase({ entry, animate, activeTagId }: EntryRowProps) {
               onTextLayout={handleTextLayout}
               style={[theme.typography.entryText, { color: colors.text }]}
             >
-              {bodyText}
+              {previewText}
             </ThemedText>
             {isTruncated ? (
               <ThemedText weight="medium" style={[styles.readMore, { color: colors.accent }]}>

@@ -6,6 +6,7 @@ import { metrics, radius, space, useTheme } from "@/theme";
 import { HeaderIconActions } from "./HeaderIconActions";
 
 interface TimelineHeaderProps {
+  onOpenPlus?: () => void;
   onOpenSearch: () => void;
   onOpenCalendar: () => void;
   onOpenSettings: () => void;
@@ -13,6 +14,7 @@ interface TimelineHeaderProps {
 }
 
 export function TimelineHeader({
+  onOpenPlus,
   onOpenSearch,
   onOpenCalendar,
   onOpenSettings,
@@ -49,6 +51,7 @@ export function TimelineHeader({
 
         <HeaderIconActions
           colors={colors}
+          onOpenPlus={onOpenPlus}
           onOpenSearch={onOpenSearch}
           onOpenCalendar={onOpenCalendar}
           onOpenSettings={onOpenSettings}

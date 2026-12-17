@@ -2,11 +2,14 @@ import type { RefObject } from "react";
 import { ScrollView, StyleSheet, TextInput } from "react-native";
 
 import { space, useTheme, useWritingPreferences } from "@/theme";
+import { MAX_ENTRY_LENGTH } from "../types";
+import type { TextSelection } from "../utils/insertText";
 
 interface EditorProps {
   inputRef?: RefObject<TextInput | null>;
   value: string;
   onChangeText?: (text: string) => void;
+  onSelectionChange?: (selection: TextSelection) => void;
   placeholder?: string;
   readOnly?: boolean;
   children?: React.ReactNode;
@@ -16,6 +19,7 @@ export function ComposeEditor({
   inputRef,
   value,
   onChangeText,
+  onSelectionChange,
   placeholder,
   readOnly = false,
   children,
@@ -46,11 +50,14 @@ export function ComposeEditor({
         ref={inputRef}
         value={value}
         onChangeText={onChangeText}
+        onSelectionChange={
+          onSelectionChange ? (e) => onSelectionChange(e.nativeEvent.selection) : undefined
+        }
         placeholder={readOnly ? undefined : (placeholder ?? "Write something…")}
         placeholderTextColor={colors.textSecondary}
         multiline
         scrollEnabled={false}
-        maxLength={readOnly ? undefined : 2000}
+        maxLength={readOnly ? undefined : MAX_ENTRY_LENGTH}
         editable={!readOnly}
         autoFocus={!readOnly}
         blurOnSubmit={false}

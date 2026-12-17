@@ -20,16 +20,20 @@ import {
   SettingsAccent,
   SettingsAccessibility,
   SettingsAppearance,
+  SettingsDataBackup,
+  SettingsPlus,
   SettingsPrivacy,
   SettingsProfile,
   SettingsTheme,
   SettingsTimeline,
+  SettingsTranscription,
   SettingsTypography,
 } from "@/screens/settings";
 import { Tag } from "@/screens/tag";
 import { Timeline } from "@/screens/timeline";
 import { Welcome } from "@/screens/welcome";
 import { AudioProvider } from "@/services/audio";
+import { configurePurchases } from "@/services/purchases/purchases";
 import { Layout, ThemedText } from "@/shared/components";
 import { useAppBootstrap } from "@/shared/hooks";
 import { logDevWarning, reportError } from "@/shared/utils";
@@ -52,6 +56,11 @@ function BootstrapGate({
     SplashScreen.hideAsync().catch((error) => logDevWarning("bootstrap:hideSplash", error));
     // The unavailable-database screen promises nothing is touched, so cleanup waits for a working one.
     if (databaseUnavailable) return;
+    try {
+      configurePurchases();
+    } catch (error) {
+      reportError("bootstrap:configurePurchases", error);
+    }
     sweepUnreferencedMedia().catch((error) => reportError("bootstrap:sweepMedia", error));
   }, [ready, databaseUnavailable]);
 
@@ -203,7 +212,22 @@ function AppNavigator({
       <Stack.Screen
         name="SettingsPrivacy"
         component={SettingsPrivacy}
-        options={{ title: "Privacy & Data", headerShadowVisible: false }}
+        options={{ title: "Privacy", headerShadowVisible: false }}
+      />
+      <Stack.Screen
+        name="SettingsDataBackup"
+        component={SettingsDataBackup}
+        options={{ title: "Data & backup", headerShadowVisible: false }}
+      />
+      <Stack.Screen
+        name="SettingsTranscription"
+        component={SettingsTranscription}
+        options={{ title: "Transcription", headerShadowVisible: false }}
+      />
+      <Stack.Screen
+        name="SettingsPlus"
+        component={SettingsPlus}
+        options={{ title: "OpenLog+", headerShadowVisible: false }}
       />
       <Stack.Screen
         name="SettingsAbout"

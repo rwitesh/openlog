@@ -8,15 +8,21 @@ import {
   ComposeEditor,
   ComposeFooterBar,
   DateTimeBadges,
+  insertAtSelection,
   isDraftWorthKeeping,
+  MAX_ENTRY_LENGTH,
   TagPicker,
+  type TextSelection,
   useComposeDraft,
+  useDictation,
   useMediaAttachments,
+  useVoiceTranscription,
 } from "@/modules/compose";
 import { EntryDetailsModal, TagChip, useEntries, useEntry } from "@/modules/entry";
 import type { RootStackParamList } from "@/navigation/types";
 import type { DraftSnapshot } from "@/services/drafts/snapshot";
 import { loadDraft, NEW_ENTRY_DRAFT } from "@/services/drafts/store";
+import { usePlusStatus } from "@/services/purchases/purchases";
 import { ScreenHeader, ThemedText } from "@/shared/components";
 import { Layout, useKeepFocus } from "@/shared/components/Layout";
 import { CalendarPicker, TimePicker } from "@/shared/pickers";
@@ -139,6 +145,38 @@ function ComposeContent({ navigation, route, existing, restored }: ComposeConten
     initialTagId: route.params?.initialTagId,
   });
   const { location } = draft;
+  const plusStatus = usePlusStatus();
+  const voice = useVoiceTranscription({
+    onText: (text) =>
+      draft.setText((prev) => (prev.trim() ? `${prev.trimEnd()}\n\n${text}` : text)),
+    onModelMissing: () => navigation.navigate("SettingsTranscription"),
+  });
+  // The caret, kept so dictated words land where the person is writing.
+  const selectionRef = useRef<TextSelection | null>(null);
+  const [dictatedCaret, setDictatedCaret] = useState<{ at: number } | null>(null);
+  const dictation = useDictation({
+    plusActive: plusStatus === "active",
+    onText: (spoken) => {
+      const result = insertAtSelection(draft.text, spoken, selectionRef.current, MAX_ENTRY_LENGTH);
+      draft.setText(result.text);
+      setDictatedCaret({ at: result.caret });
+    },
+    onModelMissing: () => navigation.navigate("SettingsTranscription"),
+  });
+  // Words that are still being written belong in the entry, so Save waits for them.
+  const canSave = draft.canSave && dictation.phase === "idle" && voice.transcribing === null;
+  const leaveEdit = () => {
+    // Words that arrive later must not change the stored text.
+    dictation.discard();
+    voice.discard();
+    setMode("view");
+  };
+  // Moves the caret after the dictated words once they are in the editor.
+  useEffect(() => {
+    if (!dictatedCaret) return;
+    inputRef.current?.setSelection(dictatedCaret.at, dictatedCaret.at);
+    selectionRef.current = { start: dictatedCaret.at, end: dictatedCaret.at };
+  }, [dictatedCaret]);
 
   // Write before the screen animates away: a compose opened meanwhile reads the draft at once.
   useEffect(
@@ -196,7 +234,7 @@ function ComposeContent({ navigation, route, existing, restored }: ComposeConten
       onPress={() => {
         draft.reset();
         media.reset(existing);
-        setMode("view");
+        leaveEdit();
       }}
       hitSlop={space.md}
       style={({ pressed }) => pressed && press}
@@ -222,7 +260,7 @@ function ComposeContent({ navigation, route, existing, restored }: ComposeConten
       navigation.goBack();
     } else if (outcome === "updated") {
       analytics.capture("entry_updated", entryProperties);
-      setMode("view");
+      leaveEdit();
     }
   };
 
@@ -301,6 +339,9 @@ function ComposeContent({ navigation, route, existing, restored }: ComposeConten
             inputRef={inputRef}
             value={draft.text}
             onChangeText={draft.setText}
+            onSelectionChange={(selection) => {
+              selectionRef.current = selection;
+            }}
             readOnly={isReadOnly}
           >
             {isReadOnly ? (
@@ -324,6 +365,9 @@ function ComposeContent({ navigation, route, existing, restored }: ComposeConten
               onRemoveImage={media.removeImage}
               audioUris={media.audios}
               onRemoveAudio={media.removeAudio}
+              onTranscribeAudio={voice.transcribe}
+              transcribeLocked={plusStatus !== "active"}
+              transcribing={voice.transcribing}
               attachments={media.attachments}
               onRemoveAttachment={media.removeAttachment}
               readOnly={false}
@@ -332,9 +376,10 @@ function ComposeContent({ navigation, route, existing, restored }: ComposeConten
               imageCount={media.images.length}
               attachmentCount={media.attachments.length}
               isRecording={media.isRecording}
-              canSave={draft.canSave}
+              canSave={canSave}
               recordingDurationMs={media.recordingDurationMs}
               recordingLevels={media.recordingLevels}
+              dictation={dictation}
               onPickImage={async () => {
                 await media.pickImage();
                 keepFocus();

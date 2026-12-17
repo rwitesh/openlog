@@ -103,3 +103,8 @@ pnpm exec biome check src scripts
 ```
 
 After dependency or Expo config changes, also run `pnpm expo:doctor`. For UI changes, also inspect both light and dark themes. If a relevant Android/iOS target is available, test native filesystem, permissions, media, or interruption behavior on it. If you cannot run that test, state this clearly.
+
+<!-- entire-agent:begin -->
+Read .entire/agent-guide.md for this repository's workflow, source inspection, and verification guidance.
+@.entire/agent-guide.md
+<!-- entire-agent:end -->

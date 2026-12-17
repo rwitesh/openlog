@@ -144,3 +144,6 @@ class FontManager {
 }
 
 export const fontManager = new FontManager();
+
+/** How long app start and a restore wait for a chosen font before they use the default font. */
+export const FONT_LOAD_TIMEOUT_MS = 2000;
