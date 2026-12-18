@@ -36,25 +36,26 @@ For a USB-connected device, run `pnpm adb:reverse` first to connect port 8081 to
 
 ## Commands
 
-| Command               | Purpose                                           |
-| --------------------- | ------------------------------------------------- |
-| `pnpm start`          | Start Metro for the installed development client  |
-| `pnpm start:clear`    | Restart Metro with a cleared cache                |
-| `pnpm android`        | Build, install, and launch locally                |
-| `pnpm android:device` | Select a connected device, then build and launch  |
-| `pnpm android:clean`  | Rebuild without native build caches               |
-| `pnpm android:metro`  | Start Metro and open the installed app on Android |
+| Command | Purpose |
+| --- | --- |
+| `pnpm start` | Start Metro for the installed development client |
+| `pnpm start:clear` | Restart Metro with a cleared cache |
+| `pnpm android` | Build, install, and launch locally |
+| `pnpm android:device` | Select a connected device, then build and launch |
+| `pnpm android:clean` | Rebuild without native build caches |
+| `pnpm android:metro` | Start Metro and open the installed app on Android |
 | `pnpm android:release` | Build and install OpenLog Dev that runs without Metro (arm64) |
-| `pnpm adb:devices`    | List connected devices                            |
-| `pnpm adb:reverse`    | Connect device port 8081 to local Metro over USB  |
-| `pnpm adb:logs`       | Show React Native and Expo logs                   |
-| `pnpm expo:doctor`    | Check Expo project health                         |
-| `pnpm expo:fix`       | Align dependencies with the installed Expo SDK    |
-| `pnpm lint:fix`       | Apply automatic lint fixes                        |
-| `pnpm format`         | Format app source                                 |
-| `pnpm format:check`   | Check app source formatting                       |
-| `pnpm eas:dev`        | Build an Android development APK with EAS         |
-| `pnpm eas:prod`       | Build a production Android App Bundle with EAS    |
+| `pnpm adb:devices` | List connected devices |
+| `pnpm adb:reverse` | Connect device port 8081 to local Metro over USB |
+| `pnpm adb:logs` | Show React Native and Expo logs |
+| `pnpm expo:doctor` | Check Expo project health |
+| `pnpm expo:fix` | Align dependencies with the installed Expo SDK |
+| `pnpm lint:fix` | Apply automatic lint fixes |
+| `pnpm format` | Format app source |
+| `pnpm format:check` | Check app source formatting |
+| `pnpm eas:dev` | Build an Android development APK with EAS |
+| `pnpm eas:prod` | Build a production Android App Bundle with EAS |
+| `pnpm bump patch` | Start the next release (`minor` or `major` also work) |
 
 Use `start:clear` for stale Metro code and `android:clean` for stale native builds. For package changes, use `npx expo install` to match the project’s Expo SDK.
 
@@ -71,17 +72,14 @@ Check UI changes in light and dark themes. Validate native behavior on an Androi
 
 ## Android backups
 
-Android Auto Backup stays on, but it must never carry private content off the device. The app owns the backup rules: `plugins/withAndroidBackupRules.js` writes the rule files during prebuild and sets them in the manifest. The rules include shared preferences only, without the encrypted `SecureStore` preferences. Because shared preferences are the only include, Android leaves the database, `media/`, and `drafts/` alone. Do not add an exclude for a domain that the rules do not include, because Android Lint fails the release build with `FullBackupContent`. The `expo-secure-store` plugin runs with `configureAndroidBackup: false`, so no other plugin can replace these rules silently.
+Android Auto Backup stays on, but it carries only shared preferences, without `SecureStore`. The database, `media/`, and `drafts/` never leave the device. `plugins/withAndroidBackupRules.js` owns these rules; read its comment before you change them.
 
 ## Releases
 
-Android releases go through Play internal testing first:
+1. On a new branch, run `pnpm bump patch`. It sets the next version and build numbers, and adds an empty section to `webpage/changelog.html`.
+2. Write the changelog items, then merge the pull request to `main`.
+3. Push the tag for the new version, for example `git tag v1.3.15 && git push origin v1.3.15`. The Play Upload workflow builds the app and rolls it out to Play internal testing.
+4. Update the app from Google Play and test it. Use a license tester account for purchases.
+5. In Play Console, promote the release from internal testing to production. Users get it after Google's review.
 
-1. Merge the version bump and changelog entry to `main`.
-2. Push a matching tag, such as `v1.3.12`. The Play Upload workflow builds on EAS and rolls out the build to Play internal testing.
-3. Install the update from Google Play and test it. Test purchases with a license tester account.
-4. In Play Console, promote the release from internal testing to production.
-
-Users get the release only after step 4. To get an OpenLog Dev APK without a local build, run Actions → Dev Build. The full release rules are in [AGENTS.md](AGENTS.md#release).
-
-EAS build profiles live in `eas.json`. For a manual build with `pnpm eas:prod`, verify the resolved release identifiers with `pnpm exec expo config --type public --json` first.
+If the internal build has a bug, fix it on `main` and start again at step 1 with a new version. For an OpenLog Dev APK without a local build, run Actions → Dev Build. [AGENTS.md](AGENTS.md#release) has the full rules.

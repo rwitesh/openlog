@@ -1,6 +1,5 @@
 name: Dev Build
 
-# Run from the Actions tab to build an OpenLog Dev APK on EAS. The run summary links the APK.
 on:
   workflow_dispatch:
 

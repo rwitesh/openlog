@@ -1,15 +1,12 @@
 name: Play Upload
 
-# Push a tag matching app.json's version (e.g. `v1.3.11`) to build on EAS and roll it out to
-# Play internal testing.
-# Users get the build only when you promote it to production in Play Console.
+# A version tag (v1.2.3) uploads to internal testing. Promote it in Play Console to release.
 on:
   push:
     tags: ["v*"]
 
 permissions:
   contents: read
-  # Lets Google verify this run through Workload Identity Federation instead of a stored key.
   id-token: write
 
 concurrency:
@@ -17,7 +14,6 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  # app.config.js builds the store app only for this value. eas.json sets the same value on EAS.
   EXPO_PUBLIC_APP_ENV: production
   PLAY_PACKAGE_NAME: share.openlog.mobile
 
@@ -89,7 +85,7 @@ jobs:
           packager: npm
           token: ${{ secrets.EXPO_TOKEN }}
 
-      # A Test Store key in the store app gives OpenLog+ for free. Only the key prefix is shown.
+      # A test_ key in the store app gives OpenLog+ for free.
       - name: Verify production keys
         run: |
           key=$(eas env:list production --format short --include-sensitive | sed -n 's/^EXPO_PUBLIC_REVENUECAT_ANDROID_KEY=//p')
