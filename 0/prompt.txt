@@ -1,0 +1,27 @@
+On the OpenLog app. What if I write something in future, lets 100 items, and came back on app, I see future updates as newest to oldest but which is better, is current view bettter or showing current or today o ntop while we can scrol top or bottom more is better or what else new we can show or how we can show in timeline view. Check the imple,entaion and share view in short without changinge anything. What are the ways, you can suggest new ui ideas as well if required or if you can bring.
+
+---
+
+go with option C and the Now line. connrcting adb for test with openlog dev
+
+---
+
+insert and do, you can deleter create whatever is require s, also do quality of codfe of timeline how well writte n any glitfh how good it is , you can cleanup improv eif reqiured,
+
+---
+
+go
+
+---
+
+User (voice): I'm not liking that. Now and that thin line every time, basically that when I am having that upcoming always like covered, like not showing, and but as long as I open that for the first time, it will show me now data, right? But there is no point of showing now and the thin line always. It's like bit like catchy or cringy, I felt. But okay, but when you expand the upcoming, then there is, you can show that now after a certain point, but not liking the thin blue line. It does not looks good actually.
+User (voice): Maybe that plus like tag is better. Now tag. But then there is a question like how it will show like there is no entry in a certain date, but you are on that date. Let's say today we don't have any entry so far. We're not writing anything. Today, so how will show now? They are like, where is it required? Or I'm not sure, like I'm not liking it much. So yeah, you can decide it.
+User (voice): uh, Go ahead.
+
+---
+
+push whatever change srequired on same PR. and run it now metro i willt est.
+
+---
+
+what the new session is doing
