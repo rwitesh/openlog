@@ -7,6 +7,7 @@ import {
   type EntryCursor,
   filterUnreferencedMedia,
   getEntryById,
+  getEntryDaysForMonth,
   getPagedEntries,
   listStoredMedia,
   type NewEntryInput,
@@ -23,7 +24,7 @@ import {
   releaseMediaCopies,
 } from "@/services/media";
 import type { Entry } from "@/shared/types";
-import { addDays, addMonths, startOfDay, startOfMonth } from "@/shared/utils/dates";
+import { addDays, startOfDay } from "@/shared/utils/dates";
 import { reportError } from "@/shared/utils/devLog";
 import { removedMedia } from "./mediaDiff";
 
@@ -180,22 +181,18 @@ export async function fetchEntry(id: string): Promise<Entry | null> {
 }
 
 interface TimelineFilter {
-  monthTs?: number;
   dayTs?: number;
   tagId?: string;
+  /** Lists only entries dated after the moment they are checked. */
+  upcomingOnly?: boolean;
 }
 
-function matchesFilter(entry: Entry, { monthTs, dayTs, tagId }: TimelineFilter): boolean {
+function matchesFilter(entry: Entry, { dayTs, tagId, upcomingOnly }: TimelineFilter): boolean {
   if (tagId !== undefined && !entry.tags.some((tag) => tag.id === tagId)) return false;
+  if (upcomingOnly && entry.createdAt <= Date.now()) return false;
   if (dayTs !== undefined) {
     const start = startOfDay(dayTs);
-    const end = addDays(start, 1);
-    return entry.createdAt >= start && entry.createdAt < end;
-  }
-  if (monthTs !== undefined) {
-    const start = startOfMonth(monthTs);
-    const end = addMonths(monthTs, 1);
-    return entry.createdAt >= start && entry.createdAt < end;
+    return entry.createdAt >= start && entry.createdAt < addDays(start, 1);
   }
   return true;
 }
@@ -212,23 +209,34 @@ function newestFirst(a: Entry, b: Entry): number {
   return a.id < b.id ? 1 : a.id > b.id ? -1 : 0;
 }
 
-// Future entries all load at once; this bounds a timeline that was dated far ahead by mistake.
+// Future entries load at once, soonest first, so this cap drops only the farthest ones.
 const UPCOMING_LIMIT = 1000;
 
+async function loadUpcoming(filter: TimelineFilter, now: number): Promise<Entry[]> {
+  const page = await getPagedEntries({
+    after: now,
+    oldestFirst: true,
+    dayTs: filter.dayTs,
+    tagId: filter.tagId,
+    limit: UPCOMING_LIMIT,
+  });
+  return page.entries.reverse();
+}
+
 /**
- * Reactive paginated entry hook for the timeline.
- * Fetches page 1 on mount, supports non-blocking cursor prefetching, and
- * updates in-memory items automatically on mutations.
+ * Reactive paginated entry hook for the timeline, newest first.
+ * Fetches page 1 on mount, pages on demand, and applies entry mutations in place.
  */
 export function useTimelineEntries(options: UseTimelineEntriesOptions = {}) {
-  const { monthTs, dayTs, tagId, pageSize = 50, splitUpcoming = false } = options;
+  const { dayTs, tagId, upcomingOnly = false, pageSize = 50, splitUpcoming = false } = options;
   const [entries, setEntries] = useState<Entry[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [isFetchingMore, setIsFetchingMore] = useState(false);
   const [hasMore, setHasMore] = useState(false);
 
   const nextCursorRef = useRef<EntryCursor | undefined>(undefined);
   const isFetchingMoreRef = useRef(false);
+  const hasMoreRef = useRef(hasMore);
+  hasMoreRef.current = hasMore;
   const entriesRef = useRef(entries);
   entriesRef.current = entries;
   // Bumped by every first-page load so an in-flight older page can't append onto the new list.
@@ -242,28 +250,29 @@ export function useTimelineEntries(options: UseTimelineEntriesOptions = {}) {
     setIsLoading(true);
     try {
       const now = Date.now();
-      const upcoming = splitUpcoming
-        ? await getPagedEntries({ after: now, monthTs, dayTs, tagId, limit: UPCOMING_LIMIT })
-        : undefined;
-      const res = await getPagedEntries({
-        cursor: upcoming ? now + 1 : undefined,
-        monthTs,
-        dayTs,
-        tagId,
-        limit: pageSize,
-      });
+      const filter = { dayTs, tagId };
+      const upcoming = splitUpcoming || upcomingOnly ? await loadUpcoming(filter, now) : [];
+      const past = upcomingOnly
+        ? undefined
+        : await getPagedEntries({
+            cursor: splitUpcoming ? now + 1 : undefined,
+            ...filter,
+            limit: pageSize,
+          });
       if (generationRef.current !== generation) return;
-      const loaded = upcoming ? [...upcoming.entries, ...res.entries] : res.entries;
+      const loaded = [...upcoming, ...(past?.entries ?? [])];
       for (const item of loaded) {
         entryCache.set(item.id, item);
       }
       setEntries(loaded);
-      setHasMore(res.hasMore);
-      nextCursorRef.current = res.nextCursor;
+      setHasMore(past?.hasMore ?? false);
+      nextCursorRef.current = past?.nextCursor;
+    } catch (error) {
+      reportError("timeline:load", error);
     } finally {
       if (generationRef.current === generation) setIsLoading(false);
     }
-  }, [monthTs, dayTs, tagId, pageSize, splitUpcoming]);
+  }, [dayTs, tagId, upcomingOnly, pageSize, splitUpcoming]);
 
   const loadInitialRef = useRef(loadInitial);
   loadInitialRef.current = loadInitial;
@@ -273,13 +282,11 @@ export function useTimelineEntries(options: UseTimelineEntriesOptions = {}) {
       return;
     }
     isFetchingMoreRef.current = true;
-    setIsFetchingMore(true);
     const generation = generationRef.current;
 
     try {
       const res = await getPagedEntries({
         cursor: nextCursorRef.current,
-        monthTs,
         dayTs,
         tagId,
         limit: pageSize,
@@ -298,11 +305,12 @@ export function useTimelineEntries(options: UseTimelineEntriesOptions = {}) {
       });
       setHasMore(res.hasMore);
       nextCursorRef.current = res.nextCursor;
+    } catch (error) {
+      reportError("timeline:loadMore", error);
     } finally {
       isFetchingMoreRef.current = false;
-      setIsFetchingMore(false);
     }
-  }, [hasMore, monthTs, dayTs, tagId, pageSize]);
+  }, [hasMore, dayTs, tagId, pageSize]);
 
   useEffect(() => {
     void loadInitial();
@@ -310,6 +318,17 @@ export function useTimelineEntries(options: UseTimelineEntriesOptions = {}) {
 
   // Subscribe to real-time mutations
   useEffect(() => {
+    const filter = { dayTs, tagId, upcomingOnly };
+
+    // An entry that sorts past the last loaded row arrives with a later page instead.
+    const belongsInLoaded = (entry: Entry) => {
+      const last = entriesRef.current[entriesRef.current.length - 1];
+      return !hasMoreRef.current || !last || newestFirst(entry, last) < 0;
+    };
+
+    const place = (entry: Entry) =>
+      setEntries((prev) => [entry, ...prev.filter((e) => e.id !== entry.id)].sort(newestFirst));
+
     return subscribeMutations((mutation) => {
       if (mutation.type === "clear") {
         generationRef.current += 1;
@@ -330,42 +349,41 @@ export function useTimelineEntries(options: UseTimelineEntriesOptions = {}) {
         return;
       }
 
-      if (mutation.type === "update") {
-        const { entry } = mutation;
-        const listed = entriesRef.current.some((e) => e.id === entry.id);
-        const matches = matchesFilter(entry, { monthTs, dayTs, tagId });
-        if (listed && !matches) {
-          setEntries((prev) => prev.filter((e) => e.id !== entry.id));
-        } else if (listed) {
-          // A new date moves the entry, possibly across the Now line.
-          setEntries((prev) => prev.map((e) => (e.id === entry.id ? entry : e)).sort(newestFirst));
-        } else if (matches && tagId !== undefined) {
-          // An entry that gained this tag may sort below the loaded pages; a reload
-          // keeps the keyset cursor from returning it twice.
-          void loadInitialRef.current();
-        }
+      const { entry } = mutation;
+      const listed = entriesRef.current.some((e) => e.id === entry.id);
+      if (!matchesFilter(entry, filter)) {
+        if (listed) setEntries((prev) => prev.filter((e) => e.id !== entry.id));
         return;
       }
-
-      if (mutation.type === "add") {
-        if (matchesFilter(mutation.entry, { monthTs, dayTs, tagId })) {
-          setEntries((prev) => {
-            const next = [mutation.entry, ...prev.filter((e) => e.id !== mutation.entry.id)];
-            return next.sort(newestFirst);
-          });
-        }
-      }
+      // A new date can move the entry, possibly across the present.
+      if (listed || belongsInLoaded(entry)) place(entry);
     });
-  }, [monthTs, dayTs, tagId]);
+  }, [dayTs, tagId, upcomingOnly]);
 
-  return {
-    entries,
-    isLoading,
-    isFetchingMore,
-    hasMore,
-    loadMore,
-    refresh: loadInitial,
-  };
+  return { entries, isLoading, loadMore };
+}
+
+/** Start-of-day times in a month that hold entries; refreshed whenever entries change. */
+export function useEntryDaysInMonth(monthTs: number): Set<number> {
+  const [days, setDays] = useState<Set<number>>(() => new Set());
+
+  useEffect(() => {
+    let active = true;
+    const load = () =>
+      getEntryDaysForMonth(monthTs)
+        .then((next) => {
+          if (active) setDays(next);
+        })
+        .catch((error) => reportError("calendar:entryDays", error));
+    void load();
+    const unsubscribe = subscribeMutations(() => void load());
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, [monthTs]);
+
+  return days;
 }
 
 /** Hook to fetch and listen to a single entry's live state. */

@@ -153,3 +153,11 @@ test("entry pagination splits future entries from the past at one instant", () =
     hasMore: true,
   });
 });
+
+test("entry pagination reads future entries soonest first, so a cap drops the farthest", () => {
+  const database = createDatabase();
+  assert.deepEqual(page(database, { after: 100, oldestFirst: true, limit: 3 }), {
+    ids: ["b", "c", "d"],
+    hasMore: true,
+  });
+});

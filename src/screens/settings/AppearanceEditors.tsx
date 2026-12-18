@@ -9,13 +9,9 @@ import {
   TextInput,
   View,
 } from "react-native";
-import {
-  LiveThemePreview,
-  SegmentedRow,
-  SettingsEditorScreen,
-  ToggleRow,
-} from "@/modules/settings";
+import { LiveThemePreview, SettingsEditorScreen, ToggleRow } from "@/modules/settings";
 import { fontManager, getFonts } from "@/services/fonts";
+import { SegmentedRow } from "@/shared/components";
 import { ThemedText } from "@/shared/components/ThemedText";
 import { reportError } from "@/shared/utils/devLog";
 import {

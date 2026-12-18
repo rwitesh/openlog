@@ -12,8 +12,8 @@ import { AppLockGate } from "@/modules/auth";
 import { sweepUnreferencedMedia } from "@/modules/entry";
 import { ProfileProvider } from "@/modules/profile";
 import type { RootStackParamList } from "@/navigation";
+import { Calendar } from "@/screens/calendar";
 import { Compose } from "@/screens/compose";
-import { Day } from "@/screens/day";
 import {
   Settings,
   SettingsAbout,
@@ -159,7 +159,7 @@ function AppNavigator({
     >
       <Stack.Screen name="Welcome" component={Welcome} options={{ headerShown: false }} />
       <Stack.Screen name="Timeline" component={Timeline} options={{ headerShown: false }} />
-      <Stack.Screen name="Day" component={Day} options={{ headerShown: false }} />
+      <Stack.Screen name="Calendar" component={Calendar} options={{ headerShown: false }} />
       <Stack.Screen name="Tag" component={Tag} options={{ headerShown: false }} />
       <Stack.Screen name="Compose" component={Compose} options={{ headerShown: false }} />
       <Stack.Screen

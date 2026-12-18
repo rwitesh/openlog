@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, View } from "react-native";
-import { ThemedText } from "@/shared/components/ThemedText";
 import { press, useTheme } from "@/theme";
+import { ThemedText } from "./ThemedText";
 
 export interface SegmentItem<T> {
   id: T;

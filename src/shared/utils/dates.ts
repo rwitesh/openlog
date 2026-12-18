@@ -25,8 +25,6 @@ const WEEKDAYS_LONG = [
   "Saturday",
 ];
 
-export const DAY_MS = 24 * 60 * 60 * 1000;
-
 export function startOfDay(ts: number): number {
   const d = new Date(ts);
   d.setHours(0, 0, 0, 0);
@@ -131,29 +129,6 @@ export function formatDateTime(ts: number): string {
   return `${WEEKDAYS_LONG[d.getDay()]}, ${MONTHS_LONG[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()} at ${formatClock(d)}`;
 }
 
-/** Entries that fall on the given calendar day, newest first. */
-export function entriesForDay<T extends { createdAt: number }>(entries: T[], dayTs: number): T[] {
-  const start = startOfDay(dayTs);
-  const end = addDays(start, 1);
-
-  return entries
-    .filter((entry) => entry.createdAt >= start && entry.createdAt < end)
-    .sort((a, b) => b.createdAt - a.createdAt);
-}
-
-/** Entries in the given month, newest first. */
-export function entriesForMonth<T extends { createdAt: number }>(
-  entries: T[],
-  monthTs: number
-): T[] {
-  const start = startOfMonth(monthTs);
-  const end = addMonths(monthTs, 1);
-
-  return entries
-    .filter((entry) => entry.createdAt >= start && entry.createdAt < end)
-    .sort((a, b) => b.createdAt - a.createdAt);
-}
-
 export function addMonths(ts: number, months: number): number {
   const d = new Date(startOfMonth(ts));
   d.setMonth(d.getMonth() + months);
@@ -199,31 +174,10 @@ export function calendarCells(monthTs: number): CalendarCell[] {
   return cells;
 }
 
-/** Start-of-day timestamps for timeline entries in the given month. */
-export function entryDaysInMonth(entries: { createdAt: number }[], monthTs: number): Set<number> {
-  const start = startOfMonth(monthTs);
-  const end = addMonths(monthTs, 1);
-  const days = new Set<number>();
-
-  for (const entry of entries) {
-    const day = startOfDay(entry.createdAt);
-    if (day >= start && day < end) {
-      days.add(day);
-    }
-  }
-
-  return days;
-}
-
-export function formatMonthName(ts: number): string {
-  const d = new Date(ts);
-  return MONTHS_LONG[d.getMonth()];
-}
-
 /**
  * Determine initial timestamp for composing an entry:
  * - If editing an existing entry, preserve its stored createdAt timestamp.
- * - If initialDate is provided as start-of-day (e.g. from Day view), attach the current clock time.
+ * - If initialDate is provided as start-of-day (e.g. from the calendar), attach the current clock time.
  * - If initialDate contains an explicit time of day, use it directly.
  * - Fall back to `now` (defaulting to Date.now()).
  */

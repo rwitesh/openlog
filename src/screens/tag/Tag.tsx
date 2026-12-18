@@ -1,8 +1,7 @@
 import Feather from "@expo/vector-icons/Feather";
-import { useFocusEffect } from "@react-navigation/native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import { useCallback, useEffect, useState } from "react";
-import { Alert, AppState, Pressable, StyleSheet, View } from "react-native";
+import { useEffect, useState } from "react";
+import { Alert, Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { subscribeMutations, TagEditor, useTimelineEntries } from "@/modules/entry";
 import { tagColors } from "@/modules/entry/utils/TagColors";
@@ -23,16 +22,6 @@ export function TagTimelineScreen({ route, navigation }: Props) {
   const insets = useSafeAreaInsets();
   const { colors, isDark } = useTheme();
   const { entries, isLoading, loadMore } = useTimelineEntries({ tagId, splitUpcoming: true });
-
-  // Entries move below Now when the screen comes back, not while you read it.
-  const [now, setNow] = useState(Date.now);
-  useFocusEffect(useCallback(() => setNow(Date.now()), []));
-  useEffect(() => {
-    const subscription = AppState.addEventListener("change", (state) => {
-      if (state === "active") setNow(Date.now());
-    });
-    return () => subscription.remove();
-  }, []);
 
   const [tag, setTag] = useState<Tag | null | undefined>(undefined);
   const [editing, setEditing] = useState(false);
@@ -99,18 +88,18 @@ export function TagTimelineScreen({ route, navigation }: Props) {
         right={editButton}
       />
 
-      {/* Until the first page arrives, an empty feed would wrongly read as "nothing tagged". */}
-      {tag && (entries.length > 0 || !isLoading) ? (
+      {tag ? (
         <TimelineFeed
           entries={entries}
+          loading={isLoading}
           showDates
+          foldUpcoming
           activeTagId={tagId}
-          now={now}
           paddingTop={space.sm}
           bottomInset={FAB_CLEARANCE + insets.bottom}
           emptyTitle="Nothing tagged yet"
           emptyBody={`Tap + to add an entry tagged “${tag.name}”.`}
-          onOpenDay={(ts) => navigation.push("Day", { dayTs: startOfDay(ts) })}
+          onOpenDay={(ts) => navigation.push("Calendar", { dayTs: startOfDay(ts) })}
           onEndReached={loadMore}
         />
       ) : (
