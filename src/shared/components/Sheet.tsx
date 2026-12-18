@@ -2,11 +2,9 @@ import {
   ActivityIndicator,
   Modal,
   Pressable,
-  type StyleProp,
   StyleSheet,
   useWindowDimensions,
   View,
-  type ViewStyle,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -25,10 +23,8 @@ interface SheetProps {
   /** "bottom" slides up like a drawer; "center" is a dialog card; "top" anchors top-left like a dropdown. */
   placement?: "bottom" | "center" | "top";
   animationType?: "slide" | "fade";
-  paddingBottom?: number;
   /** Docks a bottom sheet directly above the keyboard. Use for sheets containing text inputs. */
   keyboardBehavior?: "none" | "dock";
-  sheetStyle?: StyleProp<ViewStyle>;
 }
 
 /** Modal surface with a backdrop — a bottom drawer, dialog card, or dropdown. */
@@ -38,9 +34,7 @@ export function Sheet({
   children,
   placement = "bottom",
   animationType,
-  paddingBottom,
   keyboardBehavior = "none",
-  sheetStyle,
 }: SheetProps) {
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
@@ -52,7 +46,7 @@ export function Sheet({
 
   const resolvedAnimation = animationType ?? (isBottom ? "slide" : "fade");
   const docksToKeyboard = isBottom && keyboardBehavior === "dock" && keyboard.visible;
-  const bottomPad = paddingBottom ?? (docksToKeyboard ? 0 : insets.bottom + space.lg);
+  const bottomPad = docksToKeyboard ? 0 : insets.bottom + space.lg;
   // A docked card must fit in the viewport above the keyboard, rather than retain a
   // height calculated for the full screen and shift its header out of view.
   const dockedSpace = Math.max(0, window.height - keyboard.offset - insets.top);
@@ -82,7 +76,6 @@ export function Sheet({
           style={[
             isBottom ? styles.bottomCard : placement === "top" ? styles.topCard : styles.centerCard,
             { backgroundColor: colors.surface },
-            sheetStyle,
             docksToKeyboard && { marginBottom: keyboard.offset, maxHeight: dockedMaxHeight },
           ]}
         >

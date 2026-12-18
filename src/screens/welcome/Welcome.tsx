@@ -12,25 +12,10 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { RootStackParamList } from "@/navigation/types";
 import { ThemedText } from "@/shared/components/ThemedText";
 import { metrics, press, radius, space, typography, useTheme } from "@/theme";
-import { type Step, useWelcomeAuth } from "./useWelcomeAuth";
+import { useWelcomeAuth } from "./useWelcomeAuth";
 import { WelcomeShowcase } from "./WelcomeShowcase";
 
 type Props = NativeStackScreenProps<RootStackParamList, "Welcome">;
-
-function headerFor(step: Step) {
-  switch (step) {
-    case "showcase":
-      return {
-        title: "Welcome",
-        subtitle: "Your personal life timeline.",
-      };
-    case "name":
-      return {
-        title: "What should we call you?",
-        subtitle: "Shown on your entries.",
-      };
-  }
-}
 
 export function WelcomeScreen({ navigation }: Props) {
   const { theme } = useTheme();
@@ -38,13 +23,11 @@ export function WelcomeScreen({ navigation }: Props) {
   const insets = useSafeAreaInsets();
 
   const flow = useWelcomeAuth(navigation);
-  const { step, name, canContinue, canGoBack } = flow;
+  const { step, name, canContinue } = flow;
 
   if (step === "showcase") {
     return <WelcomeShowcase onFinish={flow.finishShowcase} />;
   }
-
-  const header = headerFor(step);
 
   return (
     <KeyboardAvoidingView
@@ -61,17 +44,15 @@ export function WelcomeScreen({ navigation }: Props) {
           },
         ]}
       >
-        {canGoBack && (
-          <Pressable
-            onPress={flow.goBackStep}
-            style={({ pressed }) => [styles.backButton, pressed && press]}
-            accessibilityRole="button"
-            accessibilityLabel="Go back"
-          >
-            <Feather name="chevron-left" size={metrics.iconMd} color={colors.text} />
-            <ThemedText style={[typography.settingLabel, { color: colors.text }]}>Back</ThemedText>
-          </Pressable>
-        )}
+        <Pressable
+          onPress={flow.goBackStep}
+          style={({ pressed }) => [styles.backButton, pressed && press]}
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
+        >
+          <Feather name="chevron-left" size={metrics.iconMd} color={colors.text} />
+          <ThemedText style={[typography.settingLabel, { color: colors.text }]}>Back</ThemedText>
+        </Pressable>
 
         <View style={styles.body}>
           <View style={styles.headerBlock}>
@@ -79,10 +60,10 @@ export function WelcomeScreen({ navigation }: Props) {
               weight="semibold"
               style={[typography.headerGreeting, { color: colors.text }]}
             >
-              {header.title}
+              What should we call you?
             </ThemedText>
             <ThemedText style={[typography.headerSubtitle, { color: colors.textSecondary }]}>
-              {header.subtitle}
+              Shown on your entries.
             </ThemedText>
           </View>
 

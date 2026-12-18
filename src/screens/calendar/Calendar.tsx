@@ -21,7 +21,7 @@ const TABS: { id: CalendarTab; label: string }[] = [
 export function CalendarScreen({ route, navigation }: Props) {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
-  const [tab, setTab] = useState<CalendarTab>(route.params?.tab ?? "calendar");
+  const [tab, setTab] = useState<CalendarTab>("calendar");
   const [dayTs, setDayTs] = useState(() => startOfDay(route.params?.dayTs ?? Date.now()));
   const [viewMonth, setViewMonth] = useState(() => startOfMonth(dayTs));
   const bottomInset = FAB_CLEARANCE + insets.bottom;

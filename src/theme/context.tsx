@@ -253,14 +253,6 @@ export function usePreferences(): PreferencesContextValue {
   return usePreferencesContext();
 }
 
-export function useAppearancePreferences() {
-  const { preferences, setAppearance } = usePreferencesContext();
-  return useMemo(
-    () => ({ ...preferences.appearance, setAppearance }),
-    [preferences.appearance, setAppearance]
-  );
-}
-
 export function useEntryPreferences() {
   const { preferences, setEntry } = usePreferencesContext();
   return useMemo(() => ({ ...preferences.entry, setEntry }), [preferences.entry, setEntry]);
@@ -269,14 +261,6 @@ export function useEntryPreferences() {
 export function useWritingPreferences() {
   const { preferences, setWriting } = usePreferencesContext();
   return useMemo(() => ({ ...preferences.writing, setWriting }), [preferences.writing, setWriting]);
-}
-
-export function useAccessibilityPreferences() {
-  const { preferences, setAccessibility } = usePreferencesContext();
-  return useMemo(
-    () => ({ ...preferences.accessibility, setAccessibility }),
-    [preferences.accessibility, setAccessibility]
-  );
 }
 
 function useThemeContext(): ThemeContextValue {

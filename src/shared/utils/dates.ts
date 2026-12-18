@@ -117,11 +117,6 @@ export function clockParts(ts: number): { hour: number; minute: number; pm: bool
   };
 }
 
-/** "Today · 7:20 PM" or "Friday, August 14 · 7:20 PM". */
-export function formatWhen(ts: number, now = Date.now()): string {
-  return `${formatHeaderDate(ts, now)} · ${formatTime(ts)}`;
-}
-
 /** "Tomorrow · 7:20 PM", "Sat · 7:20 PM" within a week, else "Jan 17 · 7:20 PM": a plan's time. */
 export function formatSoonWhen(ts: number, now = Date.now()): string {
   let day: string;

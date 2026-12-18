@@ -168,23 +168,6 @@ export async function getEntryDaysForMonth(monthTs: number): Promise<Set<number>
   });
 }
 
-/** All entries (bounded optionally by limit), newest first. */
-export async function getEntries(limit?: number): Promise<Entry[]> {
-  return runDb(async (db) => {
-    const query = limit
-      ? `SELECT ${ENTRY_COLUMNS} FROM entries ORDER BY created_at DESC, id DESC LIMIT ?`
-      : `SELECT ${ENTRY_COLUMNS} FROM entries ORDER BY created_at DESC, id DESC`;
-    const rows = limit
-      ? await db.getAllAsync<EntryRecord>(query, limit)
-      : await db.getAllAsync<EntryRecord>(query);
-    const tagsByEntryId = await getTagsByEntryIds(
-      db,
-      rows.map((row) => row.id)
-    );
-    return rows.map((row) => toEntry(row, tagsByEntryId.get(row.id)));
-  });
-}
-
 export type { NewEntryInput, UpdateEntryInput };
 
 /** Inserts a new entry and returns the created record. */

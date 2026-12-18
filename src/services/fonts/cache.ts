@@ -34,18 +34,6 @@ export const fontCache = {
   },
 
   /**
-   * Returns the File object for the given font name, or null if it does not exist.
-   */
-  get(fontName: FontName): File | null {
-    try {
-      const file = getFontFile(fontName);
-      return file.exists ? file : null;
-    } catch {
-      return null;
-    }
-  },
-
-  /**
    * Downloads a remote font file and saves it into the local cache.
    */
   async save(fontName: FontName, url: string): Promise<File> {
@@ -65,21 +53,6 @@ export const fontCache = {
       }
     } catch (error) {
       logDevWarning("fontCache:remove", error);
-    }
-  },
-
-  /**
-   * Clears all cached font files.
-   */
-  async clear(): Promise<void> {
-    try {
-      const dir = fontsDirectory();
-      if (dir.exists) {
-        dir.delete();
-        ensureDirectory();
-      }
-    } catch (error) {
-      logDevWarning("fontCache:clear", error);
     }
   },
 };

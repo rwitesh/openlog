@@ -134,13 +134,6 @@ export async function removeImage(entryId: string, imageIndex: number): Promise<
   return patchEntry(entryId, { images: nextImages });
 }
 
-export async function removeAudio(entryId: string, audioIndex: number): Promise<Entry | null> {
-  const existing = entryCache.get(entryId) ?? (await getEntryById(entryId));
-  if (!existing || audioIndex < 0 || audioIndex >= existing.audios.length) return null;
-  const nextAudios = existing.audios.filter((_, i) => i !== audioIndex);
-  return patchEntry(entryId, { audios: nextAudios });
-}
-
 export async function clearAll(): Promise<void> {
   await deleteAllEntries();
   await discardAllDrafts().catch((error) => reportError("entry:discardDrafts", error));
@@ -197,8 +190,9 @@ function matchesFilter(entry: Entry, { dayTs, tagId, upcomingOnly }: TimelineFil
   return true;
 }
 
+const PAGE_SIZE = 50;
+
 export interface UseTimelineEntriesOptions extends TimelineFilter {
-  pageSize?: number;
   /** Loads every future-dated entry with the first page, so the feed can fold them away. */
   splitUpcoming?: boolean;
 }
@@ -228,7 +222,7 @@ async function loadUpcoming(filter: TimelineFilter, now: number): Promise<Entry[
  * Fetches page 1 on mount, pages on demand, and applies entry mutations in place.
  */
 export function useTimelineEntries(options: UseTimelineEntriesOptions = {}) {
-  const { dayTs, tagId, upcomingOnly = false, pageSize = 50, splitUpcoming = false } = options;
+  const { dayTs, tagId, upcomingOnly = false, splitUpcoming = false } = options;
   const [entries, setEntries] = useState<Entry[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [hasMore, setHasMore] = useState(false);
@@ -257,7 +251,7 @@ export function useTimelineEntries(options: UseTimelineEntriesOptions = {}) {
         : await getPagedEntries({
             cursor: splitUpcoming ? now + 1 : undefined,
             ...filter,
-            limit: pageSize,
+            limit: PAGE_SIZE,
           });
       if (generationRef.current !== generation) return;
       const loaded = [...upcoming, ...(past?.entries ?? [])];
@@ -272,7 +266,7 @@ export function useTimelineEntries(options: UseTimelineEntriesOptions = {}) {
     } finally {
       if (generationRef.current === generation) setIsLoading(false);
     }
-  }, [dayTs, tagId, upcomingOnly, pageSize, splitUpcoming]);
+  }, [dayTs, tagId, upcomingOnly, splitUpcoming]);
 
   const loadInitialRef = useRef(loadInitial);
   loadInitialRef.current = loadInitial;
@@ -289,7 +283,7 @@ export function useTimelineEntries(options: UseTimelineEntriesOptions = {}) {
         cursor: nextCursorRef.current,
         dayTs,
         tagId,
-        limit: pageSize,
+        limit: PAGE_SIZE,
       });
       if (generationRef.current !== generation) return;
 
@@ -310,7 +304,7 @@ export function useTimelineEntries(options: UseTimelineEntriesOptions = {}) {
     } finally {
       isFetchingMoreRef.current = false;
     }
-  }, [hasMore, dayTs, tagId, pageSize]);
+  }, [hasMore, dayTs, tagId]);
 
   useEffect(() => {
     void loadInitial();
@@ -442,13 +436,5 @@ export function useEntry(id?: string): Entry | null | undefined {
 
 /** The entry store actions, grouped in one object. */
 export function useEntries() {
-  return {
-    addEntry,
-    patchEntry,
-    removeEntry,
-    removeImage,
-    removeAudio,
-    clearAll,
-    getEntry: fetchEntry,
-  };
+  return { removeEntry, removeImage, clearAll };
 }

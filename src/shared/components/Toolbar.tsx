@@ -1,13 +1,12 @@
-import { type StyleProp, StyleSheet, View, type ViewStyle } from "react-native";
+import { StyleSheet, View } from "react-native";
 
 import { space, useTheme } from "@/theme";
 
 interface ToolbarProps {
   children: React.ReactNode;
-  style?: StyleProp<ViewStyle>;
 }
 
-export function Toolbar({ children, style }: ToolbarProps) {
+export function Toolbar({ children }: ToolbarProps) {
   const { colors } = useTheme().theme;
 
   return (
@@ -19,7 +18,6 @@ export function Toolbar({ children, style }: ToolbarProps) {
             backgroundColor: colors.surface,
             borderColor: colors.separator,
           },
-          style,
         ]}
       >
         {children}

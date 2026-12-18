@@ -102,15 +102,11 @@ export function AudioProvider({ children }: { children: ReactNode }) {
   return <AudioContext.Provider value={value}>{children}</AudioContext.Provider>;
 }
 
-export const AudioCoordinatorProvider = AudioProvider;
-
 /** Access the active audio coordinator context. */
 export function useAudioCoordinator(): AudioCoordinator {
   const context = useContext(AudioContext);
   return context ?? fallbackCoordinator;
 }
-
-export const useAudio = useAudioCoordinator;
 
 /**
  * Playback hook for audio items. Coordinates with AudioProvider to guarantee

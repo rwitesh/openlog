@@ -154,9 +154,6 @@ export const DEFAULT_DARK_THEME: ThemeColors = {
   separator: "#2A2621",
 };
 
-export const lightColors: ThemeColors = DEFAULT_LIGHT_THEME;
-export const darkColors: ThemeColors = DEFAULT_DARK_THEME;
-
 export function getThemeColors(
   mode: "light" | "dark" = "light",
   accent: AccentChoice = "default"
@@ -302,8 +299,6 @@ export const space = {
 
 export type SpacingScale = typeof space;
 
-export const sectionGap = space.lg;
-
 export const metrics = {
   headerRowHeight: 48,
   fabSize: 56,
@@ -315,8 +310,6 @@ export const metrics = {
   btnMd: 36,
   btnLg: 44,
 } as const;
-
-export type LayoutMetrics = typeof metrics;
 
 export interface RadiusScale {
   readonly sm: 8;

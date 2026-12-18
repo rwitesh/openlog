@@ -16,16 +16,6 @@ import {
 } from "@/theme/preferences";
 import { runDb } from "./database";
 
-export async function getSetting(key: string, fallback: string): Promise<string> {
-  return runDb(async (db) => {
-    const row = await db.getFirstAsync<{ value: string }>(
-      `SELECT value FROM settings WHERE key = ?`,
-      key
-    );
-    return row?.value ?? fallback;
-  });
-}
-
 export async function setSetting(key: string, value: string): Promise<void> {
   await runDb(async (db) => {
     await db.runAsync(

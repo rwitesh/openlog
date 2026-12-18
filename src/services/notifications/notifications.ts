@@ -89,34 +89,6 @@ export async function requestNotificationPermission(): Promise<boolean> {
   }
 }
 
-/**
- * Dispatches an immediate local notification.
- */
-export async function sendLocalNotification(
-  title: string,
-  body: string,
-  data?: Record<string, unknown>
-): Promise<void> {
-  const Notifications = getNotifications();
-  if (!Notifications) {
-    return;
-  }
-
-  try {
-    await Notifications.scheduleNotificationAsync({
-      content: {
-        title,
-        body,
-        sound: true,
-        data,
-      },
-      trigger: null,
-    });
-  } catch (error) {
-    logDevWarning("notifications:sendLocalNotification", error);
-  }
-}
-
 /** One ID, so the result of a run replaces the result of the run before it. */
 const BACKUP_RESULT_ID = "openlog-backup-result";
 
