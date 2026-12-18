@@ -1,6 +1,6 @@
-import { addDays } from "../../../shared/utils/dates.ts";
+import { addDays, startOfDay } from "../../../shared/utils/dates.ts";
 
-/** The future entries that fall before the end of the next `days` days. Order is kept. */
+/** The entries from tomorrow through the next `days` days. Today does not count. Order is kept. */
 export function upcomingWithin<T extends { createdAt: number }>({
   upcoming,
   now,
@@ -10,7 +10,7 @@ export function upcomingWithin<T extends { createdAt: number }>({
   now: number;
   days: number;
 }): T[] {
-  const end = addDays(now, days);
+  const end = addDays(startOfDay(now), days + 1);
   return upcoming.filter((entry) => entry.createdAt < end);
 }
 

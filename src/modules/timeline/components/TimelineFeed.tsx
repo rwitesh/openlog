@@ -1,8 +1,11 @@
 import Feather from "@expo/vector-icons/Feather";
+import { useNavigation } from "@react-navigation/native";
+import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { type ReactElement, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
   FlatList,
+  LayoutAnimation,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
   Pressable,
@@ -10,9 +13,10 @@ import {
   View,
 } from "react-native";
 import { EntryRow } from "@/modules/entry";
+import type { RootStackParamList } from "@/navigation/types";
 import { ThemedText } from "@/shared/components/ThemedText";
 import type { Entry } from "@/shared/types";
-import { formatSoonWhen, isSameDay } from "@/shared/utils/dates";
+import { addDays, formatSoonWhen, isSameDay, startOfDay } from "@/shared/utils/dates";
 import { press, radius, space, typography, useTheme } from "@/theme";
 import { useNow } from "../hooks/useNow";
 import type { TimelineItem } from "../types";
@@ -28,9 +32,9 @@ interface TimelineProps {
   emptyTitle: string;
   emptyBody: string;
   animateFirst?: boolean;
-  /** Folds future entries into an Upcoming bar above the present; a tap opens them. */
+  /** Moves future entries out of the feed into an Upcoming bar above it. */
   foldUpcoming?: boolean;
-  /** Limits the bar to the next this-many days. Later entries stay out of this feed. */
+  /** Limits the bar to tomorrow through this many days. Later entries stay out of this feed. */
   upcomingDays?: number;
   /** Scrolls with the list above the entries, also when there are none. */
   header?: ReactElement;
@@ -72,18 +76,15 @@ export function TimelineFeed({
   const showScrollTopRef = useRef(false);
   const anim = useRef(new Animated.Value(0)).current;
   const now = useNow();
-  const [upcomingOpen, setUpcomingOpen] = useState(false);
 
-  // Entries are newest first, so every future entry comes before the first past one.
+  // Entries are newest first, so the days after today come before everything else.
+  // Later today stays in the feed, because it is still today.
   const upcomingCount = useMemo(() => {
     if (!foldUpcoming) return 0;
-    const firstPast = entries.findIndex((entry) => entry.createdAt <= now);
+    const tomorrow = addDays(startOfDay(now), 1);
+    const firstPast = entries.findIndex((entry) => entry.createdAt < tomorrow);
     return firstPast === -1 ? entries.length : firstPast;
   }, [entries, now, foldUpcoming]);
-
-  useEffect(() => {
-    if (upcomingCount === 0) setUpcomingOpen(false);
-  }, [upcomingCount]);
 
   const barUpcoming = useMemo(() => {
     const upcoming = entries.slice(0, upcomingCount);
@@ -91,12 +92,9 @@ export function TimelineFeed({
       ? upcoming
       : upcomingWithin({ upcoming, now, days: upcomingDays });
   }, [entries, upcomingCount, upcomingDays, now]);
-  const shownUpcoming = upcomingOpen ? barUpcoming : [];
-  const nowIndex = shownUpcoming.length ? shownUpcoming.length : -1;
-
   const items = useMemo(
-    () => toTimelineItems([...shownUpcoming, ...entries.slice(upcomingCount)], showDates),
-    [shownUpcoming, entries, upcomingCount, showDates]
+    () => toTimelineItems(entries.slice(upcomingCount), showDates),
+    [entries, upcomingCount, showDates]
   );
 
   const handleScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -150,8 +148,6 @@ export function TimelineFeed({
                 entries={barUpcoming}
                 now={now}
                 title={upcomingDays === undefined ? "Upcoming" : `Next ${upcomingDays} days`}
-                open={upcomingOpen}
-                onToggle={() => setUpcomingOpen((open) => !open)}
               />
             ) : null}
           </>
@@ -159,7 +155,6 @@ export function TimelineFeed({
         ListEmptyComponent={emptyState}
         renderItem={({ item, index }) => (
           <View>
-            {index === nowIndex ? <NowTag /> : null}
             {item.showMonth && item.monthLabel ? (
               <View style={styles.monthHeaderRow}>
                 <View
@@ -191,11 +186,7 @@ export function TimelineFeed({
               <EntryRow
                 entry={item.entry}
                 activeTagId={activeTagId}
-                animate={
-                  animateFirst &&
-                  index === Math.max(nowIndex, 0) &&
-                  isSameDay(item.entry.createdAt, Date.now())
-                }
+                animate={animateFirst && index === 0 && isSameDay(item.entry.createdAt, Date.now())}
               />
             </TimelineRail>
           </View>
@@ -265,27 +256,18 @@ export function TimelineFeed({
 }
 
 /**
- * Closed, it names the soonest entries one at a time; open, the entries show in the feed below.
- * Entries are newest first, as in the feed.
+ * Closed, it names the next entry, taking turns with the few after it. Open, it lists every
+ * entry it holds, soonest first. Entries arrive newest first, as in the feed.
  */
-function UpcomingBar({
-  entries,
-  now,
-  title,
-  open,
-  onToggle,
-}: {
-  entries: Entry[];
-  now: number;
-  title: string;
-  open: boolean;
-  onToggle: () => void;
-}) {
+function UpcomingBar({ entries, now, title }: { entries: Entry[]; now: number; title: string }) {
   const { colors, motion } = useTheme();
-  const soonest = useMemo(() => entries.slice(-UPCOMING_ROTATE_COUNT).reverse(), [entries]);
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const [open, setOpen] = useState(false);
+  const soonestFirst = useMemo(() => [...entries].reverse(), [entries]);
   const [turn, setTurn] = useState(0);
   const fade = useRef(new Animated.Value(1)).current;
-  const rotates = !open && soonest.length > 1 && motion.level !== "reduced";
+  const turns = Math.min(soonestFirst.length, UPCOMING_ROTATE_COUNT);
+  const rotates = !open && turns > 1 && motion.level !== "reduced";
 
   useEffect(() => {
     setTurn(0);
@@ -310,67 +292,87 @@ function UpcomingBar({
     };
   }, [rotates, fade, motion.fast, motion.normal]);
 
-  const shown = soonest[turn % soonest.length] ?? soonest[0];
-  const when = formatSoonWhen(shown.createdAt, now);
-  const summary = entrySummary(shown);
+  const toggle = () => {
+    if (motion.level !== "reduced")
+      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    setOpen((current) => !current);
+  };
+
+  const next = soonestFirst[0];
+  const shown = soonestFirst[turn % Math.max(turns, 1)] ?? next;
 
   return (
-    <Pressable
-      onPress={onToggle}
-      style={({ pressed }) => [
+    <View
+      style={[
         styles.upcomingBar,
         { backgroundColor: colors.surface, borderColor: colors.separator },
-        pressed && press,
       ]}
-      accessibilityRole="button"
-      accessibilityState={{ expanded: open }}
-      accessibilityLabel={`${title}, ${entries.length}. Next: ${formatSoonWhen(soonest[0].createdAt, now)}, ${entrySummary(soonest[0])}`}
-      accessibilityHint={open ? "Hides these entries" : "Shows these entries"}
     >
-      <View style={styles.upcomingHead}>
-        <ThemedText weight="semibold" style={[styles.monthLabel, { color: colors.textSecondary }]}>
-          {title} · {entries.length}
-        </ThemedText>
-        <Feather
-          name={open ? "chevron-up" : "chevron-down"}
-          size={16}
-          color={colors.textSecondary}
-        />
-      </View>
-      {open ? null : (
-        <Animated.View
-          style={[
-            styles.upcomingNext,
-            {
-              opacity: fade,
-              transform: [
-                { translateY: fade.interpolate({ inputRange: [0, 1], outputRange: [6, 0] }) },
-              ],
-            },
-          ]}
-        >
-          <ThemedText weight="semibold" style={[styles.upcomingWhen, { color: colors.marker }]}>
-            {when}
+      <Pressable
+        onPress={toggle}
+        style={({ pressed }) => [styles.upcomingToggle, pressed && press]}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        accessibilityLabel={`${title}, ${entries.length}. Next: ${formatSoonWhen(next.createdAt, now)}, ${entrySummary(next)}`}
+        accessibilityHint={open ? "Hides the list" : "Lists these entries"}
+      >
+        <View style={styles.upcomingHead}>
+          <ThemedText
+            weight="semibold"
+            style={[styles.monthLabel, { color: colors.textSecondary }]}
+          >
+            {title} · {entries.length}
           </ThemedText>
-          <ThemedText numberOfLines={1} style={[styles.upcomingText, { color: colors.text }]}>
-            {summary}
-          </ThemedText>
-        </Animated.View>
-      )}
-    </Pressable>
+          <Feather
+            name={open ? "chevron-up" : "chevron-down"}
+            size={16}
+            color={colors.textSecondary}
+          />
+        </View>
+        {open ? null : (
+          <Animated.View
+            style={[
+              styles.upcomingLine,
+              {
+                opacity: fade,
+                transform: [
+                  { translateY: fade.interpolate({ inputRange: [0, 1], outputRange: [6, 0] }) },
+                ],
+              },
+            ]}
+          >
+            <UpcomingLineText entry={shown} now={now} />
+          </Animated.View>
+        )}
+      </Pressable>
+
+      {open
+        ? soonestFirst.map((entry) => (
+            <Pressable
+              key={entry.id}
+              onPress={() => navigation.navigate("Compose", { entryId: entry.id, mode: "view" })}
+              style={({ pressed }) => [styles.upcomingLine, styles.upcomingRow, pressed && press]}
+              accessibilityRole="button"
+            >
+              <UpcomingLineText entry={entry} now={now} />
+            </Pressable>
+          ))
+        : null}
+    </View>
   );
 }
 
-function NowTag() {
+function UpcomingLineText({ entry, now }: { entry: Entry; now: number }) {
   const { colors } = useTheme();
   return (
-    <View style={styles.nowRow}>
-      <View style={[styles.nowTag, { backgroundColor: `${colors.accent}1F` }]}>
-        <ThemedText weight="semibold" style={[styles.nowLabel, { color: colors.accent }]}>
-          Now
-        </ThemedText>
-      </View>
-    </View>
+    <>
+      <ThemedText weight="semibold" style={[styles.upcomingWhen, { color: colors.marker }]}>
+        {formatSoonWhen(entry.createdAt, now)}
+      </ThemedText>
+      <ThemedText numberOfLines={1} style={[styles.upcomingText, { color: colors.text }]}>
+        {entrySummary(entry)}
+      </ThemedText>
+    </>
   );
 }
 
@@ -453,6 +455,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.md,
     borderRadius: radius.md,
     borderWidth: StyleSheet.hairlineWidth,
+  },
+  upcomingToggle: {
     gap: space.xs,
   },
   upcomingHead: {
@@ -460,10 +464,13 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
   },
-  upcomingNext: {
+  upcomingLine: {
     flexDirection: "row",
     alignItems: "baseline",
     gap: space.sm,
+  },
+  upcomingRow: {
+    paddingTop: space.sm + 2,
   },
   upcomingWhen: {
     fontSize: 13,
@@ -473,19 +480,5 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 15,
     lineHeight: 20,
-  },
-  nowRow: {
-    flexDirection: "row",
-    paddingBottom: space.sm,
-  },
-  nowTag: {
-    paddingHorizontal: space.sm + 2,
-    paddingVertical: 3,
-    borderRadius: radius.sm,
-  },
-  nowLabel: {
-    fontSize: 12,
-    lineHeight: 16,
-    letterSpacing: 0.2,
   },
 });
