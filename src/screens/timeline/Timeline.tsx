@@ -10,7 +10,6 @@ import type { RootStackParamList } from "@/navigation/types";
 import { requestNotificationPermission } from "@/services/notifications";
 import { openPaywall } from "@/services/purchases/plusActions";
 import { usePlusStatus } from "@/services/purchases/purchases";
-import { CalendarPicker } from "@/shared/pickers";
 import { startOfDay } from "@/shared/utils/dates";
 import { useTheme } from "@/theme";
 
@@ -23,7 +22,6 @@ export function TimelineScreen({ navigation }: { navigation: Nav }) {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
 
-  const [dayPickerOpen, setDayPickerOpen] = useState(false);
   const [searchActive, setSearchActive] = useState(false);
   // Only people without OpenLog+ see the diamond. "unknown" also hides it, so it never flashes
   // for subscribers and builds without purchases never show it.
@@ -46,11 +44,11 @@ export function TimelineScreen({ navigation }: { navigation: Nav }) {
     }, [])
   );
 
-  // Continuous newest-to-oldest feed across all time with infinite prefetching
-  const { entries, loadMore } = useTimelineEntries();
+  // Newest-first feed; future entries load in full so Home can preview the nearest ones.
+  const { entries, loadMore } = useTimelineEntries({ splitUpcoming: true });
 
   const openDay = useCallback(
-    (ts: number) => navigation.navigate("Day", { dayTs: startOfDay(ts) }),
+    (ts: number) => navigation.navigate("Calendar", { dayTs: startOfDay(ts) }),
     [navigation]
   );
 
@@ -78,7 +76,7 @@ export function TimelineScreen({ navigation }: { navigation: Nav }) {
         hasPlus={plusStatus === "active"}
         onOpenPlus={showPlus ? () => void openPaywall("home") : undefined}
         onOpenSearch={() => setSearchActive(true)}
-        onOpenCalendar={() => setDayPickerOpen(true)}
+        onOpenCalendar={() => navigation.navigate("Calendar")}
         onOpenSettings={() => navigation.navigate("Settings")}
       />
 
@@ -89,18 +87,13 @@ export function TimelineScreen({ navigation }: { navigation: Nav }) {
         emptyTitle="A quiet timeline"
         emptyBody="Tap + to write, or open the calendar."
         animateFirst
+        foldUpcoming
+        upcomingDays={7}
         onOpenDay={openDay}
         onEndReached={loadMore}
       />
 
       {!searchActive ? <AddEntryFab onPress={() => navigation.navigate("Compose")} /> : null}
-
-      <CalendarPicker
-        visible={dayPickerOpen}
-        selectedDate={Date.now()}
-        onSelectDate={openDay}
-        onClose={() => setDayPickerOpen(false)}
-      />
 
       {searchActive ? (
         <TimelineSearchLayer

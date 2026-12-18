@@ -21,7 +21,8 @@ export function TagTimelineScreen({ route, navigation }: Props) {
   const { tagId } = route.params;
   const insets = useSafeAreaInsets();
   const { colors, isDark } = useTheme();
-  const { entries, isLoading, loadMore } = useTimelineEntries({ tagId });
+  const { entries, isLoading, loadMore } = useTimelineEntries({ tagId, splitUpcoming: true });
+
   const [tag, setTag] = useState<Tag | null | undefined>(undefined);
   const [editing, setEditing] = useState(false);
   // Each opening starts a fresh edit session, so cancelled changes never linger.
@@ -87,17 +88,18 @@ export function TagTimelineScreen({ route, navigation }: Props) {
         right={editButton}
       />
 
-      {/* Until the first page arrives, an empty feed would wrongly read as "nothing tagged". */}
-      {tag && (entries.length > 0 || !isLoading) ? (
+      {tag ? (
         <TimelineFeed
           entries={entries}
+          loading={isLoading}
           showDates
+          foldUpcoming
           activeTagId={tagId}
           paddingTop={space.sm}
           bottomInset={FAB_CLEARANCE + insets.bottom}
           emptyTitle="Nothing tagged yet"
           emptyBody={`Tap + to add an entry tagged “${tag.name}”.`}
-          onOpenDay={(ts) => navigation.push("Day", { dayTs: startOfDay(ts) })}
+          onOpenDay={(ts) => navigation.push("Calendar", { dayTs: startOfDay(ts) })}
           onEndReached={loadMore}
         />
       ) : (

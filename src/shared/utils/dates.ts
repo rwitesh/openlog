@@ -15,6 +15,9 @@ const MONTHS_LONG = [
   "December",
 ];
 
+/** Jan, Feb, …: month labels for compact pickers. */
+export const MONTHS_SHORT = MONTHS_LONG.map((name) => name.slice(0, 3));
+
 const WEEKDAYS_LONG = [
   "Sunday",
   "Monday",
@@ -25,7 +28,7 @@ const WEEKDAYS_LONG = [
   "Saturday",
 ];
 
-export const DAY_MS = 24 * 60 * 60 * 1000;
+const WEEKDAYS_SHORT = WEEKDAYS_LONG.map((name) => name.slice(0, 3));
 
 export function startOfDay(ts: number): number {
   const d = new Date(ts);
@@ -119,6 +122,16 @@ export function formatWhen(ts: number, now = Date.now()): string {
   return `${formatHeaderDate(ts, now)} · ${formatTime(ts)}`;
 }
 
+/** "Tomorrow · 7:20 PM", "Sat · 7:20 PM" within a week, else "Jan 17 · 7:20 PM": a plan's time. */
+export function formatSoonWhen(ts: number, now = Date.now()): string {
+  let day: string;
+  if (isSameDay(ts, now)) day = "Today";
+  else if (isSameDay(ts, addDays(now, 1))) day = "Tomorrow";
+  else if (ts < addDays(now, 7)) day = WEEKDAYS_SHORT[new Date(ts).getDay()];
+  else day = `${MONTHS_SHORT[new Date(ts).getMonth()]} ${new Date(ts).getDate()}`;
+  return `${day} · ${formatTime(ts)}`;
+}
+
 /** "August 14, 2025 · 7:20 PM" — search result meta line (year included, results span years). */
 export function formatSearchWhen(ts: number): string {
   const d = new Date(ts);
@@ -129,29 +142,6 @@ export function formatSearchWhen(ts: number): string {
 export function formatDateTime(ts: number): string {
   const d = new Date(ts);
   return `${WEEKDAYS_LONG[d.getDay()]}, ${MONTHS_LONG[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()} at ${formatClock(d)}`;
-}
-
-/** Entries that fall on the given calendar day, newest first. */
-export function entriesForDay<T extends { createdAt: number }>(entries: T[], dayTs: number): T[] {
-  const start = startOfDay(dayTs);
-  const end = addDays(start, 1);
-
-  return entries
-    .filter((entry) => entry.createdAt >= start && entry.createdAt < end)
-    .sort((a, b) => b.createdAt - a.createdAt);
-}
-
-/** Entries in the given month, newest first. */
-export function entriesForMonth<T extends { createdAt: number }>(
-  entries: T[],
-  monthTs: number
-): T[] {
-  const start = startOfMonth(monthTs);
-  const end = addMonths(monthTs, 1);
-
-  return entries
-    .filter((entry) => entry.createdAt >= start && entry.createdAt < end)
-    .sort((a, b) => b.createdAt - a.createdAt);
 }
 
 export function addMonths(ts: number, months: number): number {
@@ -199,31 +189,10 @@ export function calendarCells(monthTs: number): CalendarCell[] {
   return cells;
 }
 
-/** Start-of-day timestamps for timeline entries in the given month. */
-export function entryDaysInMonth(entries: { createdAt: number }[], monthTs: number): Set<number> {
-  const start = startOfMonth(monthTs);
-  const end = addMonths(monthTs, 1);
-  const days = new Set<number>();
-
-  for (const entry of entries) {
-    const day = startOfDay(entry.createdAt);
-    if (day >= start && day < end) {
-      days.add(day);
-    }
-  }
-
-  return days;
-}
-
-export function formatMonthName(ts: number): string {
-  const d = new Date(ts);
-  return MONTHS_LONG[d.getMonth()];
-}
-
 /**
  * Determine initial timestamp for composing an entry:
  * - If editing an existing entry, preserve its stored createdAt timestamp.
- * - If initialDate is provided as start-of-day (e.g. from Day view), attach the current clock time.
+ * - If initialDate is provided as start-of-day (e.g. from the calendar), attach the current clock time.
  * - If initialDate contains an explicit time of day, use it directly.
  * - Fall back to `now` (defaulting to Date.now()).
  */

@@ -1,7 +1,11 @@
+/** The tabs of the Calendar screen. */
+export type CalendarTab = "calendar" | "upcoming";
+
 export type RootStackParamList = {
   Welcome: undefined;
   Timeline: undefined;
-  Day: { dayTs: number };
+  /** Opens on `tab`, or on the Calendar tab at `dayTs` (default: today). */
+  Calendar: { tab?: CalendarTab; dayTs?: number } | undefined;
   Tag: { tagId: string };
   Compose:
     | { entryId?: string; mode?: "view" | "edit"; initialDate?: number; initialTagId?: string }

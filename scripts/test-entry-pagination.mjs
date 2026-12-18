@@ -142,3 +142,22 @@ test("entry pagination returns nothing for a deleted tag", async () => {
   assert.deepEqual(page(database, { tagId: "work" }).ids, []);
   assert.deepEqual(page(database, {}).ids, ["e", "d", "c", "b", "a"]);
 });
+
+test("entry pagination splits future entries from the past at one instant", () => {
+  const database = createDatabase();
+  const now = 200;
+
+  assert.deepEqual(page(database, { after: now }), { ids: ["e", "d"], hasMore: false });
+  assert.deepEqual(page(database, { cursor: now + 1, limit: 2 }), {
+    ids: ["c", "b"],
+    hasMore: true,
+  });
+});
+
+test("entry pagination reads future entries soonest first, so a cap drops the farthest", () => {
+  const database = createDatabase();
+  assert.deepEqual(page(database, { after: 100, oldestFirst: true, limit: 3 }), {
+    ids: ["b", "c", "d"],
+    hasMore: true,
+  });
+});
