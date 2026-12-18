@@ -1,0 +1,11 @@
+<pasted_content id="b435">
+EXPO_PUBLIC_APP_ENV: production
+  PLAY_PACKAGE_NAME: share.openlog.mobile
+  PLAY_TRACK: ${{ inputs.track || 'production' }}
+  PLAY_TRACK: ${{ inputs.track || 'internal' }}
+  PLAY_STATUS: ${{ inputs.status || 'completed' }}
+</pasted_content id="b435">
+
+why inputs.track? we can give intenral only right? or what? and production
+
+make sure all are clean
