@@ -202,7 +202,18 @@ function matchesFilter(entry: Entry, { monthTs, dayTs, tagId }: TimelineFilter):
 
 export interface UseTimelineEntriesOptions extends TimelineFilter {
   pageSize?: number;
+  /** Loads every future-dated entry with the first page, so the feed can fold them away. */
+  splitUpcoming?: boolean;
 }
+
+/** The database's timeline order: created_at DESC, id DESC. */
+function newestFirst(a: Entry, b: Entry): number {
+  if (a.createdAt !== b.createdAt) return b.createdAt - a.createdAt;
+  return a.id < b.id ? 1 : a.id > b.id ? -1 : 0;
+}
+
+// Future entries all load at once; this bounds a timeline that was dated far ahead by mistake.
+const UPCOMING_LIMIT = 1000;
 
 /**
  * Reactive paginated entry hook for the timeline.
@@ -210,7 +221,7 @@ export interface UseTimelineEntriesOptions extends TimelineFilter {
  * updates in-memory items automatically on mutations.
  */
 export function useTimelineEntries(options: UseTimelineEntriesOptions = {}) {
-  const { monthTs, dayTs, tagId, pageSize = 50 } = options;
+  const { monthTs, dayTs, tagId, pageSize = 50, splitUpcoming = false } = options;
   const [entries, setEntries] = useState<Entry[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isFetchingMore, setIsFetchingMore] = useState(false);
@@ -230,18 +241,29 @@ export function useTimelineEntries(options: UseTimelineEntriesOptions = {}) {
     nextCursorRef.current = undefined;
     setIsLoading(true);
     try {
-      const res = await getPagedEntries({ monthTs, dayTs, tagId, limit: pageSize });
+      const now = Date.now();
+      const upcoming = splitUpcoming
+        ? await getPagedEntries({ after: now, monthTs, dayTs, tagId, limit: UPCOMING_LIMIT })
+        : undefined;
+      const res = await getPagedEntries({
+        cursor: upcoming ? now + 1 : undefined,
+        monthTs,
+        dayTs,
+        tagId,
+        limit: pageSize,
+      });
       if (generationRef.current !== generation) return;
-      for (const item of res.entries) {
+      const loaded = upcoming ? [...upcoming.entries, ...res.entries] : res.entries;
+      for (const item of loaded) {
         entryCache.set(item.id, item);
       }
-      setEntries(res.entries);
+      setEntries(loaded);
       setHasMore(res.hasMore);
       nextCursorRef.current = res.nextCursor;
     } finally {
       if (generationRef.current === generation) setIsLoading(false);
     }
-  }, [monthTs, dayTs, tagId, pageSize]);
+  }, [monthTs, dayTs, tagId, pageSize, splitUpcoming]);
 
   const loadInitialRef = useRef(loadInitial);
   loadInitialRef.current = loadInitial;
@@ -268,7 +290,12 @@ export function useTimelineEntries(options: UseTimelineEntriesOptions = {}) {
         entryCache.set(item.id, item);
       }
 
-      setEntries((prev) => [...prev, ...res.entries]);
+      // An entry added or redated since the last page may already be listed.
+      setEntries((prev) => {
+        const listedIds = new Set(prev.map((e) => e.id));
+        const fresh = res.entries.filter((e) => !listedIds.has(e.id));
+        return [...prev, ...fresh].sort(newestFirst);
+      });
       setHasMore(res.hasMore);
       nextCursorRef.current = res.nextCursor;
     } finally {
@@ -310,7 +337,8 @@ export function useTimelineEntries(options: UseTimelineEntriesOptions = {}) {
         if (listed && !matches) {
           setEntries((prev) => prev.filter((e) => e.id !== entry.id));
         } else if (listed) {
-          setEntries((prev) => prev.map((e) => (e.id === entry.id ? entry : e)));
+          // A new date moves the entry, possibly across the Now line.
+          setEntries((prev) => prev.map((e) => (e.id === entry.id ? entry : e)).sort(newestFirst));
         } else if (matches && tagId !== undefined) {
           // An entry that gained this tag may sort below the loaded pages; a reload
           // keeps the keyset cursor from returning it twice.
@@ -323,7 +351,7 @@ export function useTimelineEntries(options: UseTimelineEntriesOptions = {}) {
         if (matchesFilter(mutation.entry, { monthTs, dayTs, tagId })) {
           setEntries((prev) => {
             const next = [mutation.entry, ...prev.filter((e) => e.id !== mutation.entry.id)];
-            return next.sort((a, b) => b.createdAt - a.createdAt);
+            return next.sort(newestFirst);
           });
         }
       }

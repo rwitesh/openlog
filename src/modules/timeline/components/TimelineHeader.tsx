@@ -1,9 +1,10 @@
-import { Image, StyleSheet, View } from "react-native";
+import Feather from "@expo/vector-icons/Feather";
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { Image, Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ThemedText } from "@/shared/components/ThemedText";
-import { metrics, radius, space, useTheme } from "@/theme";
-import { HeaderIconActions } from "./HeaderIconActions";
+import { metrics, press, radius, space, useTheme } from "@/theme";
 
 interface TimelineHeaderProps {
   /** Adds a quiet PLUS pill to the wordmark for people with OpenLog+. */
@@ -12,7 +13,6 @@ interface TimelineHeaderProps {
   onOpenSearch: () => void;
   onOpenCalendar: () => void;
   onOpenSettings: () => void;
-  onLayout?: (height: number) => void;
 }
 
 export function TimelineHeader({
@@ -21,7 +21,6 @@ export function TimelineHeader({
   onOpenSearch,
   onOpenCalendar,
   onOpenSettings,
-  onLayout,
 }: TimelineHeaderProps) {
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
@@ -29,10 +28,7 @@ export function TimelineHeader({
   const topInset = insets.top + space.sm;
 
   return (
-    <View
-      onLayout={onLayout ? (e) => onLayout(e.nativeEvent.layout.height) : undefined}
-      style={styles.wrapper}
-    >
+    <View style={styles.wrapper}>
       <View style={[styles.header, { paddingTop: topInset }]}>
         <View style={styles.brandLockup}>
           <View
@@ -64,13 +60,49 @@ export function TimelineHeader({
           </View>
         </View>
 
-        <HeaderIconActions
-          colors={colors}
-          onOpenPlus={onOpenPlus}
-          onOpenSearch={onOpenSearch}
-          onOpenCalendar={onOpenCalendar}
-          onOpenSettings={onOpenSettings}
-        />
+        <View style={styles.actions}>
+          {onOpenPlus ? (
+            <Pressable
+              onPress={onOpenPlus}
+              hitSlop={space.sm}
+              style={({ pressed }) => [styles.iconBtn, pressed && press]}
+              accessibilityLabel="Get OpenLog+"
+              accessibilityRole="button"
+            >
+              <Ionicons name="diamond-outline" size={metrics.iconMd} color={colors.marker} />
+            </Pressable>
+          ) : null}
+
+          <Pressable
+            onPress={onOpenSearch}
+            hitSlop={space.sm}
+            style={({ pressed }) => [styles.iconBtn, pressed && press]}
+            accessibilityLabel="Search"
+            accessibilityRole="button"
+          >
+            <Feather name="search" size={metrics.iconMd} color={colors.text} />
+          </Pressable>
+
+          <Pressable
+            onPress={onOpenCalendar}
+            hitSlop={space.sm}
+            style={({ pressed }) => [styles.iconBtn, pressed && press]}
+            accessibilityLabel="Calendar"
+            accessibilityRole="button"
+          >
+            <Feather name="calendar" size={metrics.iconMd} color={colors.text} />
+          </Pressable>
+
+          <Pressable
+            onPress={onOpenSettings}
+            hitSlop={space.sm}
+            style={({ pressed }) => [styles.iconBtn, pressed && press]}
+            accessibilityLabel="Settings"
+            accessibilityRole="button"
+          >
+            <Feather name="settings" size={metrics.iconMd} color={colors.text} />
+          </Pressable>
+        </View>
       </View>
     </View>
   );
@@ -122,6 +154,19 @@ const styles = StyleSheet.create({
     lineHeight: 12,
     letterSpacing: 0.8,
     includeFontPadding: false,
+  },
+  actions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.xs + 2,
+    height: metrics.btnLg,
+  },
+  iconBtn: {
+    width: metrics.btnLg,
+    height: metrics.btnLg,
+    borderRadius: metrics.btnLg / 2,
+    alignItems: "center",
+    justifyContent: "center",
   },
   brandTitle: {
     fontFamily: "BricolageGrotesque-Bold",

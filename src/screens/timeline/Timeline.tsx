@@ -1,7 +1,7 @@
 import { useFocusEffect } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import { useCallback, useRef, useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { AppState, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTimelineEntries } from "@/modules/entry";
 import { TimelineSearchLayer } from "@/modules/search";
@@ -46,8 +46,18 @@ export function TimelineScreen({ navigation }: { navigation: Nav }) {
     }, [])
   );
 
-  // Continuous newest-to-oldest feed across all time with infinite prefetching
-  const { entries, loadMore } = useTimelineEntries();
+  // Newest-first feed; future entries load in full so they can fold above the Now line.
+  const { entries, loadMore } = useTimelineEntries({ splitUpcoming: true });
+
+  // Entries move under the Now line when the screen comes back, not while you read it.
+  const [now, setNow] = useState(Date.now);
+  useFocusEffect(useCallback(() => setNow(Date.now()), []));
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") setNow(Date.now());
+    });
+    return () => subscription.remove();
+  }, []);
 
   const openDay = useCallback(
     (ts: number) => navigation.navigate("Day", { dayTs: startOfDay(ts) }),
@@ -89,6 +99,7 @@ export function TimelineScreen({ navigation }: { navigation: Nav }) {
         emptyTitle="A quiet timeline"
         emptyBody="Tap + to write, or open the calendar."
         animateFirst
+        now={now}
         onOpenDay={openDay}
         onEndReached={loadMore}
       />

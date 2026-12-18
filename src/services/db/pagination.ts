@@ -7,6 +7,8 @@ export interface EntryCursor {
 
 export interface PagedEntriesOptions {
   cursor?: EntryCursor | number;
+  /** Keeps only entries dated after this time. */
+  after?: number;
   monthTs?: number;
   dayTs?: number;
   /** Restricts the page to entries carrying this tag. */
@@ -24,7 +26,7 @@ export function buildPagedEntryQuery(
   columns: string,
   options: PagedEntriesOptions = {}
 ): PagedEntryQuery {
-  const { cursor, monthTs, dayTs, tagId, limit = 50 } = options;
+  const { cursor, after, monthTs, dayTs, tagId, limit = 50 } = options;
   const conditions: string[] = [];
   const params: (number | string)[] = [];
 
@@ -36,6 +38,11 @@ export function buildPagedEntryQuery(
       conditions.push("(created_at, id) < (?, ?)");
       params.push(cursor.createdAt, cursor.id);
     }
+  }
+
+  if (after !== undefined) {
+    conditions.push("created_at > ?");
+    params.push(after);
   }
 
   if (dayTs !== undefined) {
