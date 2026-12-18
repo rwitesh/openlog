@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_01MFkNSra1SwSXGGZH9hSuUh",
+  "agent_id": "a02e59c21c714bd42",
+  "subagent_type": "general-purpose",
+  "task_description": "Find unused code: screens",
+  "token_usage": {
+    "input_tokens": 40,
+    "cache_creation_tokens": 102485,
+    "cache_read_tokens": 1631006,
+    "output_tokens": 6878,
+    "api_call_count": 20
+  },
+  "started_at": "2026-12-18T22:29:42.777324+05:30",
+  "completed_at": "2026-12-18T22:31:04.205962+05:30"
+}

@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_01VnUm8PEEHhKkTtobFrPdLk",
+  "agent_id": "ac155e97b5d6f8ca4",
+  "subagent_type": "general-purpose",
+  "task_description": "Find unused code: services",
+  "token_usage": {
+    "input_tokens": 44,
+    "cache_creation_tokens": 105176,
+    "cache_read_tokens": 1840024,
+    "output_tokens": 9495,
+    "api_call_count": 22
+  },
+  "started_at": "2026-12-18T22:29:42.81752+05:30",
+  "completed_at": "2026-12-18T22:31:31.087233+05:30"
+}

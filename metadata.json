@@ -1,0 +1,48 @@
+{
+  "cli_version": "0.13.6",
+  "checkpoint_id": "01MA51N7BGWFDZRZSP24EV6GYR",
+  "strategy": "manual-commit",
+  "branch": "feat/backup-without-settings",
+  "checkpoints_count": 5,
+  "files_touched": [
+    "src/services/db/settings.ts"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 26,
+    "cache_creation_tokens": 13229,
+    "cache_read_tokens": 2332963,
+    "output_tokens": 5675,
+    "api_call_count": 10,
+    "subagent_tokens": {
+      "input_tokens": 154,
+      "cache_creation_tokens": 323937,
+      "cache_read_tokens": 6545794,
+      "output_tokens": 30135,
+      "api_call_count": 77
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 21,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 2,
+      "key_context": 19,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
