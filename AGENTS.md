@@ -103,13 +103,15 @@ The owner works alone and gives agents most of the work. Follow these rules with
 
 1. In one change, increment `expo.version` in `app.json` and `version` in `package.json` together. Increment `expo.ios.buildNumber` and `expo.android.versionCode` by 1. Add a `<h2>X.Y.Z</h2>` section to the changelog.
 2. Run the checks in [Verification](#verification) and `pnpm expo:doctor`.
-3. After the change is merged to `main`, push a matching tag: `git tag vX.Y.Z && git push origin vX.Y.Z`. Push a tag only when the owner asks, because it submits to production review.
+3. After the change is merged to `main`, push a matching tag: `git tag vX.Y.Z && git push origin vX.Y.Z`. Push a tag only when the owner asks.
+4. The owner tests the build from Play internal testing, then promotes it to production in Play Console. Users get it only after the promotion and Google's review.
 
-`.github/workflows/release-android.yml` then checks the tag, versions, package, and production RevenueCat key, runs the checks, builds on EAS, and uploads release `X.Y.Z (versionCode)` to Google Play.
+`.github/workflows/play-upload.yml` then checks the tag, versions, package, and production RevenueCat key, runs the checks, builds on EAS, and rolls out release `X.Y.Z (versionCode)` to Play internal testing. The release notes go with the build when it is promoted.
 
 - If the run fails before "Upload to Google Play", the versionCode is unused. Fix on `main`, then move the tag: `git tag -f vX.Y.Z && git push -f origin vX.Y.Z`.
 - An uploaded build spends its versionCode. Another store build of the same version needs `buildNumber` and `versionCode` incremented again. Never decrement them.
-- A manual run (Actions → Release Android → Run workflow) starts from `main` and makes an internal-track draft. It also spends a versionCode.
+- If the internal build has a bug, do not move the tag. Fix on `main`, increment the version and `versionCode`, and push a new tag.
+- `.github/workflows/dev-build.yml` (Actions → Dev Build) builds an OpenLog Dev APK on EAS. It never uploads to Google Play.
 - No credentials live in the repo. GitHub holds `EXPO_TOKEN` and the Google Workload Identity Federation variables (project `rwiteshbera-personal`, limited to `main` and `v*` tags).
 - For iOS or a manual Android build (`pnpm eas:prod`), commit the versions first. Then run `EXPO_PUBLIC_APP_ENV=production pnpm exec expo config --type public --json`, and state the resolved `version`, `ios.buildNumber`, and `android.versionCode` before you build.
 

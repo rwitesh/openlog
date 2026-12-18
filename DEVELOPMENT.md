@@ -75,6 +75,13 @@ Android Auto Backup stays on, but it must never carry private content off the de
 
 ## Releases
 
-Android releases are published by GitHub Actions. Merge the version bump and changelog entry to `main`. Then push a matching tag, such as `v1.3.12`. The workflow builds on EAS and submits to Google Play. The full release rules are in [AGENTS.md](AGENTS.md#release).
+Android releases go through Play internal testing first:
+
+1. Merge the version bump and changelog entry to `main`.
+2. Push a matching tag, such as `v1.3.12`. The Play Upload workflow builds on EAS and rolls out the build to Play internal testing.
+3. Install the update from Google Play and test it. Test purchases with a license tester account.
+4. In Play Console, promote the release from internal testing to production.
+
+Users get the release only after step 4. To get an OpenLog Dev APK without a local build, run Actions → Dev Build. The full release rules are in [AGENTS.md](AGENTS.md#release).
 
 EAS build profiles live in `eas.json`. For a manual build with `pnpm eas:prod`, verify the resolved release identifiers with `pnpm exec expo config --type public --json` first.
