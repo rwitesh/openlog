@@ -1,0 +1,7 @@
+I am curious about version now everyitme i have to update version butanyway or script or action to auomat to get nextv ersion durintion release upload or play upload dont edit jsut sking, yes creaet PR
+
+---
+
+yes add script , reduce commnets unnecare on github actions # Push a tag matching app.json's version (e.g. `v1.3.11`) to build on EAS and roll it out to
+# Play internal testing.
+# Users get the build only when you promote it to production in Play Console. i see lot of extra. check development md as well improve it, reduce too deital if only exists there. and cleanup on same PR. so basically I Hvea to do pnpm bump patch thats it and write changelog (can be done anytime).
