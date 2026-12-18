@@ -1,0 +1,1 @@
+Write a RELEASE.md telling how the reelase steps work or how to do in simpe words pointw sie where to go how it goes and add and merge.
