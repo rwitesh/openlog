@@ -1,0 +1,5 @@
+is calendar and upcomgin good or today and upcoming, so calendar icon not sure if its good or what. then howot oshow calendar in modal or screen orn native calendar orwhat expoprovide or decide, dont code
+
+---
+
+go ahead and build it on the same PR
