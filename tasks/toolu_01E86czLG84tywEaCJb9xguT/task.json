@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_01E86czLG84tywEaCJb9xguT",
+  "agent_id": "aa8da6dce5abb65ff",
+  "subagent_type": "general-purpose",
+  "task_description": "Code quality review of branch",
+  "token_usage": {
+    "input_tokens": 18,
+    "cache_creation_tokens": 103873,
+    "cache_read_tokens": 701567,
+    "output_tokens": 7100,
+    "api_call_count": 9
+  },
+  "started_at": "2026-12-18T21:48:52.742743+05:30",
+  "completed_at": "2026-12-18T21:50:07.04857+05:30"
+}
