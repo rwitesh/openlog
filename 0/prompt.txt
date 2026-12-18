@@ -1,0 +1,9 @@
+so upcoming onhome timeline shows all or what
+
+---
+
+but it redirec tto upcoming tab
+
+---
+
+no thats not good same upcoming tab should not shwo differnt or user wil get confused. best is you can show upcomign 7days with expadned or closed (deafult) view as previous if there is something on next 7days, and that upcoming tab is only for all entries upcoming. upcomign can show next rask hihglithed and then trsnasiononed to another one next show it iwll bit animated like ways couple of next tasks one by one on upcoming bar.
