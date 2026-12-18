@@ -28,6 +28,8 @@ const WEEKDAYS_LONG = [
   "Saturday",
 ];
 
+const WEEKDAYS_SHORT = WEEKDAYS_LONG.map((name) => name.slice(0, 3));
+
 export function startOfDay(ts: number): number {
   const d = new Date(ts);
   d.setHours(0, 0, 0, 0);
@@ -118,6 +120,16 @@ export function clockParts(ts: number): { hour: number; minute: number; pm: bool
 /** "Today · 7:20 PM" or "Friday, August 14 · 7:20 PM". */
 export function formatWhen(ts: number, now = Date.now()): string {
   return `${formatHeaderDate(ts, now)} · ${formatTime(ts)}`;
+}
+
+/** "Tomorrow · 7:20 PM", "Sat · 7:20 PM" within a week, else "Jan 17 · 7:20 PM": a plan's time. */
+export function formatSoonWhen(ts: number, now = Date.now()): string {
+  let day: string;
+  if (isSameDay(ts, now)) day = "Today";
+  else if (isSameDay(ts, addDays(now, 1))) day = "Tomorrow";
+  else if (ts < addDays(now, 7)) day = WEEKDAYS_SHORT[new Date(ts).getDay()];
+  else day = `${MONTHS_SHORT[new Date(ts).getMonth()]} ${new Date(ts).getDate()}`;
+  return `${day} · ${formatTime(ts)}`;
 }
 
 /** "August 14, 2025 · 7:20 PM" — search result meta line (year included, results span years). */

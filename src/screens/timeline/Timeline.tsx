@@ -88,7 +88,7 @@ export function TimelineScreen({ navigation }: { navigation: Nav }) {
         emptyBody="Tap + to write, or open the calendar."
         animateFirst
         foldUpcoming
-        onSeeAllUpcoming={() => navigation.navigate("Calendar", { tab: "upcoming" })}
+        upcomingDays={7}
         onOpenDay={openDay}
         onEndReached={loadMore}
       />

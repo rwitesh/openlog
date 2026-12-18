@@ -1,17 +1,33 @@
 import { addDays } from "../../../shared/utils/dates.ts";
 
-// Home stays calm however many plans you add; the Upcoming tab lists them all.
-const PREVIEW_DAYS = 7;
-const PREVIEW_MAX = 3;
+/** The future entries that fall before the end of the next `days` days. Order is kept. */
+export function upcomingWithin<T extends { createdAt: number }>({
+  upcoming,
+  now,
+  days,
+}: {
+  upcoming: T[];
+  now: number;
+  days: number;
+}): T[] {
+  const end = addDays(now, days);
+  return upcoming.filter((entry) => entry.createdAt < end);
+}
 
-/**
- * The few future entries that Home shows above the present: the soonest ones within the
- * next week, or only the next one when the week is empty. Input and output are newest first.
- */
-export function upcomingPreview<T extends { createdAt: number }>(upcoming: T[], now: number): T[] {
-  const soonestFirst = [...upcoming].reverse();
-  const weekEnd = addDays(now, PREVIEW_DAYS);
-  const thisWeek = soonestFirst.filter((entry) => entry.createdAt < weekEnd);
-  const shown = thisWeek.length ? thisWeek.slice(0, PREVIEW_MAX) : soonestFirst.slice(0, 1);
-  return shown.reverse();
+/** One line that names an entry: its first line of text, or the kind of content it holds. */
+export function entrySummary(entry: {
+  text?: string;
+  images: unknown[];
+  audios: unknown[];
+  attachments: unknown[];
+}): string {
+  const firstLine = entry.text
+    ?.split("\n")
+    .map((line) => line.trim())
+    .find(Boolean);
+  if (firstLine) return firstLine;
+  if (entry.images.length) return "Photo";
+  if (entry.audios.length) return "Recording";
+  if (entry.attachments.length) return "File";
+  return "Entry";
 }
