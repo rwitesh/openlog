@@ -10,7 +10,6 @@ interface EditorProps {
   value: string;
   onChangeText?: (text: string) => void;
   onSelectionChange?: (selection: TextSelection) => void;
-  placeholder?: string;
   readOnly?: boolean;
   children?: React.ReactNode;
 }
@@ -20,7 +19,6 @@ export function ComposeEditor({
   value,
   onChangeText,
   onSelectionChange,
-  placeholder,
   readOnly = false,
   children,
 }: EditorProps) {
@@ -53,7 +51,7 @@ export function ComposeEditor({
         onSelectionChange={
           onSelectionChange ? (e) => onSelectionChange(e.nativeEvent.selection) : undefined
         }
-        placeholder={readOnly ? undefined : (placeholder ?? "Write something…")}
+        placeholder={readOnly ? undefined : "Write something…"}
         placeholderTextColor={colors.textSecondary}
         multiline
         scrollEnabled={false}

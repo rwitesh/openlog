@@ -2,44 +2,12 @@ import * as Font from "expo-font";
 
 import { logDevWarning } from "@/shared/utils/devLog";
 import { fontCache, getFontFile } from "./cache";
-import { DEFAULT_FONT, getFonts, hasFont } from "./catalog";
+import { DEFAULT_FONT, hasFont } from "./catalog";
 import { resolveFontSource } from "./resolver";
 import type { FontLoadResult, FontName } from "./types";
 
 class FontManager {
   private inFlightLoads = new Map<string, Promise<FontLoadResult>>();
-
-  /**
-   * Returns all available font family names in the catalog.
-   */
-  getFonts(): readonly FontName[] {
-    return getFonts();
-  }
-
-  /**
-   * Checks whether a font name is present in the catalog.
-   */
-  hasFont(fontName: string): boolean {
-    return hasFont(fontName);
-  }
-
-  /**
-   * The default bootstrap font, bundled with the app.
-   */
-  getDefaultFont(): FontName {
-    return DEFAULT_FONT;
-  }
-
-  /**
-   * Synchronously checks if a font is already loaded and ready for rendering.
-   * Default font ("Source Sans 3") is always considered loaded via app bundle.
-   */
-  isLoaded(fontName: FontName): boolean {
-    if (fontName === DEFAULT_FONT) {
-      return true;
-    }
-    return Font.isLoaded(fontName);
-  }
 
   /**
    * Checks whether the font file is downloaded and cached locally.
@@ -96,24 +64,10 @@ class FontManager {
   }
 
   /**
-   * Preloads a font in the background without blocking.
-   */
-  async preload(fontName: FontName): Promise<FontLoadResult> {
-    return this.load(fontName);
-  }
-
-  /**
    * Removes a font file from the local cache.
    */
   async remove(fontName: FontName): Promise<void> {
     await fontCache.remove(fontName);
-  }
-
-  /**
-   * Clears the entire font cache.
-   */
-  async clearCache(): Promise<void> {
-    await fontCache.clear();
   }
 
   private async executeLoad(fontName: FontName): Promise<FontLoadResult> {

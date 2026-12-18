@@ -10,11 +10,6 @@ export const APP_VERSION: string | null =
   Application.nativeApplicationVersion ?? Constants.expoConfig?.version ?? null;
 
 /**
- * Native build number (iOS CFBundleVersion / Android versionCode).
- */
-export const BUILD_NUMBER: string | null = Application.nativeBuildVersion ?? null;
-
-/**
  * Native application ID / bundle identifier.
  */
 export const APPLICATION_ID: string | null = Application.applicationId ?? null;

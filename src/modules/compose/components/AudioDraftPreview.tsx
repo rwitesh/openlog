@@ -8,7 +8,6 @@ import { metrics, press, radius, space, typography, useTheme } from "@/theme";
 
 interface DraftPreviewProps {
   uri: string;
-  levels?: number[];
   onRemove?: () => void;
   /** Shows a button that writes the voice note as text. */
   onTranscribe?: () => void;
@@ -21,7 +20,6 @@ interface DraftPreviewProps {
 /** Inline preview of a recorded voice note inside the composer. */
 export function AudioDraftPreview({
   uri,
-  levels,
   onRemove,
   onTranscribe,
   transcribeLocked = false,
@@ -53,7 +51,7 @@ export function AudioDraftPreview({
       </Pressable>
 
       <View style={styles.waveCol}>
-        <AudioWaveform levels={levels} seed={uri} progress={progress} height={22} />
+        <AudioWaveform seed={uri} progress={progress} height={22} />
         <ThemedText style={[typography.caption, { color: colors.textSecondary }]}>
           {transcribeProgress === undefined
             ? timeLabel

@@ -8,12 +8,11 @@ import { getBiometricLockEnabled } from "@/services/auth";
 import { getAllUserPreferences } from "@/services/db/settings";
 import { FONT_LOAD_TIMEOUT_MS, fontManager } from "@/services/fonts";
 import { logDevWarning, reportError } from "@/shared/utils/devLog";
-import { DEFAULT_PREFERENCES, resolveTheme, resolveThemeMode, type UserPreferences } from "@/theme";
+import { DEFAULT_PREFERENCES, resolveTheme, type UserPreferences } from "@/theme";
 
 export interface AppBootstrapState {
   ready: boolean;
   preferences: UserPreferences;
-  resolvedMode: "light" | "dark";
   backgroundColor: string;
   userName: string | null;
   onboardingCompleted: boolean;
@@ -80,7 +79,6 @@ export function useAppBootstrap(): AppBootstrapState {
   }, []);
 
   const effectivePreferences = preferences ?? DEFAULT_PREFERENCES;
-  const resolvedMode = resolveThemeMode(effectivePreferences.appearance.mode, systemScheme);
   const theme = resolveTheme(effectivePreferences, systemScheme);
   const backgroundColor = theme.colors.background;
   const fontsReady = fontsLoaded || Boolean(fontError);
@@ -90,7 +88,6 @@ export function useAppBootstrap(): AppBootstrapState {
   return {
     ready,
     preferences: effectivePreferences,
-    resolvedMode,
     backgroundColor,
     userName,
     onboardingCompleted,

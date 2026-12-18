@@ -28,11 +28,6 @@ function withLock<T>(fn: () => Promise<T>): Promise<T> {
   return next;
 }
 
-/** Runs an operation under the database lock to serialize with active transactions. */
-export async function withDatabaseLock<T>(fn: () => Promise<T>): Promise<T> {
-  return withLock(fn);
-}
-
 async function openFreshDatabase(): Promise<SQLite.SQLiteDatabase> {
   const db = await SQLite.openDatabaseAsync(DB_NAME);
   await initializeDatabaseSchema(db);
@@ -54,14 +49,6 @@ async function ensureDatabase(): Promise<SQLite.SQLiteDatabase> {
   }
 
   return openPromise;
-}
-
-/**
- * Opens (and lazily initialises) the app's single SQLite database.
- * Prefer {@link runDb} so access stays serialized.
- */
-export async function getDatabase(): Promise<SQLite.SQLiteDatabase> {
-  return withLock(ensureDatabase);
 }
 
 /**

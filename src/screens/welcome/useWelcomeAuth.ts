@@ -8,16 +8,7 @@ import { reportError } from "@/shared/utils";
 
 type Navigation = NativeStackNavigationProp<RootStackParamList, "Welcome">;
 
-export type Step = "showcase" | "name";
-
-/** Marks onboarding done and leaves the Welcome screen. */
-export function completeOnboarding(navigation: Navigation) {
-  setSetting(ONBOARDING_COMPLETED_KEY, "1").catch((error) =>
-    reportError("welcome:markDone", error)
-  );
-  if (navigation.canGoBack()) navigation.goBack();
-  else navigation.replace("Timeline");
-}
+type Step = "showcase" | "name";
 
 export function useWelcomeAuth(navigation: Navigation) {
   const { setName } = useProfile();
@@ -33,7 +24,11 @@ export function useWelcomeAuth(navigation: Navigation) {
     if (!fullName) return;
     setName(fullName);
     analytics.capture("onboarding_completed");
-    completeOnboarding(navigation);
+    setSetting(ONBOARDING_COMPLETED_KEY, "1").catch((error) =>
+      reportError("welcome:markDone", error)
+    );
+    if (navigation.canGoBack()) navigation.goBack();
+    else navigation.replace("Timeline");
   };
 
   return {
@@ -41,11 +36,9 @@ export function useWelcomeAuth(navigation: Navigation) {
     name,
     setName: setNameInput,
     canContinue: name.trim().length > 0,
-    canGoBack: step === "name",
     finishShowcase,
     goBackStep,
-    submitStep: step === "showcase" ? finishShowcase : saveName,
-    exitToApp: () => completeOnboarding(navigation),
+    submitStep: saveName,
     openRestore: () => navigation.navigate("SettingsDataBackup"),
   };
 }

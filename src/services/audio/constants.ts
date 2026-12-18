@@ -1,8 +1,5 @@
 import { RecordingPresets } from "expo-audio";
 
-/** Seconds to skip when using playback skip controls. */
-export const PLAYBACK_SKIP_SECONDS = 10;
-
 /** Polling interval for recording state updates (ms). */
 export const RECORDING_POLL_MS = 100;
 
