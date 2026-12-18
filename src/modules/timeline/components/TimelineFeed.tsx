@@ -279,7 +279,7 @@ function UpcomingRow({
 }) {
   const { colors } = useTheme();
   return (
-    <View style={styles.monthHeaderRow}>
+    <View style={[styles.monthHeaderRow, styles.upcomingRow]}>
       <View
         style={[
           styles.monthPill,
@@ -399,6 +399,10 @@ const styles = StyleSheet.create({
     flex: 1,
     height: StyleSheet.hairlineWidth,
     opacity: 0.6,
+  },
+  // Extra room keeps the Upcoming row from reading as one more month heading.
+  upcomingRow: {
+    paddingBottom: space.lg,
   },
   upcomingAction: {
     flexDirection: "row",

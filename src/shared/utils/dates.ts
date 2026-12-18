@@ -15,6 +15,9 @@ const MONTHS_LONG = [
   "December",
 ];
 
+/** Jan, Feb, …: month labels for compact pickers. */
+export const MONTHS_SHORT = MONTHS_LONG.map((name) => name.slice(0, 3));
+
 const WEEKDAYS_LONG = [
   "Sunday",
   "Monday",

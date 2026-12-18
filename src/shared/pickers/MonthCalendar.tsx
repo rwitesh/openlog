@@ -1,8 +1,14 @@
 import Feather from "@expo/vector-icons/Feather";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { ThemedText } from "@/shared/components/ThemedText";
-import { addMonths, calendarCells, formatMonthYear, isSameDay } from "@/shared/utils/dates";
+import {
+  addMonths,
+  calendarCells,
+  formatMonthYear,
+  isSameDay,
+  MONTHS_SHORT,
+} from "@/shared/utils/dates";
 import { FONT_SIZE, metrics, press, radius, space, useTheme } from "@/theme";
 import type { ThemeColors } from "@/theme/tokens";
 
@@ -17,6 +23,9 @@ const WEEKDAYS = [
 ] as const;
 const CELL_GAP = space.sm;
 const CELL_HEIGHT = 48;
+const WEEKDAY_ROW_HEIGHT = 14 + space.sm;
+// Twelve months in four rows fill the same height as the weekday row and six weeks.
+const MONTH_CELL_HEIGHT = (WEEKDAY_ROW_HEIGHT + CELL_HEIGHT * 6) / 4;
 
 interface MonthCalendarProps {
   /** Start of the month on screen. */
@@ -50,6 +59,7 @@ function CalendarDay({ dayTs, selected, today, hasEntry, colors, onPress }: Cale
           !selected && today && { borderColor: colors.marker, borderWidth: 1 },
           pressed && press,
         ]}
+        accessibilityRole="button"
         accessibilityLabel={new Date(dayTs).toDateString()}
         accessibilityState={{ selected }}
       >
@@ -76,62 +86,131 @@ export function MonthCalendar({
   const { colors } = useTheme().theme;
   const cells = useMemo(() => calendarCells(viewMonth), [viewMonth]);
   const todayTs = Date.now();
+  // Set while the month chooser shows; holds the year on screen.
+  const [chooserYear, setChooserYear] = useState<number | null>(null);
+  const viewDate = new Date(viewMonth);
+  const today = new Date(todayTs);
+
+  const step = (direction: -1 | 1) => {
+    if (chooserYear === null) onChangeMonth(addMonths(viewMonth, direction));
+    else setChooserYear(chooserYear + direction);
+  };
+
+  const pickMonth = (month: number) => {
+    if (chooserYear === null) return;
+    onChangeMonth(new Date(chooserYear, month, 1).getTime());
+    setChooserYear(null);
+  };
 
   return (
     <View>
       <View style={styles.monthRow}>
         <Pressable
-          onPress={() => onChangeMonth(addMonths(viewMonth, -1))}
+          onPress={() => step(-1)}
           hitSlop={space.md}
           style={({ pressed }) => [styles.navBtn, pressed && press]}
-          accessibilityLabel="Previous month"
+          accessibilityRole="button"
+          accessibilityLabel={chooserYear === null ? "Previous month" : "Previous year"}
         >
           <Feather name="chevron-left" size={metrics.iconMd} color={colors.textSecondary} />
         </Pressable>
 
-        <ThemedText weight="semibold" style={[styles.monthLabel, { color: colors.text }]}>
-          {formatMonthYear(viewMonth)}
-        </ThemedText>
+        <Pressable
+          onPress={() => setChooserYear(chooserYear === null ? viewDate.getFullYear() : null)}
+          hitSlop={space.sm}
+          style={({ pressed }) => [styles.titleBtn, pressed && press]}
+          accessibilityRole="button"
+          accessibilityLabel={
+            chooserYear === null
+              ? `${formatMonthYear(viewMonth)}, choose month and year`
+              : "Back to days"
+          }
+        >
+          <ThemedText weight="semibold" style={[styles.monthLabel, { color: colors.text }]}>
+            {chooserYear === null ? formatMonthYear(viewMonth) : String(chooserYear)}
+          </ThemedText>
+          <Feather
+            name={chooserYear === null ? "chevron-down" : "chevron-up"}
+            size={metrics.iconSm}
+            color={colors.textSecondary}
+          />
+        </Pressable>
 
         <Pressable
-          onPress={() => onChangeMonth(addMonths(viewMonth, 1))}
+          onPress={() => step(1)}
           hitSlop={space.md}
           style={({ pressed }) => [styles.navBtn, pressed && press]}
-          accessibilityLabel="Next month"
+          accessibilityRole="button"
+          accessibilityLabel={chooserYear === null ? "Next month" : "Next year"}
         >
           <Feather name="chevron-right" size={metrics.iconMd} color={colors.textSecondary} />
         </Pressable>
       </View>
 
-      <View style={styles.weekdayRow}>
-        {WEEKDAYS.map(({ id, label }) => (
-          <View key={id} style={styles.weekdaySlot}>
-            <ThemedText style={[styles.weekday, { color: colors.textTertiary }]}>
-              {label}
-            </ThemedText>
+      {chooserYear === null ? (
+        <>
+          <View style={styles.weekdayRow}>
+            {WEEKDAYS.map(({ id, label }) => (
+              <View key={id} style={styles.weekdaySlot}>
+                <ThemedText style={[styles.weekday, { color: colors.textTertiary }]}>
+                  {label}
+                </ThemedText>
+              </View>
+            ))}
           </View>
-        ))}
-      </View>
 
-      <View style={styles.grid}>
-        {cells.map((cell) => {
-          if (cell.dayTs === null) {
-            return <View key={cell.key} style={styles.cellSlot} />;
-          }
-          const dayTs = cell.dayTs;
-          return (
-            <CalendarDay
-              key={cell.key}
-              dayTs={dayTs}
-              selected={isSameDay(dayTs, selectedDate)}
-              today={isSameDay(dayTs, todayTs)}
-              hasEntry={entryDays.has(dayTs)}
-              colors={colors}
-              onPress={() => onSelectDate(dayTs)}
-            />
-          );
-        })}
-      </View>
+          <View style={styles.grid}>
+            {cells.map((cell) => {
+              if (cell.dayTs === null) {
+                return <View key={cell.key} style={styles.cellSlot} />;
+              }
+              const dayTs = cell.dayTs;
+              return (
+                <CalendarDay
+                  key={cell.key}
+                  dayTs={dayTs}
+                  selected={isSameDay(dayTs, selectedDate)}
+                  today={isSameDay(dayTs, todayTs)}
+                  hasEntry={entryDays.has(dayTs)}
+                  colors={colors}
+                  onPress={() => onSelectDate(dayTs)}
+                />
+              );
+            })}
+          </View>
+        </>
+      ) : (
+        <View style={styles.grid}>
+          {MONTHS_SHORT.map((label, month) => {
+            const shown = chooserYear === viewDate.getFullYear() && month === viewDate.getMonth();
+            const current = chooserYear === today.getFullYear() && month === today.getMonth();
+            return (
+              <View key={label} style={styles.monthSlot}>
+                <Pressable
+                  onPress={() => pickMonth(month)}
+                  style={({ pressed }) => [
+                    styles.cell,
+                    styles.monthCell,
+                    shown && { backgroundColor: colors.marker },
+                    !shown && current && { borderColor: colors.marker, borderWidth: 1 },
+                    pressed && press,
+                  ]}
+                  accessibilityRole="button"
+                  accessibilityLabel={formatMonthYear(new Date(chooserYear, month, 1).getTime())}
+                  accessibilityState={{ selected: shown }}
+                >
+                  <ThemedText
+                    weight={shown ? "semibold" : "regular"}
+                    style={[styles.dayNum, { color: shown ? "#FFFFFF" : colors.text }]}
+                  >
+                    {label}
+                  </ThemedText>
+                </Pressable>
+              </View>
+            );
+          })}
+        </View>
+      )}
     </View>
   );
 }
@@ -149,13 +228,20 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  titleBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.xs,
+    paddingHorizontal: space.sm,
+    paddingVertical: space.xs,
+  },
   monthLabel: {
     fontSize: FONT_SIZE.xl,
     lineHeight: 22,
   },
   weekdayRow: {
     flexDirection: "row",
-    marginBottom: space.sm,
+    height: WEEKDAY_ROW_HEIGHT,
   },
   weekday: {
     textAlign: "center",
@@ -174,6 +260,18 @@ const styles = StyleSheet.create({
     width: `${100 / 7}%`,
     height: CELL_HEIGHT,
     padding: CELL_GAP / 2,
+  },
+  monthSlot: {
+    width: `${100 / 3}%`,
+    height: MONTH_CELL_HEIGHT,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  // A pill the size of a day cell, so a chosen month reads as light as a chosen day.
+  monthCell: {
+    flex: 0,
+    width: "72%",
+    height: CELL_HEIGHT - CELL_GAP,
   },
   cell: {
     flex: 1,
