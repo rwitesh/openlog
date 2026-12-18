@@ -78,17 +78,6 @@ export async function getAllUserPreferences(): Promise<{
   });
 }
 
-export async function getUserName(): Promise<string | null> {
-  return runDb(async (db) => {
-    const row = await db.getFirstAsync<{ value: string }>(
-      `SELECT value FROM settings WHERE key = ?`,
-      USER_NAME_KEY
-    );
-    const value = row?.value?.trim();
-    return value || null;
-  });
-}
-
 export async function setUserName(name: string): Promise<void> {
   const trimmed = name.trim();
   await runDb(async (db) => {
