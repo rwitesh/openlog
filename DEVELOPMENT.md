@@ -76,10 +76,4 @@ Android Auto Backup stays on, but it carries only shared preferences, without `S
 
 ## Releases
 
-1. On a new branch, run `pnpm bump patch`. It sets the next version and build numbers, and adds an empty section to `webpage/changelog.html`.
-2. Write the changelog items, then merge the pull request to `main`.
-3. Push the tag for the new version, for example `git tag v1.3.15 && git push origin v1.3.15`. The Play Upload workflow builds the app and rolls it out to Play internal testing.
-4. Update the app from Google Play and test it. Use a license tester account for purchases.
-5. In Play Console, promote the release from internal testing to production. Users get it after Google's review.
-
-If the internal build has a bug, fix it on `main` and start again at step 1 with a new version. For an OpenLog Dev APK without a local build, run Actions → Dev Build. [AGENTS.md](AGENTS.md#release) has the full rules.
+[RELEASE.md](RELEASE.md) explains each release step.

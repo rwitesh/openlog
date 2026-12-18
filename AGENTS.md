@@ -99,7 +99,7 @@ The owner works alone and gives agents most of the work. Follow these rules with
 
 ## Release
 
-`app.json` is the release ledger (`eas.json` sets `appVersionSource` to `local`). Never query the stores to pick version numbers.
+[RELEASE.md](RELEASE.md) is the owner's step-by-step guide. `app.json` is the release ledger (`eas.json` sets `appVersionSource` to `local`). Never query the stores to pick version numbers.
 
 1. On a new branch from `main`, run `pnpm bump patch` (or `minor`, `major`). It increments `version` in `app.json` and `package.json`, `ios.buildNumber`, and `android.versionCode`, and adds an empty `<h2>X.Y.Z</h2>` changelog section. Fill in the section.
 2. Run the checks in [Verification](#verification) and `pnpm expo:doctor`.
