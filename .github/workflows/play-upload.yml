@@ -1,41 +1,24 @@
-name: Release Android
+name: Play Upload
 
-# Push a tag matching app.json's version (e.g. `v1.3.11`) to build on EAS and publish to Google Play.
-# Run manually from the Actions tab to pick a different track, e.g. `internal` for a dry run.
+# A version tag (v1.2.3) uploads to internal testing. Promote it in Play Console to release.
 on:
   push:
     tags: ["v*"]
-  workflow_dispatch:
-    inputs:
-      track:
-        description: Google Play track
-        type: choice
-        options: [production, beta, alpha, internal]
-        default: internal
-      status:
-        description: "completed = send for review / roll out, draft = upload only"
-        type: choice
-        options: [completed, draft]
-        default: draft
 
 permissions:
   contents: read
-  # Lets Google verify this run through Workload Identity Federation instead of a stored key.
   id-token: write
 
 concurrency:
-  group: release-android
+  group: play-upload
   cancel-in-progress: false
 
 env:
-  # app.config.js builds the store app only for this value. eas.json sets the same value on EAS.
   EXPO_PUBLIC_APP_ENV: production
   PLAY_PACKAGE_NAME: share.openlog.mobile
-  PLAY_TRACK: ${{ inputs.track || 'production' }}
-  PLAY_STATUS: ${{ inputs.status || 'completed' }}
 
 jobs:
-  release:
+  upload:
     runs-on: ubuntu-latest
     timeout-minutes: 180
     steps:
@@ -75,7 +58,7 @@ jobs:
             echo "::error::app.json version $version does not match package.json version $package_version"
             exit 1
           fi
-          if [ "$GITHUB_REF_TYPE" = "tag" ] && [ "$GITHUB_REF_NAME" != "v$version" ]; then
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
             echo "::error::Tag $GITHUB_REF_NAME does not match app.json version $version"
             exit 1
           fi
@@ -102,7 +85,7 @@ jobs:
           packager: npm
           token: ${{ secrets.EXPO_TOKEN }}
 
-      # A Test Store key in the store app gives OpenLog+ for free. Only the key prefix is shown.
+      # A test_ key in the store app gives OpenLog+ for free.
       - name: Verify production keys
         run: |
           key=$(eas env:list production --format short --include-sensitive | sed -n 's/^EXPO_PUBLIC_REVENUECAT_ANDROID_KEY=//p')
@@ -139,6 +122,6 @@ jobs:
           packageName: ${{ env.PLAY_PACKAGE_NAME }}
           releaseFiles: app-release.aab
           releaseName: ${{ steps.version.outputs.version }} (${{ steps.version.outputs.version_code }})
-          tracks: ${{ env.PLAY_TRACK }}
-          status: ${{ env.PLAY_STATUS }}
+          tracks: internal
+          status: completed
           whatsNewDirectory: play-whatsnew

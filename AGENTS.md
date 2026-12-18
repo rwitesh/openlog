@@ -99,17 +99,17 @@ The owner works alone and gives agents most of the work. Follow these rules with
 
 ## Release
 
-`app.json` is the release ledger (`eas.json` sets `appVersionSource` to `local`). Never query the stores to pick version numbers.
+[RELEASE.md](RELEASE.md) is the owner's step-by-step guide. `app.json` is the release ledger (`eas.json` sets `appVersionSource` to `local`). Never query the stores to pick version numbers.
 
-1. In one change, increment `expo.version` in `app.json` and `version` in `package.json` together. Increment `expo.ios.buildNumber` and `expo.android.versionCode` by 1. Add a `<h2>X.Y.Z</h2>` section to the changelog.
+1. On a new branch from `main`, run `pnpm bump patch` (or `minor`, `major`). It increments `version` in `app.json` and `package.json`, `ios.buildNumber`, and `android.versionCode`, and adds an empty `<h2>X.Y.Z</h2>` changelog section. Fill in the section.
 2. Run the checks in [Verification](#verification) and `pnpm expo:doctor`.
-3. After the change is merged to `main`, push a matching tag: `git tag vX.Y.Z && git push origin vX.Y.Z`. Push a tag only when the owner asks, because it submits to production review.
-
-`.github/workflows/release-android.yml` then checks the tag, versions, package, and production RevenueCat key, runs the checks, builds on EAS, and uploads release `X.Y.Z (versionCode)` to Google Play.
+3. After the change is merged to `main`, push a matching tag: `git tag vX.Y.Z && git push origin vX.Y.Z`. Push a tag only when the owner asks.
+4. `.github/workflows/play-upload.yml` checks the tag, versions, package, and production RevenueCat key, runs the checks, builds on EAS, and rolls out `X.Y.Z (versionCode)` to Play internal testing. An empty changelog section fails the run.
+5. The owner tests that build, then promotes it to production in Play Console.
 
 - If the run fails before "Upload to Google Play", the versionCode is unused. Fix on `main`, then move the tag: `git tag -f vX.Y.Z && git push -f origin vX.Y.Z`.
-- An uploaded build spends its versionCode. Another store build of the same version needs `buildNumber` and `versionCode` incremented again. Never decrement them.
-- A manual run (Actions → Release Android → Run workflow) starts from `main` and makes an internal-track draft. It also spends a versionCode.
+- An uploaded build spends its versionCode. If it has a bug, do not move the tag: fix on `main`, run `pnpm bump patch` again, and push the new tag. Never decrement versions.
+- `.github/workflows/dev-build.yml` (Actions → Dev Build) builds an OpenLog Dev APK on EAS. It never uploads to Google Play.
 - No credentials live in the repo. GitHub holds `EXPO_TOKEN` and the Google Workload Identity Federation variables (project `rwiteshbera-personal`, limited to `main` and `v*` tags).
 - For iOS or a manual Android build (`pnpm eas:prod`), commit the versions first. Then run `EXPO_PUBLIC_APP_ENV=production pnpm exec expo config --type public --json`, and state the resolved `version`, `ios.buildNumber`, and `android.versionCode` before you build.
 

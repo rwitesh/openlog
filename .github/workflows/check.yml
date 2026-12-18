@@ -1,6 +1,5 @@
 name: Check
 
-# Runs the same checks as the release workflow, so a broken change fails on its pull request.
 on:
   pull_request:
   push:

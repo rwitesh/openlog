@@ -1,6 +1,5 @@
-name: Dev Build Android
+name: Dev Build
 
-# Run from the Actions tab to build an OpenLog Dev APK on EAS. The run summary links the APK.
 on:
   workflow_dispatch:
 
@@ -8,7 +7,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: dev-build-android
+  group: dev-build
   cancel-in-progress: false
 
 jobs:
