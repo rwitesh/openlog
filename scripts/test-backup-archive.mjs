@@ -86,7 +86,6 @@ const fakes = {
   "@/services/db/database": ${JSON.stringify(fakeDatabase)},
   "@/modules/entry/store/EntryStore": "export function notifyStoreReload() {}",
   "@/services/drafts/store": "export async function discardAllDrafts() {}",
-  "@/services/db/settings": "export function notifySettingsReplaced() {}",
   "@/shared/utils/appInfo": "export const APP_VERSION = '1.0.0';",
   "@/shared/utils/devLog": "export function reportError() {} export function logDevWarning() {}",
 };

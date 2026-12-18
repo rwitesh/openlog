@@ -46,6 +46,7 @@ function validTimeline() {
       },
       { id: "entry-2", createdAt: 20, updatedAt: 20, text: null },
     ],
+    // Older backups carry app settings. A restore ignores them.
     settings: { theme: "dark" },
   };
 }
@@ -105,15 +106,6 @@ test("assertBackupTimelineData rejects a non-string attachment type", () => {
   assert.doesNotThrow(() => assertBackupTimelineData(withoutType));
 });
 
-test("assertBackupTimelineData rejects settings that are not string maps", () => {
-  rejects((t) => {
-    t.settings = { theme: 1 };
-  }, "Invalid backup timeline: settings values must be strings.");
-  rejects((t) => {
-    t.settings = ["dark"];
-  }, "Invalid backup timeline: settings must be an object.");
-});
-
 test("replaceTimelineData restores attachment types in the shape the app reads", async () => {
   const database = new DatabaseSync(":memory:");
   const db = createAdapter(database);
@@ -139,6 +131,7 @@ test("replaceTimelineData keeps the existing timeline when the restore fails", a
   const database = new DatabaseSync(":memory:");
   const db = createAdapter(database);
   await initializeDatabaseSchema(db);
+  database.exec("INSERT INTO settings (key, value) VALUES ('theme', 'light')");
   await replaceTimelineData(db, validTimeline());
 
   const unvalidated = validTimeline();
@@ -155,9 +148,13 @@ test("replaceTimelineData keeps the existing timeline when the restore fails", a
     ]
   );
   assert.equal(database.prepare("SELECT COUNT(*) AS count FROM entry_tags").get().count, 2);
-  assert.equal(
-    database.prepare("SELECT value FROM settings WHERE key = 'theme'").get().value,
-    "dark"
+  assert.deepEqual(
+    database
+      .prepare("SELECT key, value FROM settings ORDER BY key")
+      .all()
+      .map((row) => ({ ...row })),
+    [{ key: "theme", value: "light" }],
+    "a restore keeps the device's settings"
   );
 });
 

@@ -78,20 +78,6 @@ export async function getAllUserPreferences(): Promise<{
   });
 }
 
-const settingsReplacedListeners = new Set<() => void>();
-
-/** Runs the listener after a restore replaces every row of the settings table. */
-export function subscribeSettingsReplaced(listener: () => void): () => void {
-  settingsReplacedListeners.add(listener);
-  return () => {
-    settingsReplacedListeners.delete(listener);
-  };
-}
-
-export function notifySettingsReplaced(): void {
-  for (const listener of settingsReplacedListeners) listener();
-}
-
 export async function getUserName(): Promise<string | null> {
   return runDb(async (db) => {
     const row = await db.getFirstAsync<{ value: string }>(

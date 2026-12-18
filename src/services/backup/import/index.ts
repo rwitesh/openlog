@@ -5,7 +5,6 @@ import { strFromU8, Unzip, UnzipInflate, UnzipPassThrough } from "fflate";
 
 import { notifyStoreReload } from "@/modules/entry/store/EntryStore";
 import { runDb } from "@/services/db/database";
-import { notifySettingsReplaced } from "@/services/db/settings";
 import { mediaNameKey } from "@/services/db/validation";
 import { discardAllDrafts } from "@/services/drafts/store";
 import { mediaDirectory } from "@/services/media/storage";
@@ -169,13 +168,27 @@ export async function commitStagedRestore({
   // Drafts were written against the replaced timeline.
   await discardAllDrafts().catch((error) => reportError("backup:importDrafts", error));
 
-  for (const notify of [notifyStoreReload, notifySettingsReplaced]) {
+  for (const notify of [notifyStoreReload, notifyTimelineRestored]) {
     try {
       notify();
     } catch (error) {
       reportError("backup:importReload", error);
     }
   }
+}
+
+const timelineRestoredListeners = new Set<() => void>();
+
+/** Runs the listener after a restore replaces the timeline. */
+export function subscribeTimelineRestored(listener: () => void): () => void {
+  timelineRestoredListeners.add(listener);
+  return () => {
+    timelineRestoredListeners.delete(listener);
+  };
+}
+
+function notifyTimelineRestored(): void {
+  for (const listener of timelineRestoredListeners) listener();
 }
 
 export async function hasTimelineEntries(): Promise<boolean> {

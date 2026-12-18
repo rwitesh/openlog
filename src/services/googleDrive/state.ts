@@ -6,7 +6,7 @@ import { reportError } from "@/shared/utils/devLog";
 
 /**
  * Drive backup state that belongs to this device only. It lives in the documents folder, which
- * Android Auto Backup leaves out, and never in the settings table, which a restore replaces.
+ * Android Auto Backup leaves out.
  */
 export type AutomaticBackup = "daily" | "weekly" | "off";
 

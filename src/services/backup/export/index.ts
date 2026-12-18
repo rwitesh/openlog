@@ -132,7 +132,7 @@ export async function collectBackupSnapshot({
 }: {
   createdAt: number;
 }): Promise<BackupSnapshot> {
-  const { tags, entries, settings } = await runDb(async (db) => {
+  const { tags, entries } = await runDb(async (db) => {
     const tagRows = await db.getAllAsync<{
       id: string;
       name: string;
@@ -210,19 +210,9 @@ export async function collectBackupSnapshot({
       };
     });
 
-    const settingRows = await db.getAllAsync<{
-      key: string;
-      value: string;
-    }>("SELECT key, value FROM settings ORDER BY key");
-    const mappedSettings: Record<string, string> = {};
-    for (const row of settingRows) {
-      mappedSettings[row.key] = row.value;
-    }
-
     return {
       tags: mappedTags,
       entries: mappedEntries,
-      settings: mappedSettings,
     };
   });
 
@@ -238,11 +228,8 @@ export async function collectBackupSnapshot({
       media: mediaFiles.length,
     },
   };
-  const timeline: BackupTimelineData = {
-    tags,
-    entries,
-    settings: Object.keys(settings).length > 0 ? settings : undefined,
-  };
+  // App settings stay on the device. A backup holds only the timeline.
+  const timeline: BackupTimelineData = { tags, entries };
   return { manifest, timeline, mediaFiles };
 }
 

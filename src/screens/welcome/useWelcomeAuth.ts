@@ -3,12 +3,8 @@ import { useEffect, useState } from "react";
 import { analytics } from "@/config/analytics";
 import { useProfile } from "@/modules/profile";
 import type { RootStackParamList } from "@/navigation/types";
-import {
-  getUserName,
-  ONBOARDING_COMPLETED_KEY,
-  setSetting,
-  subscribeSettingsReplaced,
-} from "@/services/db/settings";
+import { subscribeTimelineRestored } from "@/services/backup/import";
+import { ONBOARDING_COMPLETED_KEY, setSetting } from "@/services/db/settings";
 import { reportError } from "@/shared/utils";
 
 type Navigation = NativeStackNavigationProp<RootStackParamList, "Welcome">;
@@ -33,26 +29,8 @@ export function useWelcomeAuth(navigation: Navigation) {
   const [step, setStep] = useState<Step>("showcase");
   const [name, setNameInput] = useState("");
 
-  // A restore started from Welcome brings back the profile, so onboarding is then complete.
-  // A backup without a name still asks for one.
-  useEffect(
-    () =>
-      subscribeSettingsReplaced(() => {
-        void getUserName().then(
-          (restoredName) => {
-            if (!restoredName) {
-              setStep("name");
-              return;
-            }
-            markOnboardingDone();
-            // The restore ran on a screen above Welcome, so going back would return to Welcome.
-            navigation.reset({ index: 0, routes: [{ name: "Timeline" }] });
-          },
-          (error) => reportError("welcome:restoredName", error)
-        );
-      }),
-    [navigation]
-  );
+  // A backup holds no settings, so after a restore from Welcome the user still sets a name.
+  useEffect(() => subscribeTimelineRestored(() => setStep("name")), []);
 
   const finishShowcase = () => setStep("name");
 
