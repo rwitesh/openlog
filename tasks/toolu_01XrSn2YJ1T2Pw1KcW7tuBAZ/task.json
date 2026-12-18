@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_01XrSn2YJ1T2Pw1KcW7tuBAZ",
+  "agent_id": "a17dd2303ab06876a",
+  "subagent_type": "general-purpose",
+  "task_description": "Verify local and cloud backup impact",
+  "token_usage": {
+    "input_tokens": 32,
+    "cache_creation_tokens": 101432,
+    "cache_read_tokens": 1330608,
+    "output_tokens": 6991,
+    "api_call_count": 16
+  },
+  "started_at": "2026-12-18T22:23:20.998988+05:30",
+  "completed_at": "2026-12-18T22:24:38.966302+05:30"
+}
