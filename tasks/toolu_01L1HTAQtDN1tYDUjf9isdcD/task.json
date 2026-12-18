@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_01L1HTAQtDN1tYDUjf9isdcD",
+  "agent_id": "adaaa97957655caf9",
+  "subagent_type": "general-purpose",
+  "task_description": "Find unused code: modules",
+  "token_usage": {
+    "input_tokens": 76,
+    "cache_creation_tokens": 120411,
+    "cache_read_tokens": 3427958,
+    "output_tokens": 19492,
+    "api_call_count": 38
+  },
+  "started_at": "2026-12-18T22:29:42.775905+05:30",
+  "completed_at": "2026-12-18T22:33:02.234413+05:30"
+}
