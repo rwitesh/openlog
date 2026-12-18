@@ -1,0 +1,19 @@
+add few items on te test dev so in ac see better more
+
+---
+
+but the expzand jjust hides it, ideally expand should show next 7days right? and by default itiwll show one lie r that tomorrow or wahtever is nex there
+
+---
+
+today will show everyting in home normal timeline , it shouldn not be on upcoming header, upcoming wil be from tomorrwon like 12AM tomorrw to nexct 7days.
+
+---
+
+<task-notification>
+<task-id>bmqr650v1</task-id>
+<tool-use-id>toolu_01S8bYq24WYF3PFsbrMnahw3</tool-use-id>
+<output-file>/private/tmp/claude-501/-Users-rwitesh-Work-openlog/d4309898-9b7b-4cca-a72d-686d762bee27/tasks/bmqr650v1.output</output-file>
+<status>completed</status>
+<summary>Background command "Open a row's entry, then switch to light theme" completed (exit code 0)</summary>
+</task-notification>
