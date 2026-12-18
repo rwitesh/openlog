@@ -10,10 +10,7 @@ A tag never goes to users. Only the promotion in Play Console does that.
 
 ## One-time setup
 
-Do these steps once. Skip them if they are already done.
-
-- **License tester:** Play Console → Settings → License testing. Add the Google account of your phone. Purchases from this account use a test card, so you pay nothing.
-- **Internal tester:** Play Console → Test and release → Testing → Internal testing → Testers. Add the same account. Open the opt-in link on your phone once.
+Play Console → Test and release → Testing → Internal testing → Testers. Add the Google account of your phone, then open the opt-in link on the phone once. Skip this if it is already done.
 
 ## Release steps
 
@@ -44,7 +41,7 @@ Do these steps once. Skip them if they are already done.
 
 5. **Wait for the upload.** GitHub → Actions → Play Upload. The run checks the versions and the changelog, builds on EAS, and uploads to Play internal testing. It takes about 20 to 30 minutes.
 
-6. **Test on your phone.** Play Store → OpenLog → Update. Open the paywall and buy with the test card. Make sure that OpenLog+ unlocks. To see the purchase, open RevenueCat → View sandbox data.
+6. **Test on your phone.** Play Store → OpenLog → Update. Use the app and make sure that it works.
 
 7. **Release to users.** Play Console → Test and release → Testing → Internal testing. On the new release, select **Promote release** → **Production**, then start the rollout. Google reviews it. This usually takes a few hours, but it can take a few days.
 
