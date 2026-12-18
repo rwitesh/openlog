@@ -1,7 +1,8 @@
 import Feather from "@expo/vector-icons/Feather";
+import { useFocusEffect } from "@react-navigation/native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import { useEffect, useState } from "react";
-import { Alert, Pressable, StyleSheet, View } from "react-native";
+import { useCallback, useEffect, useState } from "react";
+import { Alert, AppState, Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { subscribeMutations, TagEditor, useTimelineEntries } from "@/modules/entry";
 import { tagColors } from "@/modules/entry/utils/TagColors";
@@ -21,7 +22,18 @@ export function TagTimelineScreen({ route, navigation }: Props) {
   const { tagId } = route.params;
   const insets = useSafeAreaInsets();
   const { colors, isDark } = useTheme();
-  const { entries, isLoading, loadMore } = useTimelineEntries({ tagId });
+  const { entries, isLoading, loadMore } = useTimelineEntries({ tagId, splitUpcoming: true });
+
+  // Entries move below Now when the screen comes back, not while you read it.
+  const [now, setNow] = useState(Date.now);
+  useFocusEffect(useCallback(() => setNow(Date.now()), []));
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") setNow(Date.now());
+    });
+    return () => subscription.remove();
+  }, []);
+
   const [tag, setTag] = useState<Tag | null | undefined>(undefined);
   const [editing, setEditing] = useState(false);
   // Each opening starts a fresh edit session, so cancelled changes never linger.
@@ -93,6 +105,7 @@ export function TagTimelineScreen({ route, navigation }: Props) {
           entries={entries}
           showDates
           activeTagId={tagId}
+          now={now}
           paddingTop={space.sm}
           bottomInset={FAB_CLEARANCE + insets.bottom}
           emptyTitle="Nothing tagged yet"
