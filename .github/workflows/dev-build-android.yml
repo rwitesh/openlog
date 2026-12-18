@@ -1,0 +1,52 @@
+name: Dev Build Android
+
+# Run from the Actions tab to build an OpenLog Dev APK on EAS. The run summary links the APK.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dev-build-android
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Setup EAS
+        uses: expo/expo-github-action@v9
+        with:
+          eas-version: latest
+          # pnpm refuses eas-cli's unapproved build scripts (dtrace-provider, protobufjs).
+          packager: npm
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Build on EAS
+        env:
+          BUILDS_URL: https://expo.dev/accounts/rwitesh/projects/openlog/builds
+        run: |
+          eas build --platform android --profile development --non-interactive --wait --json > build.json
+          apk=$(jq -r '.[0].artifacts.buildUrl' build.json)
+          page="$BUILDS_URL/$(jq -r '.[0].id' build.json)"
+          echo "APK: $apk"
+          echo "Build page: $page"
+          printf -- '- [Download APK](%s)\n- [Build page](%s)\n' "$apk" "$page" >> "$GITHUB_STEP_SUMMARY"
