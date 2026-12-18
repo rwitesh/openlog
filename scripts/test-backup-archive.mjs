@@ -179,7 +179,7 @@ test.beforeEach(() => {
   fs.dirs.clear();
   fs.openHandles.clear();
   fs.onRead = null;
-  sql.exec("DELETE FROM entries; DELETE FROM tags; DELETE FROM settings;");
+  sql.exec("DELETE FROM entries; DELETE FROM tags;");
 });
 
 test("export fails with the missing-media error when a referenced file is absent", async () => {

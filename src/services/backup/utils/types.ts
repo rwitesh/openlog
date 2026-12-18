@@ -61,7 +61,6 @@ export interface BackupEntry {
 export interface BackupTimelineData {
   tags: BackupTag[];
   entries: BackupEntry[];
-  preferences?: Record<string, unknown>;
 }
 
 export interface InspectBackupResult {

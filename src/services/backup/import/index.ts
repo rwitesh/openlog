@@ -168,27 +168,11 @@ export async function commitStagedRestore({
   // Drafts were written against the replaced timeline.
   await discardAllDrafts().catch((error) => reportError("backup:importDrafts", error));
 
-  for (const notify of [notifyStoreReload, notifyTimelineRestored]) {
-    try {
-      notify();
-    } catch (error) {
-      reportError("backup:importReload", error);
-    }
+  try {
+    notifyStoreReload();
+  } catch (error) {
+    reportError("backup:importReload", error);
   }
-}
-
-const timelineRestoredListeners = new Set<() => void>();
-
-/** Runs the listener after a restore replaces the timeline. */
-export function subscribeTimelineRestored(listener: () => void): () => void {
-  timelineRestoredListeners.add(listener);
-  return () => {
-    timelineRestoredListeners.delete(listener);
-  };
-}
-
-function notifyTimelineRestored(): void {
-  for (const listener of timelineRestoredListeners) listener();
 }
 
 export async function hasTimelineEntries(): Promise<boolean> {

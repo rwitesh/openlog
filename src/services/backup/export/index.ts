@@ -228,7 +228,6 @@ export async function collectBackupSnapshot({
       media: mediaFiles.length,
     },
   };
-  // App settings stay on the device. A backup holds only the timeline.
   const timeline: BackupTimelineData = { tags, entries };
   return { manifest, timeline, mediaFiles };
 }

@@ -46,7 +46,6 @@ function validTimeline() {
       },
       { id: "entry-2", createdAt: 20, updatedAt: 20, text: null },
     ],
-    // Older backups carry app settings. A restore ignores them.
     settings: { theme: "dark" },
   };
 }

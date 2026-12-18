@@ -206,13 +206,6 @@ export function assertBackupTimelineData(data: unknown): asserts data is BackupT
       }
     }
   }
-
-  if (
-    obj.preferences !== undefined &&
-    (typeof obj.preferences !== "object" || obj.preferences === null)
-  ) {
-    throw new Error("Invalid backup timeline: preferences must be an object.");
-  }
 }
 
 export const BACKUP_LIMITS = {
