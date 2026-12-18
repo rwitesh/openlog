@@ -1,0 +1,21 @@
+can github actions send me custom email?
+
+---
+
+how to create a dev build on expo whihc comand
+
+---
+
+create a github workflwo that can be run manually on main to cereare eas dev build is it possible. we can run sometime to generate a dev build and it can log apk link or whatever if possible
+
+---
+
+you cqn use env vafrialbe on actions why the last step or dev step is so big
+
+---
+
+dpes it trigger expo build on expo or where
+
+---
+
+commit and open a pr
