@@ -1,0 +1,17 @@
+I am curios how to test real payment or paywall revenuecat actually before realisng, dev build has test code and real one goog but how to test that it works, should i bukild serpately with real code and pay or how does it work really what are the ways
+
+---
+
+the relaes workflow runs and directly publishes how it will work
+
+---
+
+I am curios can we improve the flow first of all before reales instead of sideload by dev build we can keep to internal track to test and then can relesae right , but how taggingr from where reale can happen how the flow will be can explain simple better flow which speedy but less msitakes or no at all. idealy it should go to internal track what that track means here, i see open testing and closed testing last time
+
+---
+
+ok so bscailly tagging willl not relase ot everyone from now. so tagign and changelog will push to internal track and to release everyitme from now we hav to promot to relaes ther eright?
+
+---
+
+yes make the change on a new branch, give better name not relase-android, suggest before changes. even for dev-build as well.
