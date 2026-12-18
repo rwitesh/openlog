@@ -1,0 +1,29 @@
+curious how settings data is stored, does it get backup or kept on local storage on deivce only
+
+---
+
+but whatif fonts are not lthere in device how bakcup wil show taht font
+
+---
+
+the thing is taht lets not export app settings or is it required, we wnat that data backip only, app sertings can be on local i belvie anythig important e are storing. dont edit just tell me
+
+---
+
+anyway on device we cannot import unless we type name,so user_name is not that much important, and anyway to use that app onboaridn has to be done, no matter new or import SO  allsettings can be kept local key and we can drop settings tab le as well from everwhere, just tell me am i right, why i am saying this because lets do fresh device fresh setup, only user data is important and plus that we will ge ti belvei from revrenucat so tell me
+
+---
+
+but the what about app lock?
+
+---
+
+canno we store all on securestore or what
+
+---
+
+ok drop settings from backup on a new branch. so what wil get affecrted, scan code and finalise
+
+---
+
+i mistakednly chagend branch fix again
