@@ -96,7 +96,6 @@ const OPERATIONS: BackupOperation[] = ["localBackup", "localRestore", "driveRest
 
 let results: BackupResults | null = null;
 
-// A file and not the settings table, because a restore replaces that table.
 function resultsFile(): File {
   return new File(Paths.document, "backup-results.json");
 }

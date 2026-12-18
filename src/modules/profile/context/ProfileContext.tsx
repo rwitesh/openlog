@@ -1,18 +1,6 @@
-import {
-  createContext,
-  type ReactNode,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-} from "react";
+import { createContext, type ReactNode, useCallback, useContext, useMemo, useState } from "react";
 
-import {
-  getUserName,
-  setUserName as persistUserName,
-  subscribeSettingsReplaced,
-} from "@/services/db/settings";
+import { setUserName as persistUserName } from "@/services/db/settings";
 import { useDebouncedCallback } from "@/shared/hooks/useDebouncedCallback";
 import { reportError } from "@/shared/utils/devLog";
 
@@ -39,16 +27,6 @@ export function ProfileProvider({ children, initialName }: ProfileProviderProps)
       reportError("profile:persistName", error);
     });
   }, 400);
-
-  useEffect(
-    () =>
-      subscribeSettingsReplaced(() => {
-        // A name typed before the restore must not overwrite the restored one.
-        debouncedPersist.cancel();
-        void getUserName().then(setNameState, (error) => reportError("profile:reload", error));
-      }),
-    [debouncedPersist]
-  );
 
   const setName = useCallback(
     (next: string) => {

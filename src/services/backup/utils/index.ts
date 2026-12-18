@@ -206,21 +206,6 @@ export function assertBackupTimelineData(data: unknown): asserts data is BackupT
       }
     }
   }
-
-  if (obj.settings !== undefined) {
-    if (typeof obj.settings !== "object" || obj.settings === null || Array.isArray(obj.settings)) {
-      throw new Error("Invalid backup timeline: settings must be an object.");
-    }
-    if (!Object.values(obj.settings).every((value) => typeof value === "string")) {
-      throw new Error("Invalid backup timeline: settings values must be strings.");
-    }
-  }
-  if (
-    obj.preferences !== undefined &&
-    (typeof obj.preferences !== "object" || obj.preferences === null)
-  ) {
-    throw new Error("Invalid backup timeline: preferences must be an object.");
-  }
 }
 
 export const BACKUP_LIMITS = {

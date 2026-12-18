@@ -15,7 +15,6 @@ export async function replaceTimelineData(
     await db.runAsync("DELETE FROM entry_tags");
     await db.runAsync("DELETE FROM tags");
     await db.runAsync("DELETE FROM entries");
-    await db.runAsync("DELETE FROM settings");
 
     for (const tag of timeline.tags) {
       await db.runAsync(
@@ -67,11 +66,6 @@ export async function replaceTimelineData(
       }
     }
 
-    if (timeline.settings) {
-      for (const [key, value] of Object.entries(timeline.settings)) {
-        await db.runAsync("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)", key, value);
-      }
-    }
     await db.runAsync("INSERT INTO entries_fts(entries_fts) VALUES ('rebuild')");
   });
 }
