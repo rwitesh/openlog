@@ -97,16 +97,39 @@ jobs:
               ;;
           esac
 
+      # A re-run after a failed upload reuses the finished store build of this commit and version.
+      - name: Find existing EAS build
+        id: existing
+        run: |
+          eas build:list --platform android --status finished --build-profile production \
+            --distribution store --git-commit-hash "$GITHUB_SHA" \
+            --app-version "${{ steps.version.outputs.version }}" \
+            --app-build-version "${{ steps.version.outputs.version_code }}" \
+            --limit 1 --json --non-interactive > existing.json
+          id=$(jq -r '.[0].id // empty' existing.json)
+          url=$(jq -r '.[0].artifacts.applicationArchiveUrl // .[0].artifacts.buildUrl // empty' existing.json)
+          if [ -n "$id" ] && [ -n "$url" ]; then
+            echo "Reusing EAS build $id"
+            echo "url=$url" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Build on EAS
         id: build
+        if: steps.existing.outputs.url == ''
         run: |
           eas build --platform android --profile production --non-interactive --wait --json > build.json
-          url=$(jq -r '.[0].artifacts.applicationArchiveUrl // .[0].artifacts.buildUrl' build.json)
-          if [ -z "$url" ] || [ "$url" = "null" ]; then
+          url=$(jq -r '.[0].artifacts.applicationArchiveUrl // .[0].artifacts.buildUrl // empty' build.json)
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+
+      - name: Download app bundle
+        env:
+          URL: ${{ steps.existing.outputs.url || steps.build.outputs.url }}
+        run: |
+          if [ -z "$URL" ]; then
             echo "::error::EAS build finished without an app bundle URL"
             exit 1
           fi
-          curl --fail --silent --show-error --location "$url" --output app-release.aab
+          curl --fail --silent --show-error --location "$URL" --output app-release.aab
 
       - name: Authenticate to Google Cloud
         id: gcp
