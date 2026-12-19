@@ -1,0 +1,15 @@
+Background (from the session that started this one):
+OpenLog is an Expo SDK 57 app. Pushing a `vX.Y.Z` tag runs `.github/workflows/play-upload.yml` ("Play Upload"), which checks versions, runs tests, builds the store app on EAS (`eas build`), and uploads the `.aab` to the Google Play internal track with r0adkll/upload-google-play. When the upload step fails (for example because of a missing Play Console declaration), "Re-run jobs" builds again on EAS even though an identical build of the same commit and versionCode already finished, wasting ~20 minutes and an EAS build credit. The owner wants the workflow to reuse an existing finished build when one matches, else build. `app.json` is the version ledger (`appVersionSource: local`). GitHub holds `EXPO_TOKEN`. Follow AGENTS.md rules: small change, never print key values, run pnpm/gh/git commands outside the sandbox (pnpm in the sandbox breaks node_modules/.bin).
+
+Task:
+Change `.github/workflows/play-upload.yml` so that before it runs `eas build`, it checks EAS for a FINISHED Android production build of the same git commit (`$GITHUB_SHA`) and the same `android.versionCode` / app version as `app.json`. If one exists, download that build's `.aab` and use it for the "Upload to Google Play" step. If none exists, build as today.
+
+Steps:
+1. Read the `eas-app-stores` and `eas-workflows` Expo skills first, and `AGENTS.md`, `RELEASE.md`.
+2. Read the current workflow. Find how the build step produces the `.aab` path that the upload step uses, and keep that contract.
+3. Use the EAS CLI for the lookup, e.g. `eas build:list --platform android --status finished --build-profile production --json --non-interactive` (check its real flags with `--help`), filter with `jq` on `gitCommitHash`, `appBuildVersion` (versionCode) and `appVersion`, take the newest, and download `artifacts.buildUrl` with curl. Make sure the reused build is a store build (production profile / `EXPO_PUBLIC_APP_ENV=production`), never a dev build.
+4. Keep the change small: one step that sets an output (build URL or empty), and the build step runs only when it is empty. No new scripts unless clearly simpler. Short comments only.
+5. Validate the YAML (e.g. `actionlint` if available, or parse it). You cannot run the real workflow; say so. If possible, run the `eas build:list` query locally (outside the sandbox) to confirm the JSON field names, e.g. against commit 7f3684c, which has a finished 1.4.0 (21) production build.
+6. Branch from a freshly pulled `main`, signed commit, no AI attribution, short message. Push and open a PR with a short body: what changed, what you tested, what you did not. Do not merge, do not push tags.
+
+Shared notes folder for this group of sessions (outside the repo; read siblings' notes there, leave hand-over notes or large findings there instead of pasting them into messages): /Users/rwitesh/Library/Application Support/Claude/side-session-notes/local_a1423b1c-787e-4300-9adf-345ec6b806b1

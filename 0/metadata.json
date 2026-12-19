@@ -1,0 +1,78 @@
+{
+  "cli_version": "0.13.6",
+  "checkpoint_id": "01MA6V31870NKDMARXY81E0CCY",
+  "session_id": "d8dad63e-fd37-45e3-b9f9-3948661e96d6",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-19T09:45:53.720628Z",
+  "branch": "ci/reuse-eas-build",
+  "checkpoints_count": 1,
+  "files_touched": [
+    ".github/workflows/play-upload.yml"
+  ],
+  "agent": "Claude Code",
+  "model": "claude-opus-5-5",
+  "turn_id": "f3b303d7f54d",
+  "compact_transcript_start": 0,
+  "token_usage": {
+    "input_tokens": 22,
+    "cache_creation_tokens": 60600,
+    "cache_read_tokens": 914569,
+    "output_tokens": 4188,
+    "api_call_count": 10
+  },
+  "session_token_usage": {
+    "input_tokens": 22,
+    "cache_creation_tokens": 60600,
+    "cache_read_tokens": 914569,
+    "output_tokens": 4188,
+    "api_call_count": 10
+  },
+  "redaction": {
+    "replacements": 1,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 0,
+      "key_context": 1,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "skill_events_version": 1,
+  "skill_events": [
+    {
+      "id": "claude-skill-toolu_01DYN1aguBhzm3V6S8FdboSr",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "eas-app-stores"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "f3b303d7f54d",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 60,
+        "end": 61,
+        "entry_ids": [
+          "0f6e23c3-6db6-4f22-8e30-62401eec3fb4"
+        ],
+        "tool_use_id": "toolu_01DYN1aguBhzm3V6S8FdboSr"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_01DYN1aguBhzm3V6S8FdboSr"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: eas-app-stores",
+        "default_collapsed": true
+      }
+    }
+  ]
+}
