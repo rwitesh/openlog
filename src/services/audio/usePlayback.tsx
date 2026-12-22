@@ -1,5 +1,6 @@
 import {
   type AudioPlayer,
+  type AudioStatus,
   setAudioModeAsync,
   useAudioPlayer,
   useAudioPlayerStatus,
@@ -114,7 +115,11 @@ export function useAudioCoordinator(): AudioCoordinator {
  */
 export function usePlayback(uri: string) {
   const player = useAudioPlayer(uri, { updateInterval: PLAYBACK_POLL_MS });
-  const status = useAudioPlayerStatus(player);
+  const liveStatus = useAudioPlayerStatus(player);
+  // A short file can load before the status listener attaches, and no later event reports it.
+  const [mountStatus, setMountStatus] = useState<AudioStatus | null>(null);
+  useEffect(() => setMountStatus(player.currentStatus), [player]);
+  const status = liveStatus.duration > 0 || !mountStatus?.isLoaded ? liveStatus : mountStatus;
   const coordinator = useAudioCoordinator();
 
   // Reset active track state when playback reaches the end

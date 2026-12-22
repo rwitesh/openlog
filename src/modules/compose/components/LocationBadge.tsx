@@ -97,7 +97,11 @@ export function LocationBadge({
         accessibilityLabel={accessibility}
         accessibilityRole="button"
       >
-        <Feather name="map-pin" size={metrics.iconSm} color={colors.text} />
+        <Feather
+          name="map-pin"
+          size={metrics.iconSm}
+          color={readOnly ? colors.textSecondary : colors.text}
+        />
         {state === "loading" ? (
           <View style={chip.iconSlot}>
             <ActivityIndicator size="small" color={colors.textSecondary} />

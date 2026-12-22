@@ -36,6 +36,7 @@ export function DateTimeBadges({
   readOnly = false,
 }: DateTimeBadgesProps) {
   const { colors } = useTheme().theme;
+  const color = readOnly ? colors.textSecondary : colors.text;
 
   return (
     <View style={styles.row}>
@@ -46,8 +47,8 @@ export function DateTimeBadges({
         accessibilityLabel={readOnly ? "Entry date" : "Change entry date"}
         accessibilityRole={readOnly ? undefined : "button"}
       >
-        <Feather name="calendar" size={metrics.iconSm} color={colors.text} />
-        <ThemedText weight="medium" style={[typography.caption, { color: colors.text }]}>
+        <Feather name="calendar" size={metrics.iconSm} color={color} />
+        <ThemedText weight="medium" style={[typography.caption, { color }]}>
           {formatBadgeDate(when)}
         </ThemedText>
       </Pressable>
@@ -59,8 +60,8 @@ export function DateTimeBadges({
         accessibilityLabel={readOnly ? "Entry time" : "Change entry time"}
         accessibilityRole={readOnly ? undefined : "button"}
       >
-        <Feather name="clock" size={metrics.iconSm} color={colors.text} />
-        <ThemedText weight="medium" style={[typography.caption, { color: colors.text }]}>
+        <Feather name="clock" size={metrics.iconSm} color={color} />
+        <ThemedText weight="medium" style={[typography.caption, { color }]}>
           {formatBadgeTime(when)}
         </ThemedText>
       </Pressable>
@@ -92,6 +93,7 @@ const styles = StyleSheet.create({
     gap: space.sm,
     marginTop: space.sm,
     marginBottom: space.sm,
-    marginHorizontal: space.xxl,
+    // With the badge padding, the first icon lines up with the text below.
+    marginHorizontal: space.md,
   },
 });

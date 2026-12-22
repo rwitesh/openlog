@@ -104,6 +104,7 @@ export function PhotoStrip({
             { borderColor: colors.separator },
             pressed && press,
           ]}
+          accessibilityRole="button"
         >
           <Image
             source={{ uri }}

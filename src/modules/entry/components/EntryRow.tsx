@@ -157,7 +157,12 @@ function EntryRowBase({ entry, animate, activeTagId }: EntryRowProps) {
     <>
       <Animated.View style={{ opacity, transform: [{ translateY }] }}>
         <View style={[styles.headerRow, isCompact && styles.headerRowCompact]}>
-          <Pressable onPress={handleView} style={styles.meta} hitSlop={space.xs}>
+          <Pressable
+            onPress={handleView}
+            style={({ pressed }) => [styles.meta, pressed && press]}
+            hitSlop={space.xs}
+            accessibilityRole="button"
+          >
             {showTime ? (
               <ThemedText
                 weight="medium"
@@ -185,7 +190,12 @@ function EntryRowBase({ entry, animate, activeTagId }: EntryRowProps) {
         </View>
 
         {hasText ? (
-          <Pressable onPress={handleView} hitSlop={space.xs}>
+          <Pressable
+            onPress={handleView}
+            hitSlop={space.xs}
+            style={({ pressed }) => pressed && press}
+            accessibilityRole="button"
+          >
             <ThemedText
               numberOfLines={6}
               ellipsizeMode="tail"
@@ -195,7 +205,10 @@ function EntryRowBase({ entry, animate, activeTagId }: EntryRowProps) {
               {previewText}
             </ThemedText>
             {isTruncated ? (
-              <ThemedText weight="medium" style={[styles.moreLink, { color: colors.accent }]}>
+              <ThemedText
+                weight="medium"
+                style={[styles.moreLink, { color: colors.textSecondary }]}
+              >
                 Read more
               </ThemedText>
             ) : null}
@@ -224,6 +237,7 @@ function EntryRowBase({ entry, animate, activeTagId }: EntryRowProps) {
                   : undefined,
                 pressed && press,
               ]}
+              accessibilityRole="button"
             >
               <Image
                 source={{ uri: images[0] }}
@@ -323,8 +337,13 @@ function MoreLink({ count, noun, onPress }: { count: number; noun: string; onPre
   if (count <= 0) return null;
 
   return (
-    <Pressable onPress={onPress} hitSlop={space.xs} accessibilityRole="button">
-      <ThemedText weight="medium" style={[styles.moreLink, { color: colors.accent }]}>
+    <Pressable
+      onPress={onPress}
+      hitSlop={space.sm}
+      style={({ pressed }) => pressed && press}
+      accessibilityRole="button"
+    >
+      <ThemedText weight="medium" style={[styles.moreLink, { color: colors.textSecondary }]}>
         {`${count} more ${noun}${count === 1 ? "" : "s"}`}
       </ThemedText>
     </Pressable>
@@ -383,7 +402,7 @@ const styles = StyleSheet.create({
     marginTop: space.xs + 2,
   },
   audioList: {
-    gap: space.xs,
+    gap: space.sm,
   },
   attachmentAfterContent: {
     marginTop: space.md,

@@ -46,6 +46,7 @@ export function AudioDraftPreview({
           pressed && press,
         ]}
         accessibilityLabel={isPlaying ? "Pause preview" : "Play preview"}
+        accessibilityRole="button"
       >
         <Feather name={isPlaying ? "pause" : "play"} size={metrics.iconSm} color="#FFFFFF" />
       </Pressable>
@@ -91,8 +92,9 @@ export function AudioDraftPreview({
           hitSlop={space.sm}
           style={({ pressed }) => [styles.removeBtn, pressed && press]}
           accessibilityLabel="Remove voice note"
+          accessibilityRole="button"
         >
-          <Feather name="x" size={metrics.iconSm} color={colors.textTertiary} />
+          <Feather name="x" size={metrics.iconSm} color={colors.textSecondary} />
         </Pressable>
       ) : null}
     </View>

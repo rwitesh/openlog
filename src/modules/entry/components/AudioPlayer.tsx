@@ -40,6 +40,7 @@ export function AudioPlayer({ uri }: AudioPlayerProps) {
             pressed && press,
           ]}
           accessibilityLabel={isPlaying ? "Pause audio" : "Play audio"}
+          accessibilityRole="button"
         >
           <Feather name={isPlaying ? "pause" : "play"} size={metrics.iconSm} color="#FFFFFF" />
         </Pressable>
@@ -67,7 +68,6 @@ export function AudioPlayer({ uri }: AudioPlayerProps) {
 
 const styles = StyleSheet.create({
   wrap: {
-    marginTop: space.sm,
     borderRadius: radius.md,
     borderWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: space.md,

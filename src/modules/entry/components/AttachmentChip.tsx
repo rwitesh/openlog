@@ -1,6 +1,6 @@
 import Feather from "@expo/vector-icons/Feather";
 import type { ComponentProps } from "react";
-import { Pressable, StyleSheet } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { formatAttachmentSize, openAttachment } from "@/services/media";
 import { ThemedText } from "@/shared/components/ThemedText";
 import type { Attachment } from "@/shared/types";
@@ -54,56 +54,57 @@ export function AttachmentChip({ attachment, onRemove }: AttachmentChipProps) {
   const size = formatAttachmentSize(attachment.size);
 
   return (
-    <Pressable
-      onPress={() => void openAttachment(attachment)}
-      style={({ pressed }) => [
-        styles.chip,
-        { backgroundColor: colors.surface, borderColor: colors.separator },
-        pressed && press,
-      ]}
-      accessibilityLabel={`Open file ${attachment.name}`}
-      accessibilityRole="button"
-    >
-      <Feather
-        name={attachmentIcon(attachment)}
-        size={metrics.iconSm}
-        color={colors.textTertiary}
-      />
-      <ThemedText
-        weight="medium"
-        numberOfLines={1}
-        ellipsizeMode="middle"
-        style={[styles.name, { color: colors.textSecondary }]}
+    <View style={[styles.chip, { backgroundColor: colors.surface, borderColor: colors.separator }]}>
+      <Pressable
+        onPress={() => void openAttachment(attachment)}
+        style={({ pressed }) => [styles.open, pressed && press]}
+        accessibilityLabel={`Open file ${attachment.name}`}
+        accessibilityRole="button"
       >
-        {attachment.name}
-      </ThemedText>
-      {size ? (
-        <ThemedText style={[styles.size, { color: colors.textTertiary }]}>{size}</ThemedText>
-      ) : null}
+        <Feather
+          name={attachmentIcon(attachment)}
+          size={metrics.iconSm}
+          color={colors.textTertiary}
+        />
+        <ThemedText
+          weight="medium"
+          numberOfLines={1}
+          ellipsizeMode="middle"
+          style={[styles.name, { color: colors.textSecondary }]}
+        >
+          {attachment.name}
+        </ThemedText>
+        {size ? (
+          <ThemedText style={[styles.size, { color: colors.textSecondary }]}>{size}</ThemedText>
+        ) : null}
+      </Pressable>
       {onRemove ? (
         <Pressable
           onPress={onRemove}
-          hitSlop={space.sm}
           style={({ pressed }) => [styles.removeBtn, pressed && press]}
           accessibilityLabel={`Remove ${attachment.name}`}
           accessibilityRole="button"
         >
-          <Feather name="x" size={metrics.iconXs} color={colors.textTertiary} />
+          <Feather name="x" size={metrics.iconSm} color={colors.textSecondary} />
         </Pressable>
       ) : null}
-    </Pressable>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   chip: {
     flexDirection: "row",
-    alignItems: "center",
-    gap: space.sm,
-    paddingHorizontal: space.sm + 2,
-    paddingVertical: space.xs + 2,
     borderRadius: radius.md,
     borderWidth: StyleSheet.hairlineWidth,
+  },
+  open: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.sm,
+    minHeight: metrics.btnLg,
+    paddingHorizontal: space.sm + 2,
   },
   name: {
     flexShrink: 1,
@@ -115,7 +116,8 @@ const styles = StyleSheet.create({
     lineHeight: 16,
   },
   removeBtn: {
-    marginLeft: "auto",
-    padding: space.xs,
+    width: metrics.btnLg,
+    alignItems: "center",
+    justifyContent: "center",
   },
 });

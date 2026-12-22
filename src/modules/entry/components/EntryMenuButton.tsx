@@ -17,6 +17,7 @@ export function EntryMenuButton({ onPress }: MenuButtonProps) {
       hitSlop={space.md}
       style={({ pressed }) => [styles.btn, pressed && press]}
       accessibilityLabel="Options"
+      accessibilityRole="button"
     >
       <Feather name="more-vertical" size={metrics.iconSm} color={colors.textTertiary} />
     </Pressable>

@@ -2,7 +2,13 @@ import Feather from "@expo/vector-icons/Feather";
 import { Image } from "expo-image";
 import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
-import { AttachmentChip, ImageViewerModal, PhotoStrip, ScrollTrackRow } from "@/modules/entry";
+import {
+  AttachmentChip,
+  AudioPlayer,
+  ImageViewerModal,
+  PhotoStrip,
+  ScrollTrackRow,
+} from "@/modules/entry";
 import type { Attachment } from "@/shared/types";
 import { metrics, press, radius, space, useTheme } from "@/theme";
 import { AudioDraftPreview } from "./AudioDraftPreview";
@@ -65,6 +71,7 @@ export function ComposeAttachments({
                   { borderColor: colors.separator },
                   pressed && press,
                 ]}
+                accessibilityRole="button"
               >
                 <Image
                   source={{ uri: imageUris[0] }}
@@ -88,9 +95,14 @@ export function ComposeAttachments({
                   <Image source={{ uri }} style={styles.preview} contentFit="cover" />
                   <Pressable
                     onPress={() => onRemoveImage(index)}
-                    hitSlop={space.sm}
-                    style={[styles.removeBadge, { backgroundColor: colors.surface }]}
-                    accessibilityLabel="Remove image"
+                    hitSlop={space.md}
+                    style={({ pressed }) => [
+                      styles.removeBadge,
+                      { backgroundColor: colors.surface },
+                      pressed && press,
+                    ]}
+                    accessibilityLabel={`Remove image ${index + 1} of ${imageUris.length}`}
+                    accessibilityRole="button"
                   >
                     <Feather name="x" size={metrics.iconXs} color={colors.textSecondary} />
                   </Pressable>
@@ -102,18 +114,20 @@ export function ComposeAttachments({
 
         {hasAudio ? (
           <View style={styles.audioList}>
-            {audioUris.map((uri, index) => (
-              <AudioDraftPreview
-                key={uri}
-                uri={uri}
-                onRemove={readOnly || !onRemoveAudio ? undefined : () => onRemoveAudio(index)}
-                onTranscribe={
-                  readOnly || !onTranscribeAudio ? undefined : () => onTranscribeAudio(uri)
-                }
-                transcribeLocked={transcribeLocked}
-                transcribeProgress={transcribing?.uri === uri ? transcribing.progress : undefined}
-              />
-            ))}
+            {audioUris.map((uri, index) =>
+              readOnly ? (
+                <AudioPlayer key={uri} uri={uri} />
+              ) : (
+                <AudioDraftPreview
+                  key={uri}
+                  uri={uri}
+                  onRemove={onRemoveAudio ? () => onRemoveAudio(index) : undefined}
+                  onTranscribe={onTranscribeAudio ? () => onTranscribeAudio(uri) : undefined}
+                  transcribeLocked={transcribeLocked}
+                  transcribeProgress={transcribing?.uri === uri ? transcribing.progress : undefined}
+                />
+              )
+            )}
           </View>
         ) : null}
 
@@ -164,8 +178,8 @@ const styles = StyleSheet.create({
   },
   removeBadge: {
     position: "absolute",
-    top: -6,
-    right: -6,
+    top: space.xs,
+    right: space.xs,
     width: 22,
     height: 22,
     borderRadius: 11,
