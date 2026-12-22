@@ -76,7 +76,6 @@ export function PhotoStrip({
               ]}
               contentFit="cover"
               transition={motion.normal}
-              recyclingKey={uri}
               accessibilityLabel={`Image ${index + 1} of ${images.length}`}
             />
           </Pressable>

@@ -195,7 +195,7 @@ function EntryRowBase({ entry, animate, activeTagId }: EntryRowProps) {
               {previewText}
             </ThemedText>
             {isTruncated ? (
-              <ThemedText weight="medium" style={[styles.readMore, { color: colors.accent }]}>
+              <ThemedText weight="medium" style={[styles.moreLink, { color: colors.accent }]}>
                 Read more
               </ThemedText>
             ) : null}
@@ -282,7 +282,7 @@ function EntryRowBase({ entry, animate, activeTagId }: EntryRowProps) {
             ))}
             {hiddenFiles > 0 ? (
               <Pressable onPress={handleView} hitSlop={space.xs} accessibilityRole="button">
-                <ThemedText weight="medium" style={[styles.readMore, { color: colors.accent }]}>
+                <ThemedText weight="medium" style={[styles.moreLink, { color: colors.accent }]}>
                   {hiddenFiles === 1 ? "1 more file" : `${hiddenFiles} more files`}
                 </ThemedText>
               </Pressable>
@@ -388,7 +388,7 @@ const styles = StyleSheet.create({
     aspectRatio: 16 / 10,
     borderRadius: radius.md,
   },
-  readMore: {
+  moreLink: {
     fontSize: 13,
     lineHeight: 18,
     marginTop: space.xs,

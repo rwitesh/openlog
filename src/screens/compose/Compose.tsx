@@ -460,13 +460,12 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
   },
-  // Many files or photos scroll here, so the text and the toolbar always stay on screen.
+  // Without this limit, many attachments push the text and Save off the screen.
   footer: {
     maxHeight: "60%",
   },
   draftContent: {
     flexGrow: 0,
-    flexShrink: 1,
   },
   headerActions: {
     flexDirection: "row",
