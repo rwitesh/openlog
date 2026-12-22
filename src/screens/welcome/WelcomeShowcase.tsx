@@ -12,10 +12,10 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Waveform } from "@/modules/audio";
 import { ComposeAttachments, DateTimeBadges } from "@/modules/compose";
 import { EntryRow, TagChip } from "@/modules/entry";
 import { TimelineRail } from "@/modules/timeline";
-import { AudioWaveform } from "@/shared/components/AudioWaveform";
 import { ThemedText } from "@/shared/components/ThemedText";
 import type { Entry, Tag } from "@/shared/types";
 import { metrics, press, radius, space, typography, useTheme } from "@/theme";
@@ -139,7 +139,13 @@ function CaptureSample() {
   );
 }
 
-// Copies the layout of AudioDraftPreview: that component opens a native audio player, and the
+/** The shape of two spoken sentences with a pause between them. */
+const SAMPLE_LEVELS = [
+  0.1, 0.5, 0.8, 0.6, 0.9, 0.7, 0.4, 0.75, 1, 0.6, 0.35, 0.1, 0.1, 0.45, 0.85, 0.65, 0.95, 0.5, 0.7,
+  0.9, 0.55, 0.4, 0.2, 0.1,
+];
+
+// Copies the layout of VoiceNotePlayer: that component opens a native audio player, and the
 // welcome screen has no recording for it to load.
 function VoiceNoteSample() {
   const { colors } = useTheme().theme;
@@ -154,7 +160,7 @@ function VoiceNoteSample() {
         <Feather name="play" size={metrics.iconSm} color="#FFFFFF" />
       </View>
       <View style={styles.voiceWave}>
-        <AudioWaveform seed="welcome-voice-note" progress={0} height={22} />
+        <Waveform levels={SAMPLE_LEVELS} />
         <ThemedText style={[typography.caption, { color: colors.textSecondary }]}>0:42</ThemedText>
       </View>
       <View style={[styles.transcribeBtn, { borderColor: colors.separator }]}>
@@ -545,9 +551,9 @@ const styles = StyleSheet.create({
     paddingVertical: space.sm,
   },
   voicePlay: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     alignItems: "center",
     justifyContent: "center",
   },

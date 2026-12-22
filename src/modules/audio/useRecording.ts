@@ -7,8 +7,8 @@ import {
 import { useCallback, useEffect, useRef, useState } from "react";
 import { analytics } from "@/config/analytics";
 import { RECORDING_OPTIONS, RECORDING_POLL_MS } from "./constants";
+import { meteringToLevel } from "./levels";
 import { useAudioCoordinator } from "./usePlayback";
-import { liveWaveformLevels, meteringToLevel } from "./waveform";
 
 const MAX_LIVE_SAMPLES = 48;
 
@@ -23,7 +23,6 @@ export function useRecording({ trackAnalytics = true }: { trackAnalytics?: boole
 
   const [recordedUri, setRecordedUri] = useState<string | undefined>();
   const [recordedDurationMs, setRecordedDurationMs] = useState<number | undefined>();
-  const [recordedLevels, setRecordedLevels] = useState<number[]>([]);
   const [liveLevels, setLiveLevels] = useState<number[]>([]);
   const samplesRef = useRef<number[]>([]);
 
@@ -58,7 +57,6 @@ export function useRecording({ trackAnalytics = true }: { trackAnalytics?: boole
     await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
     setRecordedUri(undefined);
     setRecordedDurationMs(undefined);
-    setRecordedLevels([]);
     samplesRef.current = [];
     setLiveLevels([]);
 
@@ -71,14 +69,12 @@ export function useRecording({ trackAnalytics = true }: { trackAnalytics?: boole
   /** Stops the take. Resolves to its file and length, or undefined when nothing was recorded. */
   const stop = useCallback(async (): Promise<{ uri: string; durationMs: number } | undefined> => {
     const status = recorder.getStatus();
-    const levels = liveWaveformLevels(samplesRef.current);
     await recorder.stop();
     void setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).catch(() => {});
 
     if (!recorder.uri) return undefined;
     setRecordedUri(recorder.uri);
     setRecordedDurationMs(status.durationMillis);
-    setRecordedLevels(levels);
     if (trackAnalytics) {
       analytics.capture("audio_recording_stopped", { duration_ms: status.durationMillis });
     }
@@ -96,7 +92,6 @@ export function useRecording({ trackAnalytics = true }: { trackAnalytics?: boole
   const clear = useCallback(() => {
     setRecordedUri(undefined);
     setRecordedDurationMs(undefined);
-    setRecordedLevels([]);
     samplesRef.current = [];
     setLiveLevels([]);
   }, []);
@@ -123,7 +118,6 @@ export function useRecording({ trackAnalytics = true }: { trackAnalytics?: boole
     liveLevels,
     recordedUri,
     recordedDurationMs,
-    recordedLevels,
     start,
     stop,
     currentUri,

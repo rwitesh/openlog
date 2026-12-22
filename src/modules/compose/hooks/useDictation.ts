@@ -3,7 +3,7 @@ import { File } from "expo-file-system";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert } from "react-native";
 import { analytics } from "@/config/analytics";
-import { useRecording } from "@/services/audio";
+import { useRecording } from "@/modules/audio";
 import { openPaywall } from "@/services/purchases/plusActions";
 import { useTranscriptionModels } from "@/services/transcription/model";
 import {

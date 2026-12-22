@@ -1,66 +1,31 @@
 import Feather from "@expo/vector-icons/Feather";
 import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
-import { usePlayback } from "@/services/audio/usePlayback";
-import { AudioWaveform } from "@/shared/components/AudioWaveform";
 import { PlusTag } from "@/shared/components/PlusTag";
 import { ThemedText } from "@/shared/components/ThemedText";
-import { metrics, press, radius, space, typography, useTheme } from "@/theme";
+import { metrics, press, radius, space, useTheme } from "@/theme";
 
-interface DraftPreviewProps {
-  uri: string;
+interface VoiceNoteActionsProps {
   onRemove?: () => void;
   /** Shows a button that writes the voice note as text. */
   onTranscribe?: () => void;
   /** Marks the button as an OpenLog+ feature for people without it. */
   transcribeLocked?: boolean;
-  /** Fraction done while this note is being transcribed. */
-  transcribeProgress?: number;
+  /** Shows a spinner in place of the transcribe button. */
+  transcribing: boolean;
 }
 
-/** Inline preview of a recorded voice note inside the composer. */
-export function AudioDraftPreview({
-  uri,
+/** The composer's buttons for a voice note. */
+export function VoiceNoteActions({
   onRemove,
   onTranscribe,
   transcribeLocked = false,
-  transcribeProgress,
-}: DraftPreviewProps) {
+  transcribing,
+}: VoiceNoteActionsProps) {
   const { colors } = useTheme().theme;
-  const { progress, isPlaying, toggle, timeLabel } = usePlayback(uri);
 
   return (
-    <View
-      style={[
-        styles.wrap,
-        {
-          backgroundColor: colors.surfaceMuted,
-          borderColor: colors.separator,
-        },
-      ]}
-    >
-      <Pressable
-        onPress={toggle}
-        style={({ pressed }) => [
-          styles.playBtn,
-          { backgroundColor: colors.marker },
-          pressed && press,
-        ]}
-        accessibilityLabel={isPlaying ? "Pause preview" : "Play preview"}
-        accessibilityRole="button"
-      >
-        <Feather name={isPlaying ? "pause" : "play"} size={metrics.iconSm} color="#FFFFFF" />
-      </Pressable>
-
-      <View style={styles.waveCol}>
-        <AudioWaveform seed={uri} progress={progress} height={22} />
-        <ThemedText style={[typography.caption, { color: colors.textSecondary }]}>
-          {transcribeProgress === undefined
-            ? timeLabel
-            : `Transcribing ${Math.round(transcribeProgress * 100)}%`}
-        </ThemedText>
-      </View>
-
-      {transcribeProgress !== undefined ? (
+    <>
+      {transcribing ? (
         <View style={styles.removeBtn}>
           <ActivityIndicator size="small" color={colors.marker} />
         </View>
@@ -97,32 +62,11 @@ export function AudioDraftPreview({
           <Feather name="x" size={metrics.iconSm} color={colors.textSecondary} />
         </Pressable>
       ) : null}
-    </View>
+    </>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.md,
-    borderRadius: radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: space.md,
-    paddingVertical: space.sm,
-  },
-  playBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  waveCol: {
-    flex: 1,
-    gap: space.xs,
-    minWidth: 0,
-  },
   transcribeBtn: {
     flexDirection: "row",
     alignItems: "center",

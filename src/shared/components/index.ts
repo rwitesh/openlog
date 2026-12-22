@@ -1,4 +1,3 @@
-export * from "./AudioWaveform";
 export * from "./Layout";
 export * from "./PlusTag";
 export * from "./ScreenHeader";

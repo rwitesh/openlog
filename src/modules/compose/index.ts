@@ -1,4 +1,3 @@
-export * from "./components/AudioDraftPreview";
 export * from "./components/ComposeAttachments";
 export * from "./components/ComposeEditor";
 export * from "./components/ComposeFooterBar";
