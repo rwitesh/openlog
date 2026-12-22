@@ -1,8 +1,8 @@
 import Feather from "@expo/vector-icons/Feather";
 import { Image } from "expo-image";
 import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
-import { AttachmentChip, ImageViewerModal, PhotoStrip } from "@/modules/entry";
+import { Pressable, StyleSheet, View } from "react-native";
+import { AttachmentChip, ImageViewerModal, PhotoStrip, ScrollTrackRow } from "@/modules/entry";
 import type { Attachment } from "@/shared/types";
 import { metrics, press, radius, space, useTheme } from "@/theme";
 import { AudioDraftPreview } from "./AudioDraftPreview";
@@ -82,13 +82,7 @@ export function ComposeAttachments({
               />
             )
           ) : (
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              style={styles.imageStrip}
-              contentContainerStyle={styles.imageRow}
-              keyboardShouldPersistTaps="handled"
-            >
+            <ScrollTrackRow edgeInset={space.xxl}>
               {imageUris.map((uri, index) => (
                 <View key={uri} style={styles.previewRow}>
                   <Image source={{ uri }} style={styles.preview} contentFit="cover" />
@@ -102,7 +96,7 @@ export function ComposeAttachments({
                   </Pressable>
                 </View>
               ))}
-            </ScrollView>
+            </ScrollTrackRow>
           )
         ) : null}
 
@@ -159,13 +153,6 @@ const styles = StyleSheet.create({
   readOnlyWrap: {
     paddingBottom: space.xl,
     gap: space.md,
-  },
-  imageStrip: {
-    height: PREVIEW_SIZE,
-  },
-  imageRow: {
-    gap: space.sm,
-    alignItems: "center",
   },
   previewRow: {
     position: "relative",

@@ -1,5 +1,5 @@
 import { Image } from "expo-image";
-import { useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import {
   Animated,
   Pressable,
@@ -12,23 +12,18 @@ import { press, radius, space, useTheme } from "@/theme";
 
 const TRACK_WIDTH = 36;
 
-/** Photos in a row. A short track under them shows that the row scrolls and where it is. */
-export function PhotoStrip({
-  images,
-  onOpen,
-  photoWidth = 172,
+/** A sideways row. A short track under it shows that the row scrolls and where it is. */
+export function ScrollTrackRow({
+  children,
   edgeInset = 0,
   style,
 }: {
-  images: string[];
-  onOpen: (index: number) => void;
-  photoWidth?: number;
-  /** The parent's side padding. Photos line up with it at rest and scroll through it. */
+  children: ReactNode;
+  /** The parent's side padding. Items line up with it at rest and scroll through it. */
   edgeInset?: number;
   style?: StyleProp<ViewStyle>;
 }) {
-  const { theme } = useTheme();
-  const { colors, motion } = theme;
+  const { colors } = useTheme().theme;
   const scrollX = useRef(new Animated.Value(0)).current;
   const [viewWidth, setViewWidth] = useState(0);
   const [contentWidth, setContentWidth] = useState(0);
@@ -48,9 +43,10 @@ export function PhotoStrip({
     <View style={style}>
       <Animated.ScrollView
         horizontal
+        keyboardShouldPersistTaps="handled"
         showsHorizontalScrollIndicator={false}
         style={{ marginHorizontal: -edgeInset }}
-        contentContainerStyle={[styles.imageRow, { paddingHorizontal: edgeInset }]}
+        contentContainerStyle={[styles.row, { paddingHorizontal: edgeInset }]}
         onLayout={(e) => setViewWidth(e.nativeEvent.layout.width)}
         onContentSizeChange={(width) => setContentWidth(width)}
         onScroll={Animated.event([{ nativeEvent: { contentOffset: { x: scrollX } } }], {
@@ -58,28 +54,7 @@ export function PhotoStrip({
         })}
         scrollEventThrottle={16}
       >
-        {images.map((uri, index) => (
-          <Pressable
-            key={uri}
-            onPress={() => onOpen(index)}
-            style={({ pressed }) => [
-              styles.thumbnailWrap,
-              { borderColor: colors.separator },
-              pressed && press,
-            ]}
-          >
-            <Image
-              source={{ uri }}
-              style={[
-                styles.thumbnail,
-                { width: photoWidth, backgroundColor: colors.surfaceMuted },
-              ]}
-              contentFit="cover"
-              transition={motion.normal}
-              accessibilityLabel={`Image ${index + 1} of ${images.length}`}
-            />
-          </Pressable>
-        ))}
+        {children}
       </Animated.ScrollView>
       {scrolls ? (
         <View
@@ -103,8 +78,48 @@ export function PhotoStrip({
   );
 }
 
+export function PhotoStrip({
+  images,
+  onOpen,
+  photoWidth = 172,
+  edgeInset,
+  style,
+}: {
+  images: string[];
+  onOpen: (index: number) => void;
+  photoWidth?: number;
+  edgeInset?: number;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const { colors, motion } = useTheme().theme;
+
+  return (
+    <ScrollTrackRow edgeInset={edgeInset} style={style}>
+      {images.map((uri, index) => (
+        <Pressable
+          key={uri}
+          onPress={() => onOpen(index)}
+          style={({ pressed }) => [
+            styles.thumbnailWrap,
+            { borderColor: colors.separator },
+            pressed && press,
+          ]}
+        >
+          <Image
+            source={{ uri }}
+            style={[styles.thumbnail, { width: photoWidth, backgroundColor: colors.surfaceMuted }]}
+            contentFit="cover"
+            transition={motion.normal}
+            accessibilityLabel={`Image ${index + 1} of ${images.length}`}
+          />
+        </Pressable>
+      ))}
+    </ScrollTrackRow>
+  );
+}
+
 const styles = StyleSheet.create({
-  imageRow: {
+  row: {
     flexDirection: "row",
     gap: space.sm,
   },

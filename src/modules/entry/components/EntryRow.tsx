@@ -31,7 +31,8 @@ import { TagChipList } from "./TagChip";
 
 /** Tags shown on a timeline row before the rest fold into "+N". */
 const ROW_TAG_LIMIT = 4;
-/** Files shown on a timeline row before the rest fold into "N more files". */
+/** Recordings and files shown on a timeline row before the rest fold into "N more". */
+const ROW_AUDIO_LIMIT = 2;
 const ROW_FILE_LIMIT = 3;
 /** Six preview lines never need more text, and a very long text slows down scrolling. */
 const PREVIEW_LENGTH = 2000;
@@ -101,7 +102,6 @@ function EntryRowBase({ entry, animate, activeTagId }: EntryRowProps) {
   const hasImages = images.length > 0;
   const hasAudio = audios.length > 0;
   const hasAttachments = attachments.length > 0;
-  const hiddenFiles = Math.max(0, attachments.length - ROW_FILE_LIMIT);
   const hasText = Boolean(bodyText);
   const rowTags = activeTagId ? entry.tags.filter((tag) => tag.id !== activeTagId) : entry.tags;
   const locationName = entry.location ? locationPlaceTitle(entry.location) : undefined;
@@ -260,9 +260,14 @@ function EntryRowBase({ entry, animate, activeTagId }: EntryRowProps) {
                 : undefined,
             ]}
           >
-            {audios.map((uri) => (
+            {audios.slice(0, ROW_AUDIO_LIMIT).map((uri) => (
               <AudioPlayer key={uri} uri={uri} />
             ))}
+            <MoreLink
+              count={audios.length - ROW_AUDIO_LIMIT}
+              noun="recording"
+              onPress={handleView}
+            />
           </View>
         ) : null}
 
@@ -280,13 +285,11 @@ function EntryRowBase({ entry, animate, activeTagId }: EntryRowProps) {
             {attachments.slice(0, ROW_FILE_LIMIT).map((attachment) => (
               <AttachmentChip key={attachment.uri} attachment={attachment} />
             ))}
-            {hiddenFiles > 0 ? (
-              <Pressable onPress={handleView} hitSlop={space.xs} accessibilityRole="button">
-                <ThemedText weight="medium" style={[styles.moreLink, { color: colors.accent }]}>
-                  {hiddenFiles === 1 ? "1 more file" : `${hiddenFiles} more files`}
-                </ThemedText>
-              </Pressable>
-            ) : null}
+            <MoreLink
+              count={attachments.length - ROW_FILE_LIMIT}
+              noun="file"
+              onPress={handleView}
+            />
           </View>
         ) : null}
       </Animated.View>
@@ -313,6 +316,20 @@ function EntryRowBase({ entry, animate, activeTagId }: EntryRowProps) {
 }
 
 export const EntryRow = memo(EntryRowBase);
+
+/** Opens the entry to show the items that its timeline row leaves out. */
+function MoreLink({ count, noun, onPress }: { count: number; noun: string; onPress: () => void }) {
+  const { colors } = useTheme().theme;
+  if (count <= 0) return null;
+
+  return (
+    <Pressable onPress={onPress} hitSlop={space.xs} accessibilityRole="button">
+      <ThemedText weight="medium" style={[styles.moreLink, { color: colors.accent }]}>
+        {`${count} more ${noun}${count === 1 ? "" : "s"}`}
+      </ThemedText>
+    </Pressable>
+  );
+}
 
 const styles = StyleSheet.create({
   headerRow: {
