@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Alert } from "react-native";
 import { analytics } from "@/config/analytics";
 import { openPaywall } from "@/services/purchases/plusActions";
@@ -37,8 +37,14 @@ export function useVoiceTranscription({
   const [transcribing, setTranscribing] = useState<{ uri: string; progress: number } | null>(null);
   // State updates land after a render, so a second fast tap is stopped by the ref instead.
   const busyRef = useRef(false);
-  // Changes when the edit is left, so the words of an older request are dropped.
+  // Changes when the words of an older request are no longer wanted, so they are dropped.
   const requestRef = useRef(0);
+  useEffect(
+    () => () => {
+      requestRef.current += 1;
+    },
+    []
+  );
 
   const transcribe = async (uri: string) => {
     if (busyRef.current) return;

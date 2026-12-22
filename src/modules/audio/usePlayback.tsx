@@ -131,6 +131,9 @@ export function usePlayback(uri: string) {
     }
   }, [status.didJustFinish, uri, player, coordinator.stopTrack]);
 
+  // The player is already released here, so the coordinator must forget it without a call to it.
+  useEffect(() => () => coordinator.stopTrack(uri, player), [uri, player, coordinator.stopTrack]);
+
   const totalMs = Math.round((status.duration || 0) * 1000);
   // While a finger drags, and until the player reaches the new position, this position is shown.
   const [scrubRatio, setScrubRatio] = useState<number | null>(null);
