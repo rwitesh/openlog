@@ -125,6 +125,8 @@ export function usePlayback(uri: string) {
   // Reset active track state when playback reaches the end
   useEffect(() => {
     if (status.didJustFinish) {
+      // A finished player still wants to play, so a later seek would start it again.
+      player.pause();
       coordinator.stopTrack(uri, player);
     }
   }, [status.didJustFinish, uri, player, coordinator.stopTrack]);
@@ -152,7 +154,8 @@ export function usePlayback(uri: string) {
   };
 
   const seekTo = async (ratio: number) => {
-    if (!status.isLoaded || totalMs <= 0) return;
+    // A player that is buffering cannot seek, so a drag that ends now must not stay on screen.
+    if (!status.isLoaded || totalMs <= 0) return cancelScrub();
     scrubTo(ratio);
     const seek = seekCount.current;
     try {
@@ -194,6 +197,5 @@ export function usePlayback(uri: string) {
     cancelScrub,
     seekTo,
     timeLabel,
-    activeUri: coordinator.activeUri,
   };
 }

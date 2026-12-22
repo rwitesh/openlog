@@ -85,7 +85,8 @@ const Bars = memo(function Bars({
 });
 
 const styles = StyleSheet.create({
-  wrap: { overflow: "hidden" },
+  // Time runs left to right in every language, as the seek position does.
+  wrap: { overflow: "hidden", direction: "ltr" },
   played: { position: "absolute", left: 0, top: 0, bottom: 0, overflow: "hidden" },
   // Bars span the full width so that a seek tap lands on the bar under the finger.
   bars: {
