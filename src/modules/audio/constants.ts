@@ -6,8 +6,8 @@ export const RECORDING_POLL_MS = 100;
 /** Polling interval for playback progress updates (ms). */
 export const PLAYBACK_POLL_MS = 100;
 
-/** Bars in timeline playback waveform. */
-export const WAVEFORM_BAR_COUNT = 24;
+/** Loudness levels measured per recording, and the bars in its waveform. */
+export const WAVEFORM_BAR_COUNT = 48;
 
 /** Bars shown while recording (fewer = less visual noise). */
 export const LIVE_WAVEFORM_BAR_COUNT = 18;

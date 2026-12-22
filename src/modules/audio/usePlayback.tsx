@@ -125,14 +125,47 @@ export function usePlayback(uri: string) {
   // Reset active track state when playback reaches the end
   useEffect(() => {
     if (status.didJustFinish) {
+      // A finished player still wants to play, so a later seek would start it again.
+      player.pause();
       coordinator.stopTrack(uri, player);
     }
   }, [status.didJustFinish, uri, player, coordinator.stopTrack]);
 
   const totalMs = Math.round((status.duration || 0) * 1000);
-  const currentMs = Math.round((status.currentTime || 0) * 1000);
+  // While a finger drags, and until the player reaches the new position, this position is shown.
+  const [scrubRatio, setScrubRatio] = useState<number | null>(null);
+  const seekCount = useRef(0);
+  const currentMs =
+    scrubRatio === null
+      ? Math.round((status.currentTime || 0) * 1000)
+      : Math.round(scrubRatio * totalMs);
   const progress = totalMs > 0 ? clampRatio(currentMs / totalMs) : 0;
   const isPlaying = status.playing;
+
+  const scrubTo = (ratio: number) => {
+    if (!status.isLoaded || totalMs <= 0) return;
+    seekCount.current += 1;
+    setScrubRatio(clampRatio(ratio));
+  };
+
+  const cancelScrub = () => {
+    seekCount.current += 1;
+    setScrubRatio(null);
+  };
+
+  const seekTo = async (ratio: number) => {
+    // A player that is buffering cannot seek, so a drag that ends now must not stay on screen.
+    if (!status.isLoaded || totalMs <= 0) return cancelScrub();
+    scrubTo(ratio);
+    const seek = seekCount.current;
+    try {
+      await player.seekTo(clampRatio(ratio) * (totalMs / 1000));
+    } catch {
+      // The player was released while it was seeking.
+    }
+    // A newer drag or tap owns the shown position now.
+    if (seek === seekCount.current) setScrubRatio(null);
+  };
 
   const toggle = () => {
     if (!status.isLoaded) return;
@@ -156,13 +189,13 @@ export function usePlayback(uri: string) {
       : formatDurationMs(totalMs);
 
   return {
-    player,
-    status,
     totalMs,
     progress,
     isPlaying,
     toggle,
+    scrubTo,
+    cancelScrub,
+    seekTo,
     timeLabel,
-    activeUri: coordinator.activeUri,
   };
 }

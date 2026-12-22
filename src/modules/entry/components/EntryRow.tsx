@@ -12,6 +12,7 @@ import {
   type TextLayoutEventData,
   View,
 } from "react-native";
+import { VoiceNotePlayer } from "@/modules/audio";
 import type { RootStackParamList } from "@/navigation/types";
 import { locationPlaceTitle } from "@/services/location/location";
 import { MissingMediaError } from "@/services/media";
@@ -22,7 +23,6 @@ import { reportError } from "@/shared/utils/devLog";
 import { press, radius, space, typography, useEntryPreferences, useTheme } from "@/theme";
 import { useEntries } from "../store/EntryStore";
 import { AttachmentChip } from "./AttachmentChip";
-import { AudioPlayer } from "./AudioPlayer";
 import { EntryDetailsModal } from "./EntryDetailsModal";
 import { EntryMenuButton } from "./EntryMenuButton";
 import { ImageViewerModal } from "./ImageViewerModal";
@@ -275,7 +275,7 @@ function EntryRowBase({ entry, animate, activeTagId }: EntryRowProps) {
             ]}
           >
             {audios.slice(0, ROW_AUDIO_LIMIT).map((uri) => (
-              <AudioPlayer key={uri} uri={uri} />
+              <VoiceNotePlayer key={uri} uri={uri} />
             ))}
             <MoreLink
               count={audios.length - ROW_AUDIO_LIMIT}

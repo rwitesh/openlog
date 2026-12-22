@@ -1,4 +1,4 @@
-export * from "./constants";
 export * from "./usePlayback";
 export * from "./useRecording";
-export * from "./waveform";
+export * from "./VoiceNotePlayer";
+export * from "./Waveform";

@@ -2,7 +2,7 @@ import * as ImagePicker from "expo-image-picker";
 import { useCallback, useEffect, useState } from "react";
 
 import { analytics } from "@/config/analytics";
-import { useRecording } from "@/services/audio";
+import { useRecording } from "@/modules/audio";
 import type { DraftSnapshot } from "@/services/drafts/snapshot";
 import { downscaleImage, pickDocuments } from "@/services/media";
 import type { Attachment, Entry } from "@/shared/types";

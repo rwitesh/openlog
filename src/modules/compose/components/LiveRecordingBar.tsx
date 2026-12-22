@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { Animated, StyleSheet, View } from "react-native";
-import { AudioWaveform } from "@/shared/components/AudioWaveform";
+import { Waveform } from "@/modules/audio";
 import { ThemedText } from "@/shared/components/ThemedText";
 import { formatDurationMs } from "@/shared/utils/duration";
 import { radius, space, typography, useTheme } from "@/theme";
@@ -44,7 +44,9 @@ export function LiveRecordingBar({ status }: { status: RecordingBarStatus }) {
               <ThemedText style={[typography.caption, styles.timer, { color: colors.text }]}>
                 {formatDurationMs(status.durationMs)}
               </ThemedText>
-              <AudioWaveform levels={status.levels} variant="live" height={24} />
+              <View style={styles.waveform}>
+                <Waveform levels={status.levels} variant="live" height={24} />
+              </View>
             </>
           )}
         </>
@@ -115,6 +117,7 @@ function WritingDots({ color }: { color: string }) {
 }
 
 const styles = StyleSheet.create({
+  waveform: { flex: 1, minWidth: 0 },
   wrap: {
     flexDirection: "row",
     alignItems: "center",

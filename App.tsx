@@ -8,6 +8,7 @@ import { StyleSheet, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { analytics } from "@/config/analytics";
 import { posthog } from "@/config/posthog";
+import { AudioProvider } from "@/modules/audio";
 import { AppLockGate } from "@/modules/auth";
 import { sweepUnreferencedMedia } from "@/modules/entry";
 import { ProfileProvider } from "@/modules/profile";
@@ -31,7 +32,6 @@ import {
 import { Tag } from "@/screens/tag";
 import { Timeline } from "@/screens/timeline";
 import { Welcome } from "@/screens/welcome";
-import { AudioProvider } from "@/services/audio";
 import { configurePurchases } from "@/services/purchases/purchases";
 import { Layout, ThemedText } from "@/shared/components";
 import { useAppBootstrap } from "@/shared/hooks";

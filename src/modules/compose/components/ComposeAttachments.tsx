@@ -2,16 +2,11 @@ import Feather from "@expo/vector-icons/Feather";
 import { Image } from "expo-image";
 import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
-import {
-  AttachmentChip,
-  AudioPlayer,
-  ImageViewerModal,
-  PhotoStrip,
-  ScrollTrackRow,
-} from "@/modules/entry";
+import { VoiceNotePlayer } from "@/modules/audio";
+import { AttachmentChip, ImageViewerModal, PhotoStrip, ScrollTrackRow } from "@/modules/entry";
 import type { Attachment } from "@/shared/types";
 import { metrics, press, radius, space, useTheme } from "@/theme";
-import { AudioDraftPreview } from "./AudioDraftPreview";
+import { VoiceNoteActions } from "./VoiceNoteActions";
 
 const PREVIEW_SIZE = 80;
 const DETAIL_PHOTO_WIDTH = 280;
@@ -115,20 +110,29 @@ export function ComposeAttachments({
 
         {hasAudio ? (
           <View style={styles.audioList}>
-            {audioUris.map((uri, index) =>
-              readOnly ? (
-                <AudioPlayer key={uri} uri={uri} />
-              ) : (
-                <AudioDraftPreview
+            {audioUris.map((uri, index) => {
+              if (readOnly) return <VoiceNotePlayer key={uri} uri={uri} />;
+              const progress = transcribing?.uri === uri ? transcribing.progress : undefined;
+              return (
+                <VoiceNotePlayer
                   key={uri}
                   uri={uri}
-                  onRemove={onRemoveAudio ? () => onRemoveAudio(index) : undefined}
-                  onTranscribe={onTranscribeAudio ? () => onTranscribeAudio(uri) : undefined}
-                  transcribeLocked={transcribeLocked}
-                  transcribeProgress={transcribing?.uri === uri ? transcribing.progress : undefined}
+                  caption={
+                    progress === undefined
+                      ? undefined
+                      : `Transcribing ${Math.round(progress * 100)}%`
+                  }
+                  actions={
+                    <VoiceNoteActions
+                      onRemove={onRemoveAudio ? () => onRemoveAudio(index) : undefined}
+                      onTranscribe={onTranscribeAudio ? () => onTranscribeAudio(uri) : undefined}
+                      transcribeLocked={transcribeLocked}
+                      transcribing={progress !== undefined}
+                    />
+                  }
                 />
-              )
-            )}
+              );
+            })}
           </View>
         ) : null}
 
