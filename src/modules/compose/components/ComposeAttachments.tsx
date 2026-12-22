@@ -14,7 +14,6 @@ import { metrics, press, radius, space, useTheme } from "@/theme";
 import { AudioDraftPreview } from "./AudioDraftPreview";
 
 const PREVIEW_SIZE = 80;
-/** Large enough to read as the entry's content, and narrow enough that the next photo shows. */
 const DETAIL_PHOTO_WIDTH = 280;
 
 interface AttachmentsProps {
@@ -89,25 +88,27 @@ export function ComposeAttachments({
               />
             )
           ) : (
-            <ScrollTrackRow edgeInset={space.xxl}>
-              {imageUris.map((uri, index) => (
-                <View key={uri} style={styles.previewRow}>
-                  <Image source={{ uri }} style={styles.preview} contentFit="cover" />
-                  <Pressable
-                    onPress={() => onRemoveImage(index)}
-                    hitSlop={space.md}
-                    style={({ pressed }) => [
-                      styles.removeBadge,
-                      { backgroundColor: colors.surface },
-                      pressed && press,
-                    ]}
-                    accessibilityLabel={`Remove image ${index + 1} of ${imageUris.length}`}
-                    accessibilityRole="button"
-                  >
-                    <Feather name="x" size={metrics.iconXs} color={colors.textSecondary} />
-                  </Pressable>
-                </View>
-              ))}
+            <ScrollTrackRow count={imageUris.length} itemWidth={PREVIEW_SIZE} edgeInset={space.xxl}>
+              {(width) =>
+                imageUris.map((uri, index) => (
+                  <View key={uri} style={{ width }}>
+                    <Image source={{ uri }} style={styles.preview} contentFit="cover" />
+                    <Pressable
+                      onPress={() => onRemoveImage(index)}
+                      hitSlop={space.md}
+                      style={({ pressed }) => [
+                        styles.removeBadge,
+                        { backgroundColor: colors.surface },
+                        pressed && press,
+                      ]}
+                      accessibilityLabel={`Remove image ${index + 1} of ${imageUris.length}`}
+                      accessibilityRole="button"
+                    >
+                      <Feather name="x" size={metrics.iconXs} color={colors.textSecondary} />
+                    </Pressable>
+                  </View>
+                ))
+              }
             </ScrollTrackRow>
           )
         ) : null}
@@ -168,12 +169,9 @@ const styles = StyleSheet.create({
     paddingBottom: space.xl,
     gap: space.md,
   },
-  previewRow: {
-    position: "relative",
-  },
   preview: {
-    width: PREVIEW_SIZE,
-    height: PREVIEW_SIZE,
+    width: "100%",
+    aspectRatio: 1,
     borderRadius: radius.md,
   },
   removeBadge: {

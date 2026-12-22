@@ -75,6 +75,7 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     gap: 3,
     minWidth: 0,
+    overflow: "hidden",
   },
   bar: {
     flex: 1,

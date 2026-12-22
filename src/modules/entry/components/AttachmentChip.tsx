@@ -52,6 +52,8 @@ interface AttachmentChipProps {
 export function AttachmentChip({ attachment, onRemove }: AttachmentChipProps) {
   const { colors } = useTheme().theme;
   const size = formatAttachmentSize(attachment.size);
+  // Kept apart from the name, so a long name never hides the file type.
+  const extension = attachment.name.match(/.(\.[a-z0-9]{1,8})$/i)?.[1] ?? "";
 
   return (
     <View style={[styles.chip, { backgroundColor: colors.surface, borderColor: colors.separator }]}>
@@ -66,14 +68,18 @@ export function AttachmentChip({ attachment, onRemove }: AttachmentChipProps) {
           size={metrics.iconSm}
           color={colors.textTertiary}
         />
-        <ThemedText
-          weight="medium"
-          numberOfLines={1}
-          ellipsizeMode="middle"
-          style={[styles.name, { color: colors.textSecondary }]}
-        >
-          {attachment.name}
-        </ThemedText>
+        <View style={styles.nameRow}>
+          <ThemedText
+            weight="medium"
+            numberOfLines={1}
+            style={[styles.name, styles.stem, { color: colors.textSecondary }]}
+          >
+            {attachment.name.slice(0, attachment.name.length - extension.length)}
+          </ThemedText>
+          <ThemedText weight="medium" style={[styles.name, { color: colors.textSecondary }]}>
+            {extension}
+          </ThemedText>
+        </View>
         {size ? (
           <ThemedText style={[styles.size, { color: colors.textSecondary }]}>{size}</ThemedText>
         ) : null}
@@ -106,8 +112,14 @@ const styles = StyleSheet.create({
     minHeight: metrics.btnLg,
     paddingHorizontal: space.sm + 2,
   },
-  name: {
+  nameRow: {
     flexShrink: 1,
+    flexDirection: "row",
+  },
+  stem: {
+    flexShrink: 1,
+  },
+  name: {
     fontSize: 13,
     lineHeight: 18,
   },
