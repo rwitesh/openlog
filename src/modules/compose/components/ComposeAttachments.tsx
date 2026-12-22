@@ -2,12 +2,14 @@ import Feather from "@expo/vector-icons/Feather";
 import { Image } from "expo-image";
 import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
-import { AttachmentChip, ImageViewerModal } from "@/modules/entry";
+import { AttachmentChip, ImageViewerModal, PhotoStrip } from "@/modules/entry";
 import type { Attachment } from "@/shared/types";
 import { metrics, press, radius, space, useTheme } from "@/theme";
 import { AudioDraftPreview } from "./AudioDraftPreview";
 
 const PREVIEW_SIZE = 80;
+/** Large enough to read as the entry's content, and narrow enough that the next photo shows. */
+const DETAIL_PHOTO_WIDTH = 280;
 
 interface AttachmentsProps {
   imageUris: string[];
@@ -72,32 +74,12 @@ export function ComposeAttachments({
                 />
               </Pressable>
             ) : (
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                style={styles.detailImageStrip}
-                contentContainerStyle={styles.detailImageRow}
-                keyboardShouldPersistTaps="handled"
-              >
-                {imageUris.map((uri, index) => (
-                  <Pressable
-                    key={uri}
-                    onPress={() => openImage(index)}
-                    style={({ pressed }) => [
-                      styles.detailThumbnailWrap,
-                      { borderColor: colors.separator },
-                      pressed && press,
-                    ]}
-                  >
-                    <Image
-                      source={{ uri }}
-                      style={[styles.detailThumbnail, { backgroundColor: colors.surfaceMuted }]}
-                      contentFit="cover"
-                      accessibilityLabel={`Image ${index + 1} of ${imageUris.length}`}
-                    />
-                  </Pressable>
-                ))}
-              </ScrollView>
+              <PhotoStrip
+                images={imageUris}
+                onOpen={openImage}
+                photoWidth={DETAIL_PHOTO_WIDTH}
+                edgeInset={space.xxl}
+              />
             )
           ) : (
             <ScrollView
@@ -212,23 +194,6 @@ const styles = StyleSheet.create({
   singleImage: {
     width: "100%",
     aspectRatio: 16 / 10,
-    borderRadius: radius.md,
-  },
-  detailImageStrip: {
-    width: "100%",
-  },
-  detailImageRow: {
-    gap: space.sm,
-    alignItems: "center",
-  },
-  detailThumbnailWrap: {
-    borderRadius: radius.md,
-    overflow: "hidden",
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  detailThumbnail: {
-    width: 220,
-    aspectRatio: 4 / 3,
     borderRadius: radius.md,
   },
   audioList: {

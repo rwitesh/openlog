@@ -43,25 +43,32 @@ export function ComposeEditor({
       keyboardShouldPersistTaps="handled"
       showsVerticalScrollIndicator
     >
-      <TextInput
-        key={readOnly ? "read" : "edit"}
-        ref={inputRef}
-        value={value}
-        onChangeText={onChangeText}
-        onSelectionChange={
-          onSelectionChange ? (e) => onSelectionChange(e.nativeEvent.selection) : undefined
-        }
-        placeholder={readOnly ? undefined : "Write something…"}
-        placeholderTextColor={colors.textSecondary}
-        multiline
-        scrollEnabled={false}
-        maxLength={readOnly ? undefined : MAX_ENTRY_LENGTH}
-        editable={!readOnly}
-        autoFocus={!readOnly}
-        blurOnSubmit={false}
-        textAlignVertical="top"
-        style={[styles.input, editorStyle, { color: colors.text }]}
-      />
+      {readOnly && !value.trim() ? null : (
+        <TextInput
+          key={readOnly ? "read" : "edit"}
+          ref={inputRef}
+          value={value}
+          onChangeText={onChangeText}
+          onSelectionChange={
+            onSelectionChange ? (e) => onSelectionChange(e.nativeEvent.selection) : undefined
+          }
+          placeholder={readOnly ? undefined : "Write something…"}
+          placeholderTextColor={colors.textSecondary}
+          multiline
+          scrollEnabled={false}
+          maxLength={readOnly ? undefined : MAX_ENTRY_LENGTH}
+          editable={!readOnly}
+          autoFocus={!readOnly}
+          blurOnSubmit={false}
+          textAlignVertical="top"
+          style={[
+            styles.input,
+            !readOnly && styles.inputEditable,
+            editorStyle,
+            { color: colors.text },
+          ]}
+        />
+      )}
       {children}
     </ScrollView>
   );
@@ -75,8 +82,10 @@ const styles = StyleSheet.create({
   scrollContent: {
     flexGrow: 1,
   },
-  input: {
+  inputEditable: {
     minHeight: 80,
+  },
+  input: {
     paddingTop: space.sm,
     paddingHorizontal: space.xxl,
   },

@@ -297,41 +297,43 @@ function ComposeContent({ navigation, route, existing, restored }: ComposeConten
         readOnly={isReadOnly}
       />
 
-      <View style={styles.tags}>
-        {draft.tags.map((tag) => (
-          <TagChip
-            key={tag.id}
-            tag={tag}
-            onPress={isReadOnly ? () => openTag(tag.id) : undefined}
-            onRemove={
-              isReadOnly
-                ? undefined
-                : () => draft.setTags((tags) => tags.filter((item) => item.id !== tag.id))
-            }
-          />
-        ))}
-        {!isReadOnly ? (
-          <Pressable
-            onPress={() => setTagsOpen(true)}
-            hitSlop={space.xs}
-            style={({ pressed }) => [
-              styles.addTag,
-              { borderColor: colors.separator },
-              pressed && press,
-            ]}
-            accessibilityLabel="Add tags"
-            accessibilityRole="button"
-          >
-            <Feather name="tag" size={metrics.iconXs} color={colors.textSecondary} />
-            <ThemedText
-              weight="medium"
-              style={[styles.addTagText, { color: colors.textSecondary }]}
+      {!isReadOnly || draft.tags.length > 0 ? (
+        <View style={styles.tags}>
+          {draft.tags.map((tag) => (
+            <TagChip
+              key={tag.id}
+              tag={tag}
+              onPress={isReadOnly ? () => openTag(tag.id) : undefined}
+              onRemove={
+                isReadOnly
+                  ? undefined
+                  : () => draft.setTags((tags) => tags.filter((item) => item.id !== tag.id))
+              }
+            />
+          ))}
+          {!isReadOnly ? (
+            <Pressable
+              onPress={() => setTagsOpen(true)}
+              hitSlop={space.xs}
+              style={({ pressed }) => [
+                styles.addTag,
+                { borderColor: colors.separator },
+                pressed && press,
+              ]}
+              accessibilityLabel="Add tags"
+              accessibilityRole="button"
             >
-              Tags
-            </ThemedText>
-          </Pressable>
-        ) : null}
-      </View>
+              <Feather name="tag" size={metrics.iconXs} color={colors.textSecondary} />
+              <ThemedText
+                weight="medium"
+                style={[styles.addTagText, { color: colors.textSecondary }]}
+              >
+                Tags
+              </ThemedText>
+            </Pressable>
+          ) : null}
+        </View>
+      ) : null}
 
       <Layout.Screen.Body>
         <Layout.Screen.Main>

@@ -5,6 +5,7 @@ export * from "./components/EntryMenuButton";
 export * from "./components/EntryRow";
 export * from "./components/ImageViewerModal";
 export * from "./components/LocationDetail";
+export * from "./components/PhotoStrip";
 export * from "./components/TagChip";
 export * from "./components/TagEditor";
 export * from "./store/EntryStore";
