@@ -1,7 +1,7 @@
 import Feather from "@expo/vector-icons/Feather";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useEffect, useRef, useState } from "react";
-import { Alert, Pressable, StyleSheet, type TextInput, View } from "react-native";
+import { Alert, Pressable, ScrollView, StyleSheet, type TextInput, View } from "react-native";
 import { analytics } from "@/config/analytics";
 import {
   ComposeAttachments,
@@ -194,6 +194,23 @@ function ComposeContent({ navigation, route, existing, restored }: ComposeConten
     }
   }, [isReadOnly]);
 
+  const discardChanges = () => {
+    draft.reset();
+    media.reset(existing);
+    leaveEdit();
+  };
+
+  const handleCancel = () => {
+    if (!draft.hasChanges() && !media.isRecording && dictation.phase === "idle") {
+      discardChanges();
+      return;
+    }
+    Alert.alert("Discard changes?", "The entry stays as you last saved it.", [
+      { text: "Keep editing", style: "cancel" },
+      { text: "Discard", style: "destructive", onPress: discardChanges },
+    ]);
+  };
+
   const title = isReadOnly ? "Entry" : existing ? "Edit entry" : "New entry";
 
   // Opened from this tag's timeline: returning shows it again without stacking a copy.
@@ -231,11 +248,7 @@ function ComposeContent({ navigation, route, existing, restored }: ComposeConten
     </View>
   ) : existing ? (
     <Pressable
-      onPress={() => {
-        draft.reset();
-        media.reset(existing);
-        leaveEdit();
-      }}
+      onPress={handleCancel}
       hitSlop={space.md}
       style={({ pressed }) => pressed && press}
       accessibilityRole="button"
@@ -297,41 +310,43 @@ function ComposeContent({ navigation, route, existing, restored }: ComposeConten
         readOnly={isReadOnly}
       />
 
-      <View style={styles.tags}>
-        {draft.tags.map((tag) => (
-          <TagChip
-            key={tag.id}
-            tag={tag}
-            onPress={isReadOnly ? () => openTag(tag.id) : undefined}
-            onRemove={
-              isReadOnly
-                ? undefined
-                : () => draft.setTags((tags) => tags.filter((item) => item.id !== tag.id))
-            }
-          />
-        ))}
-        {!isReadOnly ? (
-          <Pressable
-            onPress={() => setTagsOpen(true)}
-            hitSlop={space.xs}
-            style={({ pressed }) => [
-              styles.addTag,
-              { borderColor: colors.separator },
-              pressed && press,
-            ]}
-            accessibilityLabel="Add tags"
-            accessibilityRole="button"
-          >
-            <Feather name="tag" size={metrics.iconXs} color={colors.textSecondary} />
-            <ThemedText
-              weight="medium"
-              style={[styles.addTagText, { color: colors.textSecondary }]}
+      {!isReadOnly || draft.tags.length > 0 ? (
+        <View style={styles.tags}>
+          {draft.tags.map((tag) => (
+            <TagChip
+              key={tag.id}
+              tag={tag}
+              onPress={isReadOnly ? () => openTag(tag.id) : undefined}
+              onRemove={
+                isReadOnly
+                  ? undefined
+                  : () => draft.setTags((tags) => tags.filter((item) => item.id !== tag.id))
+              }
+            />
+          ))}
+          {!isReadOnly ? (
+            <Pressable
+              onPress={() => setTagsOpen(true)}
+              hitSlop={space.xs}
+              style={({ pressed }) => [
+                styles.addTag,
+                { borderColor: colors.separator },
+                pressed && press,
+              ]}
+              accessibilityLabel="Add tags"
+              accessibilityRole="button"
             >
-              Tags
-            </ThemedText>
-          </Pressable>
-        ) : null}
-      </View>
+              <Feather name="tag" size={metrics.iconXs} color={colors.textSecondary} />
+              <ThemedText
+                weight="medium"
+                style={[styles.addTagText, { color: colors.textSecondary }]}
+              >
+                Tags
+              </ThemedText>
+            </Pressable>
+          ) : null}
+        </View>
+      ) : null}
 
       <Layout.Screen.Body>
         <Layout.Screen.Main>
@@ -359,19 +374,25 @@ function ComposeContent({ navigation, route, existing, restored }: ComposeConten
         </Layout.Screen.Main>
 
         {!isReadOnly ? (
-          <Layout.Screen.Footer>
-            <ComposeAttachments
-              imageUris={media.images}
-              onRemoveImage={media.removeImage}
-              audioUris={media.audios}
-              onRemoveAudio={media.removeAudio}
-              onTranscribeAudio={voice.transcribe}
-              transcribeLocked={plusStatus !== "active"}
-              transcribing={voice.transcribing}
-              attachments={media.attachments}
-              onRemoveAttachment={media.removeAttachment}
-              readOnly={false}
-            />
+          <Layout.Screen.Footer style={styles.footer}>
+            <ScrollView
+              style={styles.draftContent}
+              keyboardShouldPersistTaps="handled"
+              persistentScrollbar
+            >
+              <ComposeAttachments
+                imageUris={media.images}
+                onRemoveImage={media.removeImage}
+                audioUris={media.audios}
+                onRemoveAudio={media.removeAudio}
+                onTranscribeAudio={voice.transcribe}
+                transcribeLocked={plusStatus !== "active"}
+                transcribing={voice.transcribing}
+                attachments={media.attachments}
+                onRemoveAttachment={media.removeAttachment}
+                readOnly={false}
+              />
+            </ScrollView>
             <ComposeFooterBar
               imageCount={media.images.length}
               attachmentCount={media.attachments.length}
@@ -451,6 +472,13 @@ function ComposeContent({ navigation, route, existing, restored }: ComposeConten
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
+  },
+  // Without this limit, many attachments push the text and Save off the screen.
+  footer: {
+    maxHeight: "60%",
+  },
+  draftContent: {
+    flexGrow: 0,
   },
   headerActions: {
     flexDirection: "row",

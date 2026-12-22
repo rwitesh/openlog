@@ -155,13 +155,16 @@ const styles = StyleSheet.create({
     letterSpacing: 0.8,
     includeFontPadding: false,
   },
+  // On a narrow screen the buttons shrink so that all of them stay visible.
   actions: {
+    flexShrink: 1,
     flexDirection: "row",
     alignItems: "center",
     gap: space.xs + 2,
     height: metrics.btnLg,
   },
   iconBtn: {
+    flexShrink: 1,
     width: metrics.btnLg,
     height: metrics.btnLg,
     borderRadius: metrics.btnLg / 2,

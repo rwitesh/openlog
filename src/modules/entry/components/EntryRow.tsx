@@ -8,11 +8,9 @@ import {
   Animated,
   type NativeSyntheticEvent,
   Pressable,
-  type StyleProp,
   StyleSheet,
   type TextLayoutEventData,
   View,
-  type ViewStyle,
 } from "react-native";
 import type { RootStackParamList } from "@/navigation/types";
 import { locationPlaceTitle } from "@/services/location/location";
@@ -28,10 +26,14 @@ import { AudioPlayer } from "./AudioPlayer";
 import { EntryDetailsModal } from "./EntryDetailsModal";
 import { EntryMenuButton } from "./EntryMenuButton";
 import { ImageViewerModal } from "./ImageViewerModal";
+import { PhotoStrip } from "./PhotoStrip";
 import { TagChipList } from "./TagChip";
 
 /** Tags shown on a timeline row before the rest fold into "+N". */
 const ROW_TAG_LIMIT = 4;
+/** Recordings and files shown on a timeline row before the rest fold into "N more". */
+const ROW_AUDIO_LIMIT = 2;
+const ROW_FILE_LIMIT = 3;
 /** Six preview lines never need more text, and a very long text slows down scrolling. */
 const PREVIEW_LENGTH = 2000;
 
@@ -155,7 +157,12 @@ function EntryRowBase({ entry, animate, activeTagId }: EntryRowProps) {
     <>
       <Animated.View style={{ opacity, transform: [{ translateY }] }}>
         <View style={[styles.headerRow, isCompact && styles.headerRowCompact]}>
-          <Pressable onPress={handleView} style={styles.meta} hitSlop={space.xs}>
+          <Pressable
+            onPress={handleView}
+            style={({ pressed }) => [styles.meta, pressed && press]}
+            hitSlop={space.xs}
+            accessibilityRole="button"
+          >
             {showTime ? (
               <ThemedText
                 weight="medium"
@@ -183,7 +190,12 @@ function EntryRowBase({ entry, animate, activeTagId }: EntryRowProps) {
         </View>
 
         {hasText ? (
-          <Pressable onPress={handleView} hitSlop={space.xs}>
+          <Pressable
+            onPress={handleView}
+            hitSlop={space.xs}
+            style={({ pressed }) => pressed && press}
+            accessibilityRole="button"
+          >
             <ThemedText
               numberOfLines={6}
               ellipsizeMode="tail"
@@ -193,7 +205,10 @@ function EntryRowBase({ entry, animate, activeTagId }: EntryRowProps) {
               {previewText}
             </ThemedText>
             {isTruncated ? (
-              <ThemedText weight="medium" style={[styles.readMore, { color: colors.accent }]}>
+              <ThemedText
+                weight="medium"
+                style={[styles.moreLink, { color: colors.textSecondary }]}
+              >
                 Read more
               </ThemedText>
             ) : null}
@@ -222,6 +237,7 @@ function EntryRowBase({ entry, animate, activeTagId }: EntryRowProps) {
                   : undefined,
                 pressed && press,
               ]}
+              accessibilityRole="button"
             >
               <Image
                 source={{ uri: images[0] }}
@@ -235,7 +251,6 @@ function EntryRowBase({ entry, animate, activeTagId }: EntryRowProps) {
           ) : (
             <PhotoStrip
               images={images}
-              entryId={entry.id}
               onOpen={openImage}
               style={
                 hasText
@@ -259,9 +274,14 @@ function EntryRowBase({ entry, animate, activeTagId }: EntryRowProps) {
                 : undefined,
             ]}
           >
-            {audios.map((uri) => (
+            {audios.slice(0, ROW_AUDIO_LIMIT).map((uri) => (
               <AudioPlayer key={uri} uri={uri} />
             ))}
+            <MoreLink
+              count={audios.length - ROW_AUDIO_LIMIT}
+              noun="recording"
+              onPress={handleView}
+            />
           </View>
         ) : null}
 
@@ -276,9 +296,14 @@ function EntryRowBase({ entry, animate, activeTagId }: EntryRowProps) {
                 : undefined,
             ]}
           >
-            {attachments.map((attachment) => (
+            {attachments.slice(0, ROW_FILE_LIMIT).map((attachment) => (
               <AttachmentChip key={attachment.uri} attachment={attachment} />
             ))}
+            <MoreLink
+              count={attachments.length - ROW_FILE_LIMIT}
+              noun="file"
+              onPress={handleView}
+            />
           </View>
         ) : null}
       </Animated.View>
@@ -306,90 +331,22 @@ function EntryRowBase({ entry, animate, activeTagId }: EntryRowProps) {
 
 export const EntryRow = memo(EntryRowBase);
 
-const TRACK_WIDTH = 36;
-
-/** Photos in a row. A short track under them shows that the row scrolls and where it is. */
-function PhotoStrip({
-  images,
-  entryId,
-  onOpen,
-  style,
-}: {
-  images: string[];
-  entryId: string;
-  onOpen: (index: number) => void;
-  style?: StyleProp<ViewStyle>;
-}) {
-  const { theme } = useTheme();
-  const { colors, motion } = theme;
-  const scrollX = useRef(new Animated.Value(0)).current;
-  const [viewWidth, setViewWidth] = useState(0);
-  const [contentWidth, setContentWidth] = useState(0);
-
-  const overflow = contentWidth - viewWidth;
-  const scrolls = viewWidth > 0 && overflow > 1;
-  const thumbWidth = scrolls
-    ? Math.max(10, Math.round((TRACK_WIDTH * viewWidth) / contentWidth))
-    : TRACK_WIDTH;
-  const thumbX = scrollX.interpolate({
-    inputRange: [0, Math.max(overflow, 1)],
-    outputRange: [0, TRACK_WIDTH - thumbWidth],
-    extrapolate: "clamp",
-  });
+/** Opens the entry to show the items that its timeline row leaves out. */
+function MoreLink({ count, noun, onPress }: { count: number; noun: string; onPress: () => void }) {
+  const { colors } = useTheme().theme;
+  if (count <= 0) return null;
 
   return (
-    <View style={style}>
-      <Animated.ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.imageRow}
-        onLayout={(e) => setViewWidth(e.nativeEvent.layout.width)}
-        onContentSizeChange={(width) => setContentWidth(width)}
-        onScroll={Animated.event([{ nativeEvent: { contentOffset: { x: scrollX } } }], {
-          useNativeDriver: true,
-        })}
-        scrollEventThrottle={16}
-      >
-        {images.map((uri, index) => (
-          <Pressable
-            key={uri}
-            onPress={() => onOpen(index)}
-            style={({ pressed }) => [
-              styles.thumbnailWrap,
-              { borderColor: colors.separator },
-              pressed && press,
-            ]}
-          >
-            <Image
-              source={{ uri }}
-              style={[styles.thumbnail, { backgroundColor: colors.surfaceMuted }]}
-              contentFit="cover"
-              transition={motion.normal}
-              recyclingKey={`${entryId}-${index}`}
-              accessibilityLabel={`Image ${index + 1} of ${images.length}`}
-            />
-          </Pressable>
-        ))}
-      </Animated.ScrollView>
-      {scrolls ? (
-        <View
-          style={[styles.stripTrack, { backgroundColor: colors.separator }]}
-          accessibilityElementsHidden
-          importantForAccessibility="no-hide-descendants"
-        >
-          <Animated.View
-            style={[
-              styles.stripThumb,
-              {
-                width: thumbWidth,
-                backgroundColor: colors.textTertiary,
-                transform: [{ translateX: thumbX }],
-              },
-            ]}
-          />
-        </View>
-      ) : null}
-    </View>
+    <Pressable
+      onPress={onPress}
+      hitSlop={space.sm}
+      style={({ pressed }) => pressed && press}
+      accessibilityRole="button"
+    >
+      <ThemedText weight="medium" style={[styles.moreLink, { color: colors.textSecondary }]}>
+        {`${count} more ${noun}${count === 1 ? "" : "s"}`}
+      </ThemedText>
+    </Pressable>
   );
 }
 
@@ -445,7 +402,7 @@ const styles = StyleSheet.create({
     marginTop: space.xs + 2,
   },
   audioList: {
-    gap: space.xs,
+    gap: space.sm,
   },
   attachmentAfterContent: {
     marginTop: space.md,
@@ -467,33 +424,7 @@ const styles = StyleSheet.create({
     aspectRatio: 16 / 10,
     borderRadius: radius.md,
   },
-  imageRow: {
-    flexDirection: "row",
-    gap: space.sm,
-  },
-  thumbnailWrap: {
-    borderRadius: radius.md,
-    overflow: "hidden",
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  thumbnail: {
-    width: 172,
-    aspectRatio: 4 / 3,
-    borderRadius: radius.md,
-  },
-  stripTrack: {
-    alignSelf: "center",
-    width: TRACK_WIDTH,
-    height: 3,
-    borderRadius: 1.5,
-    marginTop: space.sm,
-    overflow: "hidden",
-  },
-  stripThumb: {
-    height: 3,
-    borderRadius: 1.5,
-  },
-  readMore: {
+  moreLink: {
     fontSize: 13,
     lineHeight: 18,
     marginTop: space.xs,

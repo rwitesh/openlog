@@ -1,13 +1,20 @@
 import Feather from "@expo/vector-icons/Feather";
 import { Image } from "expo-image";
 import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
-import { AttachmentChip, ImageViewerModal } from "@/modules/entry";
+import { Pressable, StyleSheet, View } from "react-native";
+import {
+  AttachmentChip,
+  AudioPlayer,
+  ImageViewerModal,
+  PhotoStrip,
+  ScrollTrackRow,
+} from "@/modules/entry";
 import type { Attachment } from "@/shared/types";
 import { metrics, press, radius, space, useTheme } from "@/theme";
 import { AudioDraftPreview } from "./AudioDraftPreview";
 
 const PREVIEW_SIZE = 80;
+const DETAIL_PHOTO_WIDTH = 280;
 
 interface AttachmentsProps {
   imageUris: string[];
@@ -63,6 +70,7 @@ export function ComposeAttachments({
                   { borderColor: colors.separator },
                   pressed && press,
                 ]}
+                accessibilityRole="button"
               >
                 <Image
                   source={{ uri: imageUris[0] }}
@@ -72,72 +80,55 @@ export function ComposeAttachments({
                 />
               </Pressable>
             ) : (
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                style={styles.detailImageStrip}
-                contentContainerStyle={styles.detailImageRow}
-                keyboardShouldPersistTaps="handled"
-              >
-                {imageUris.map((uri, index) => (
-                  <Pressable
-                    key={uri}
-                    onPress={() => openImage(index)}
-                    style={({ pressed }) => [
-                      styles.detailThumbnailWrap,
-                      { borderColor: colors.separator },
-                      pressed && press,
-                    ]}
-                  >
-                    <Image
-                      source={{ uri }}
-                      style={[styles.detailThumbnail, { backgroundColor: colors.surfaceMuted }]}
-                      contentFit="cover"
-                      accessibilityLabel={`Image ${index + 1} of ${imageUris.length}`}
-                    />
-                  </Pressable>
-                ))}
-              </ScrollView>
+              <PhotoStrip
+                images={imageUris}
+                onOpen={openImage}
+                photoWidth={DETAIL_PHOTO_WIDTH}
+                edgeInset={space.xxl}
+              />
             )
           ) : (
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              style={styles.imageStrip}
-              contentContainerStyle={styles.imageRow}
-              keyboardShouldPersistTaps="handled"
-            >
-              {imageUris.map((uri, index) => (
-                <View key={uri} style={styles.previewRow}>
-                  <Image source={{ uri }} style={styles.preview} contentFit="cover" />
-                  <Pressable
-                    onPress={() => onRemoveImage(index)}
-                    hitSlop={space.sm}
-                    style={[styles.removeBadge, { backgroundColor: colors.surface }]}
-                    accessibilityLabel="Remove image"
-                  >
-                    <Feather name="x" size={metrics.iconXs} color={colors.textSecondary} />
-                  </Pressable>
-                </View>
-              ))}
-            </ScrollView>
+            <ScrollTrackRow count={imageUris.length} itemWidth={PREVIEW_SIZE} edgeInset={space.xxl}>
+              {(width) =>
+                imageUris.map((uri, index) => (
+                  <View key={uri} style={{ width }}>
+                    <Image source={{ uri }} style={styles.preview} contentFit="cover" />
+                    <Pressable
+                      onPress={() => onRemoveImage(index)}
+                      hitSlop={space.md}
+                      style={({ pressed }) => [
+                        styles.removeBadge,
+                        { backgroundColor: colors.surface },
+                        pressed && press,
+                      ]}
+                      accessibilityLabel={`Remove image ${index + 1} of ${imageUris.length}`}
+                      accessibilityRole="button"
+                    >
+                      <Feather name="x" size={metrics.iconXs} color={colors.textSecondary} />
+                    </Pressable>
+                  </View>
+                ))
+              }
+            </ScrollTrackRow>
           )
         ) : null}
 
         {hasAudio ? (
           <View style={styles.audioList}>
-            {audioUris.map((uri, index) => (
-              <AudioDraftPreview
-                key={uri}
-                uri={uri}
-                onRemove={readOnly || !onRemoveAudio ? undefined : () => onRemoveAudio(index)}
-                onTranscribe={
-                  readOnly || !onTranscribeAudio ? undefined : () => onTranscribeAudio(uri)
-                }
-                transcribeLocked={transcribeLocked}
-                transcribeProgress={transcribing?.uri === uri ? transcribing.progress : undefined}
-              />
-            ))}
+            {audioUris.map((uri, index) =>
+              readOnly ? (
+                <AudioPlayer key={uri} uri={uri} />
+              ) : (
+                <AudioDraftPreview
+                  key={uri}
+                  uri={uri}
+                  onRemove={onRemoveAudio ? () => onRemoveAudio(index) : undefined}
+                  onTranscribe={onTranscribeAudio ? () => onTranscribeAudio(uri) : undefined}
+                  transcribeLocked={transcribeLocked}
+                  transcribeProgress={transcribing?.uri === uri ? transcribing.progress : undefined}
+                />
+              )
+            )}
           </View>
         ) : null}
 
@@ -178,25 +169,15 @@ const styles = StyleSheet.create({
     paddingBottom: space.xl,
     gap: space.md,
   },
-  imageStrip: {
-    height: PREVIEW_SIZE,
-  },
-  imageRow: {
-    gap: space.sm,
-    alignItems: "center",
-  },
-  previewRow: {
-    position: "relative",
-  },
   preview: {
-    width: PREVIEW_SIZE,
-    height: PREVIEW_SIZE,
+    width: "100%",
+    aspectRatio: 1,
     borderRadius: radius.md,
   },
   removeBadge: {
     position: "absolute",
-    top: -6,
-    right: -6,
+    top: space.xs,
+    right: space.xs,
     width: 22,
     height: 22,
     borderRadius: 11,
@@ -212,23 +193,6 @@ const styles = StyleSheet.create({
   singleImage: {
     width: "100%",
     aspectRatio: 16 / 10,
-    borderRadius: radius.md,
-  },
-  detailImageStrip: {
-    width: "100%",
-  },
-  detailImageRow: {
-    gap: space.sm,
-    alignItems: "center",
-  },
-  detailThumbnailWrap: {
-    borderRadius: radius.md,
-    overflow: "hidden",
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  detailThumbnail: {
-    width: 220,
-    aspectRatio: 4 / 3,
     borderRadius: radius.md,
   },
   audioList: {

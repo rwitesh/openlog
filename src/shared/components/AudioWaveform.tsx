@@ -42,8 +42,9 @@ export function AudioWaveform({
   const clamped = clampRatio(progress);
   const isLive = variant === "live";
 
+  // Without pointerEvents, a touch reports its position inside one bar, not in the whole waveform.
   return (
-    <View style={[styles.wrap, { height }]}>
+    <View style={[styles.wrap, { height }]} pointerEvents="none">
       {bars.map((bar, index) => {
         const active = !isLive && (index + 1) / bars.length <= clamped;
 
@@ -54,8 +55,8 @@ export function AudioWaveform({
               styles.bar,
               {
                 height: Math.max(3, bar.level * height),
-                backgroundColor: isLive || active ? colors.marker : colors.line,
-                opacity: isLive ? 0.55 + bar.level * 0.45 : 1,
+                backgroundColor: isLive || active ? colors.marker : colors.textTertiary,
+                opacity: isLive ? 0.55 + bar.level * 0.45 : active ? 1 : 0.5,
               },
             ]}
           />
@@ -70,8 +71,11 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: "row",
     alignItems: "center",
+    // Bars span the full width so that a seek tap lands on the bar under the finger.
+    justifyContent: "space-between",
     gap: 3,
     minWidth: 0,
+    overflow: "hidden",
   },
   bar: {
     flex: 1,
