@@ -88,7 +88,13 @@ const styles = StyleSheet.create({
   wrap: { overflow: "hidden" },
   played: { position: "absolute", left: 0, top: 0, bottom: 0, overflow: "hidden" },
   // Bars span the full width so that a seek tap lands on the bar under the finger.
-  bars: { flex: 1, flexDirection: "row", alignItems: "center", gap: 2 },
+  bars: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 2,
+  },
   dim: { opacity: 0.75 },
-  bar: { flex: 1, borderRadius: 2 },
+  bar: { flex: 1, maxWidth: 6, borderRadius: 2 },
 });

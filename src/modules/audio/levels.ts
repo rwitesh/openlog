@@ -5,14 +5,17 @@ export function meteringToLevel(metering?: number): number {
   return Math.min(1, Math.max(0.12, normalized));
 }
 
-/** Picks `count` evenly spaced levels. Without levels, every bar gets the same low height. */
+/**
+ * Fits levels to `count` bars. A bar shows the loudest of its levels, so a short sound stays
+ * visible. Without levels, every bar gets the same low height.
+ */
 export function resampleLevels(levels: readonly number[], count: number): number[] {
   if (!levels.length) return Array.from({ length: count }, () => 0.15);
   const step = Math.max(1, levels.length / count);
-  return Array.from(
-    { length: count },
-    (_, i) => levels[Math.min(levels.length - 1, Math.floor(i * step))]
-  );
+  return Array.from({ length: count }, (_, i) => {
+    const start = Math.min(levels.length - 1, Math.floor(i * step));
+    return Math.max(...levels.slice(start, Math.max(start + 1, Math.floor((i + 1) * step))));
+  });
 }
 
 /** Finds the PCM bytes of a WAV file from its first bytes. */

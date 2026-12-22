@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { findWavData, levelsFromPcm } from "../src/modules/audio/levels.ts";
+import { findWavData, levelsFromPcm, resampleLevels } from "../src/modules/audio/levels.ts";
 
 test("levelsFromPcm draws silence low, quiet parts lower, and loud parts tall", () => {
   const samples = new Int16Array(96_000);
@@ -39,4 +39,8 @@ test("findWavData skips the chunks before the samples", () => {
   bytes.writeUInt32LE(1000, 52);
   assert.deepEqual(findWavData(bytes), { offset: 56, size: 1000 });
   assert.equal(findWavData(Buffer.from("not a wav file")), null);
+});
+
+test("resampleLevels keeps a short loud sound when there are fewer bars", () => {
+  assert.deepEqual(resampleLevels([0.1, 0.9, 0.2, 0.1], 2), [0.9, 0.2]);
 });
