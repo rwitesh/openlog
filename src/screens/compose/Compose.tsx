@@ -1,7 +1,7 @@
 import Feather from "@expo/vector-icons/Feather";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useEffect, useRef, useState } from "react";
-import { Alert, Pressable, StyleSheet, type TextInput, View } from "react-native";
+import { Alert, Pressable, ScrollView, StyleSheet, type TextInput, View } from "react-native";
 import { analytics } from "@/config/analytics";
 import {
   ComposeAttachments,
@@ -361,19 +361,25 @@ function ComposeContent({ navigation, route, existing, restored }: ComposeConten
         </Layout.Screen.Main>
 
         {!isReadOnly ? (
-          <Layout.Screen.Footer>
-            <ComposeAttachments
-              imageUris={media.images}
-              onRemoveImage={media.removeImage}
-              audioUris={media.audios}
-              onRemoveAudio={media.removeAudio}
-              onTranscribeAudio={voice.transcribe}
-              transcribeLocked={plusStatus !== "active"}
-              transcribing={voice.transcribing}
-              attachments={media.attachments}
-              onRemoveAttachment={media.removeAttachment}
-              readOnly={false}
-            />
+          <Layout.Screen.Footer style={styles.footer}>
+            <ScrollView
+              style={styles.draftContent}
+              keyboardShouldPersistTaps="handled"
+              persistentScrollbar
+            >
+              <ComposeAttachments
+                imageUris={media.images}
+                onRemoveImage={media.removeImage}
+                audioUris={media.audios}
+                onRemoveAudio={media.removeAudio}
+                onTranscribeAudio={voice.transcribe}
+                transcribeLocked={plusStatus !== "active"}
+                transcribing={voice.transcribing}
+                attachments={media.attachments}
+                onRemoveAttachment={media.removeAttachment}
+                readOnly={false}
+              />
+            </ScrollView>
             <ComposeFooterBar
               imageCount={media.images.length}
               attachmentCount={media.attachments.length}
@@ -453,6 +459,14 @@ function ComposeContent({ navigation, route, existing, restored }: ComposeConten
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
+  },
+  // Many files or photos scroll here, so the text and the toolbar always stay on screen.
+  footer: {
+    maxHeight: "60%",
+  },
+  draftContent: {
+    flexGrow: 0,
+    flexShrink: 1,
   },
   headerActions: {
     flexDirection: "row",

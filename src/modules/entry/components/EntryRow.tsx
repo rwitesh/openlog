@@ -31,6 +31,8 @@ import { TagChipList } from "./TagChip";
 
 /** Tags shown on a timeline row before the rest fold into "+N". */
 const ROW_TAG_LIMIT = 4;
+/** Files shown on a timeline row before the rest fold into "N more files". */
+const ROW_FILE_LIMIT = 3;
 /** Six preview lines never need more text, and a very long text slows down scrolling. */
 const PREVIEW_LENGTH = 2000;
 
@@ -99,6 +101,7 @@ function EntryRowBase({ entry, animate, activeTagId }: EntryRowProps) {
   const hasImages = images.length > 0;
   const hasAudio = audios.length > 0;
   const hasAttachments = attachments.length > 0;
+  const hiddenFiles = Math.max(0, attachments.length - ROW_FILE_LIMIT);
   const hasText = Boolean(bodyText);
   const rowTags = activeTagId ? entry.tags.filter((tag) => tag.id !== activeTagId) : entry.tags;
   const locationName = entry.location ? locationPlaceTitle(entry.location) : undefined;
@@ -274,9 +277,16 @@ function EntryRowBase({ entry, animate, activeTagId }: EntryRowProps) {
                 : undefined,
             ]}
           >
-            {attachments.map((attachment) => (
+            {attachments.slice(0, ROW_FILE_LIMIT).map((attachment) => (
               <AttachmentChip key={attachment.uri} attachment={attachment} />
             ))}
+            {hiddenFiles > 0 ? (
+              <Pressable onPress={handleView} hitSlop={space.xs} accessibilityRole="button">
+                <ThemedText weight="medium" style={[styles.readMore, { color: colors.accent }]}>
+                  {hiddenFiles === 1 ? "1 more file" : `${hiddenFiles} more files`}
+                </ThemedText>
+              </Pressable>
+            ) : null}
           </View>
         ) : null}
       </Animated.View>

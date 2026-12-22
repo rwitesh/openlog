@@ -72,6 +72,7 @@ export function AttachmentChip({ attachment, onRemove }: AttachmentChipProps) {
       <ThemedText
         weight="medium"
         numberOfLines={1}
+        ellipsizeMode="middle"
         style={[styles.name, { color: colors.textSecondary }]}
       >
         {attachment.name}
@@ -114,6 +115,7 @@ const styles = StyleSheet.create({
     lineHeight: 16,
   },
   removeBtn: {
+    marginLeft: "auto",
     padding: space.xs,
   },
 });

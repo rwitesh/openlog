@@ -1,5 +1,6 @@
 import type { RefObject } from "react";
 import { ScrollView, StyleSheet, TextInput } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { space, useTheme, useWritingPreferences } from "@/theme";
 import { MAX_ENTRY_LENGTH } from "../types";
@@ -23,6 +24,7 @@ export function ComposeEditor({
   children,
 }: EditorProps) {
   const { theme } = useTheme();
+  const insets = useSafeAreaInsets();
   const { editorTextSize } = useWritingPreferences();
   const { colors, typography } = theme;
 
@@ -39,7 +41,7 @@ export function ComposeEditor({
   return (
     <ScrollView
       style={styles.scroll}
-      contentContainerStyle={styles.scrollContent}
+      contentContainerStyle={[styles.scrollContent, readOnly && { paddingBottom: insets.bottom }]}
       keyboardShouldPersistTaps="handled"
       showsVerticalScrollIndicator
     >
