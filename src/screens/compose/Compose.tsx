@@ -1,4 +1,5 @@
 import Feather from "@expo/vector-icons/Feather";
+import { usePreventRemove } from "@react-navigation/native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useEffect, useRef, useState } from "react";
 import { Alert, Pressable, ScrollView, StyleSheet, type TextInput, View } from "react-native";
@@ -184,6 +185,18 @@ function ComposeContent({ navigation, route, existing, restored }: ComposeConten
     [navigation, draft.flushDraft]
   );
 
+  // Leaving releases the recorder, so a take in progress would be lost.
+  usePreventRemove(media.isRecording, ({ data }) => {
+    Alert.alert("Discard the recording?", "It is still running. If you leave now, you lose it.", [
+      { text: "Keep recording", style: "cancel" },
+      {
+        text: "Discard",
+        style: "destructive",
+        onPress: () => navigation.dispatch(data.action),
+      },
+    ]);
+  });
+
   // Pre-focus the writing surface when entering compose or switching to edit mode
   useEffect(() => {
     if (!isReadOnly) {
@@ -193,6 +206,11 @@ function ComposeContent({ navigation, route, existing, restored }: ComposeConten
       return () => clearTimeout(timer);
     }
   }, [isReadOnly]);
+
+  const removeAudio = (index: number) => {
+    if (voice.transcribing && voice.transcribing.uri === media.audios[index]) voice.discard();
+    media.removeAudio(index);
+  };
 
   const discardChanges = () => {
     draft.reset();
@@ -384,7 +402,7 @@ function ComposeContent({ navigation, route, existing, restored }: ComposeConten
                 imageUris={media.images}
                 onRemoveImage={media.removeImage}
                 audioUris={media.audios}
-                onRemoveAudio={media.removeAudio}
+                onRemoveAudio={removeAudio}
                 onTranscribeAudio={voice.transcribe}
                 transcribeLocked={plusStatus !== "active"}
                 transcribing={voice.transcribing}

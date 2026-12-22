@@ -1,9 +1,7 @@
-import { getRecordingPermissionsAsync, requestRecordingPermissionsAsync } from "expo-audio";
-import { File } from "expo-file-system";
+import { getRecordingPermissionsAsync } from "expo-audio";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Alert } from "react-native";
 import { analytics } from "@/config/analytics";
-import { useRecording } from "@/modules/audio";
+import { deleteTake, MIN_TAKE_MS, requestMicrophone, useRecording } from "@/modules/audio";
 import { openPaywall } from "@/services/purchases/plusActions";
 import { useTranscriptionModels } from "@/services/transcription/model";
 import {
@@ -16,8 +14,6 @@ import {
 import { reportError } from "@/shared/utils/devLog";
 import { alertModelMissing, alertTranscriptionFailed } from "./useVoiceTranscription";
 
-/** Shorter holds are taken as a tap, not speech. */
-const MIN_HOLD_MS = 600;
 /** Longer talks belong in a voice note. Dictation stops here by itself. */
 const MAX_DICTATION_MS = 120_000;
 const HINT_MS = 2_500;
@@ -30,15 +26,6 @@ interface Press {
   cancelled: boolean;
   /** The edit was left, so the words must not reach the text. */
   discarded: boolean;
-}
-
-function deleteClip(uri: string) {
-  const file = new File(uri);
-  if (file.exists) file.delete();
-}
-
-function alertMicrophoneOff() {
-  Alert.alert("Microphone is off", "Allow OpenLog to use the microphone in Android settings.");
 }
 
 /**
@@ -89,7 +76,7 @@ export function useDictation({
   }, []);
 
   const dropClip = useCallback(() => {
-    if (clipRef.current) deleteClip(clipRef.current);
+    if (clipRef.current) deleteTake(clipRef.current);
     clipRef.current = null;
   }, []);
 
@@ -112,8 +99,8 @@ export function useDictation({
         moveTo("idle");
         return;
       }
-      if (cancelled || take.durationMs < MIN_HOLD_MS) {
-        deleteClip(take.uri);
+      if (cancelled || take.durationMs < MIN_TAKE_MS) {
+        deleteTake(take.uri);
         scheduleTranscriberRelease();
         if (!cancelled) showHint("Hold to talk");
         moveTo("idle");
@@ -137,7 +124,7 @@ export function useDictation({
           if (wanted()) alertTranscriptionFailed();
         }
       } finally {
-        deleteClip(take.uri);
+        deleteTake(take.uri);
         moveTo("idle");
       }
     },
@@ -158,9 +145,7 @@ export function useDictation({
     // The permission prompt would land in the middle of a hold, so the first hold only asks.
     const permission = await getRecordingPermissionsAsync().catch(() => null);
     if (!permission?.granted) {
-      const asked = await requestRecordingPermissionsAsync().catch(() => null);
-      if (asked?.granted) showHint("Now hold to talk");
-      else if (asked && !asked.canAskAgain) alertMicrophoneOff();
+      if (await requestMicrophone().catch(() => false)) showHint("Now hold to talk");
       return false;
     }
     if (!mountedRef.current) return false;
@@ -168,16 +153,12 @@ export function useDictation({
     moveTo("listening");
     // The model loads while the person talks, so the words come soon after they let go.
     warmTranscriber();
-    const started = await recording.start().catch((error: unknown) => {
-      reportError("dictation:start", error);
-      return false;
-    });
+    const started = await recording.start();
     clipRef.current = mountedRef.current ? recording.currentUri() : null;
     if (!started || !mountedRef.current) {
       dropClip();
       moveTo("idle");
       scheduleTranscriberRelease();
-      if (mountedRef.current) alertMicrophoneOff();
       return false;
     }
     analytics.capture("dictation_started");
