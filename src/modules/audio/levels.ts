@@ -18,58 +18,63 @@ export function resampleLevels(levels: readonly number[], count: number): number
   });
 }
 
-/** Finds the PCM bytes of a WAV file from its first bytes. */
-export function findWavData(header: Uint8Array): { offset: number; size: number } | null {
-  const view = new DataView(header.buffer, header.byteOffset, header.byteLength);
-  const tag = (at: number) => String.fromCharCode(...header.subarray(at, at + 4));
-  if (header.length < 12 || tag(0) !== "RIFF" || tag(8) !== "WAVE") return null;
-
-  let at = 12;
-  while (at + 8 <= header.length) {
-    const size = view.getUint32(at + 4, true);
-    if (tag(at) === "data") return { offset: at + 8, size };
-    at += 8 + size + (size % 2);
-  }
-  return null;
-}
-
-const WINDOWS_PER_BAR = 16;
-const WINDOW_SAMPLES = 512;
-/** Loudness (RMS, 0–1) below which a whole recording counts as silent, so noise is not enlarged. */
-const SILENCE_RMS = 0.001;
+/** Amplitude (0–1) below which a whole recording counts as silent, so noise is not enlarged. */
+const SILENCE = 0.003;
 
 /**
- * Loudness per bar, relative to the loudest bar. Each bar reads at most 16 short windows, so a
- * long recording costs no more than a short one.
+ * Loudness per bar (0–1), relative to the loudest bar. `metering` holds the dB value of each
+ * moment of a recording. A moment that was not measured can be missing from the array.
  */
-export function levelsFromPcm({
-  sampleCount,
-  barCount,
-  read,
-}: {
-  sampleCount: number;
-  barCount: number;
-  /** Returns 16-bit samples from `start`. It may return fewer than `length` at the end. */
-  read: (start: number, length: number) => Int16Array;
-}): number[] {
-  const perBar = sampleCount / barCount;
-  const windows = Math.min(WINDOWS_PER_BAR, Math.max(1, Math.ceil(perBar / WINDOW_SAMPLES)));
-  const stride = perBar / windows;
-  const length = Math.max(1, Math.min(WINDOW_SAMPLES, Math.floor(stride)));
-
+export function levelsFromMetering(metering: readonly number[], barCount: number): number[] {
+  const perBar = metering.length / barCount;
+  let previous = 0;
   const loudness = Array.from({ length: barCount }, (_, bar) => {
+    const start = Math.floor(bar * perBar);
+    const end = Math.max(start + 1, Math.floor((bar + 1) * perBar));
     let sum = 0;
     let count = 0;
-    for (let i = 0; i < windows; i++) {
-      const samples = read(Math.floor(bar * perBar + i * stride), length);
-      for (const sample of samples) sum += (sample / 32768) ** 2;
-      count += samples.length;
+    for (let i = start; i < end; i++) {
+      if (metering[i] === undefined) continue;
+      sum += 10 ** (metering[i] / 20);
+      count += 1;
     }
-    return count > 0 ? Math.sqrt(sum / count) : 0;
+    if (count > 0) previous = sum / count;
+    return previous;
   });
 
   const loudest = Math.max(...loudness);
-  if (loudest < SILENCE_RMS) return loudness.map(() => 0);
+  if (loudest < SILENCE) return loudness.map(() => 0);
   // The square root keeps quiet speech visible next to loud speech.
-  return loudness.map((value) => Math.round(Math.sqrt(value / loudest) * 100) / 100);
+  return loudness.map((value) => Math.sqrt(value / loudest));
+}
+
+/** Identifies OpenLog's levels in an MP4 `uuid` box. Never change it: saved recordings use it. */
+const LEVELS_ID = [
+  0x6f, 0x70, 0x65, 0x6e, 0x6c, 0x6f, 0x67, 0x2d, 0x6c, 0x65, 0x76, 0x65, 0x6c, 0x73, 0x2d, 0x31,
+];
+const HEADER_BYTES = 8 + LEVELS_ID.length;
+
+/** The size of the box that holds `barCount` levels. */
+export function levelsBoxBytes(barCount: number): number {
+  return HEADER_BYTES + barCount;
+}
+
+/** Packs levels in an MP4 `uuid` box, one byte each. Audio players skip a box they do not know. */
+export function encodeLevelsBox(levels: readonly number[]): Uint8Array {
+  const box = new Uint8Array(levelsBoxBytes(levels.length));
+  new DataView(box.buffer).setUint32(0, box.length);
+  box.set([0x75, 0x75, 0x69, 0x64], 4); // "uuid"
+  box.set(LEVELS_ID, 8);
+  box.set(
+    levels.map((level) => Math.round(level * 255)),
+    HEADER_BYTES
+  );
+  return box;
+}
+
+/** Reads the levels from a box, or returns null when the bytes are something else. */
+export function decodeLevelsBox(box: Uint8Array): number[] | null {
+  const header = encodeLevelsBox(Array.from({ length: box.length - HEADER_BYTES }, () => 0));
+  if (!header.subarray(0, HEADER_BYTES).every((byte, i) => byte === box[i])) return null;
+  return Array.from(box.subarray(HEADER_BYTES), (byte) => byte / 255);
 }
