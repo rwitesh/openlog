@@ -252,6 +252,7 @@ export function useComposeDraft({
     location,
     canSave,
     save,
+    hasChanges: () => isDraftWorthKeeping({ draft: snapshot, entry: existing }),
     reset,
     flushDraft: persistDraft,
   };

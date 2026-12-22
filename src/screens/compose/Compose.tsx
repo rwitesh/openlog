@@ -194,6 +194,23 @@ function ComposeContent({ navigation, route, existing, restored }: ComposeConten
     }
   }, [isReadOnly]);
 
+  const discardChanges = () => {
+    draft.reset();
+    media.reset(existing);
+    leaveEdit();
+  };
+
+  const handleCancel = () => {
+    if (!draft.hasChanges() && !media.isRecording && dictation.phase === "idle") {
+      discardChanges();
+      return;
+    }
+    Alert.alert("Discard changes?", "The entry stays as you last saved it.", [
+      { text: "Keep editing", style: "cancel" },
+      { text: "Discard", style: "destructive", onPress: discardChanges },
+    ]);
+  };
+
   const title = isReadOnly ? "Entry" : existing ? "Edit entry" : "New entry";
 
   // Opened from this tag's timeline: returning shows it again without stacking a copy.
@@ -231,11 +248,7 @@ function ComposeContent({ navigation, route, existing, restored }: ComposeConten
     </View>
   ) : existing ? (
     <Pressable
-      onPress={() => {
-        draft.reset();
-        media.reset(existing);
-        leaveEdit();
-      }}
+      onPress={handleCancel}
       hitSlop={space.md}
       style={({ pressed }) => pressed && press}
       accessibilityRole="button"
