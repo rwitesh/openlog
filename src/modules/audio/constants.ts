@@ -6,7 +6,7 @@ export const RECORDING_POLL_MS = 100;
 /** Polling interval for playback progress updates (ms). */
 export const PLAYBACK_POLL_MS = 100;
 
-/** Loudness levels measured per recording, and the bars in its waveform. */
+/** Levels saved in each recording, and the bars in its waveform. A change makes old ones unreadable. */
 export const WAVEFORM_BAR_COUNT = 48;
 
 /** Bars shown while recording (fewer = less visual noise). */

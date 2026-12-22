@@ -3,7 +3,7 @@ import { type ReactNode, useMemo, useRef, useState } from "react";
 import { PanResponder, Pressable, StyleSheet, View } from "react-native";
 import { ThemedText } from "@/shared/components/ThemedText";
 import { metrics, press, radius, space, typography, useTheme } from "@/theme";
-import { useNoteLevels } from "./useNoteLevels";
+import { readNoteLevels } from "./noteLevels";
 import { usePlayback } from "./usePlayback";
 import { Waveform } from "./Waveform";
 
@@ -78,7 +78,7 @@ interface SeekBarProps {
 }
 
 function SeekBar({ uri, playback, touchHeight }: SeekBarProps) {
-  const levels = useNoteLevels(uri);
+  const levels = useMemo(() => readNoteLevels(uri), [uri]);
   const [width, setWidth] = useState(0);
   const latest = useRef({ playback, width });
   latest.current = { playback, width };

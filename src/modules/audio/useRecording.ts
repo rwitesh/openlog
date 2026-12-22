@@ -8,6 +8,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { analytics } from "@/config/analytics";
 import { RECORDING_OPTIONS, RECORDING_POLL_MS } from "./constants";
 import { meteringToLevel } from "./levels";
+import { saveNoteLevels } from "./noteLevels";
 import { useAudioCoordinator } from "./usePlayback";
 
 const MAX_LIVE_SAMPLES = 48;
@@ -25,17 +26,23 @@ export function useRecording({ trackAnalytics = true }: { trackAnalytics?: boole
   const [recordedDurationMs, setRecordedDurationMs] = useState<number | undefined>();
   const [liveLevels, setLiveLevels] = useState<number[]>([]);
   const samplesRef = useRef<number[]>([]);
+  /** The dB value of the whole take, one per poll interval of recorded time. */
+  const meteringRef = useRef<number[]>([]);
 
   useEffect(() => {
-    if (!recorderState.isRecording) return;
+    const { isRecording, metering, durationMillis } = recorderState;
+    if (!isRecording) return;
 
-    const level = meteringToLevel(recorderState.metering);
+    if (metering !== undefined) {
+      meteringRef.current[Math.floor(durationMillis / RECORDING_POLL_MS)] = metering;
+    }
+    const level = meteringToLevel(metering);
     samplesRef.current.push(level);
     if (samplesRef.current.length > MAX_LIVE_SAMPLES) {
       samplesRef.current.shift();
     }
     setLiveLevels([...samplesRef.current]);
-  }, [recorderState.isRecording, recorderState.metering]);
+  }, [recorderState]);
 
   useEffect(() => {
     return () => {
@@ -58,6 +65,7 @@ export function useRecording({ trackAnalytics = true }: { trackAnalytics?: boole
     setRecordedUri(undefined);
     setRecordedDurationMs(undefined);
     samplesRef.current = [];
+    meteringRef.current = [];
     setLiveLevels([]);
 
     await recorder.prepareToRecordAsync();
@@ -73,6 +81,7 @@ export function useRecording({ trackAnalytics = true }: { trackAnalytics?: boole
     void setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).catch(() => {});
 
     if (!recorder.uri) return undefined;
+    saveNoteLevels(recorder.uri, meteringRef.current);
     setRecordedUri(recorder.uri);
     setRecordedDurationMs(status.durationMillis);
     if (trackAnalytics) {
