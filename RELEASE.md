@@ -43,9 +43,9 @@ Play Console → Test and release → Testing → Internal testing → Testers. 
 
 6. **Test on your phone.** Play Store → OpenLog → Update. Use the app and make sure that it works.
 
-7. **Release to users.** Play Console → Test and release → Testing → Internal testing. On the new release, select **Promote release** → **Production**, then start the rollout. Google reviews it. This usually takes a few hours, but it can take a few days.
+7. **Release to users.** Play Console → Test and release → Testing → Internal testing. On the new release, select **Promote release** → **Production**, then start the rollout. Replace the "What's new" text if it does not match the changelog. Google reviews it. This usually takes a few hours, but it can take a few days.
 
-8. **Make sure that it is live.** Play Console → Publishing overview shows the review status.
+8. **Make sure that it is live.** Play Console → Publishing overview shows the review status. When the version is live, remove the comment marks around its section in `webpage/changelog.html`.
 
 ## When something goes wrong
 
