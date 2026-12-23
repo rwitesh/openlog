@@ -21,6 +21,9 @@ const isDevApp =
   process.env.EXPO_PUBLIC_APP_ENV !== "production" && APPLICATION_ID?.endsWith(".dev") === true;
 const apiKey = configuredKey?.startsWith("test_") && !isDevApp ? undefined : configuredKey;
 
+// The shape of an access code. It stops a typing mistake before it makes a RevenueCat customer.
+const ACCESS_CODE = /^openlog(-[a-z0-9]{4}){3}$/;
+
 /** `unknown` lasts until the first customer info arrives, and stays when this build has no key. */
 export type PlusStatus = "unknown" | "active" | "inactive";
 
@@ -110,6 +113,25 @@ export async function unlockPlus({
   const unlocked = applyCustomerInfo(await Purchases.getCustomerInfo());
   analytics.capture(unlocked ? "paywall_unlocked" : "paywall_dismissed", { source });
   return unlocked ? "unlocked" : "dismissed";
+}
+
+/**
+ * Opens OpenLog+ with an access code, for store reviewers who cannot buy it. The code is the ID of
+ * a RevenueCat customer that has OpenLog+, so it can be revoked there without a new build.
+ */
+export async function redeemAccessCode(
+  input: string
+): Promise<"unlocked" | "invalid" | "unavailable"> {
+  if (!configurePurchases()) return "unavailable";
+  const code = input.trim().toLowerCase();
+  if (!ACCESS_CODE.test(code)) return "invalid";
+  // A login changes the customer ID, so a person who already has OpenLog+ must keep their own.
+  if (applyCustomerInfo(await Purchases.getCustomerInfo())) return "unlocked";
+  const { customerInfo } = await Purchases.logIn(code);
+  if (applyCustomerInfo(customerInfo)) return "unlocked";
+  // A later purchase must not go to the ID of a code that does not work.
+  await Purchases.logOut();
+  return "invalid";
 }
 
 /** Opens the RevenueCat Customer Center to manage or cancel the subscription. */

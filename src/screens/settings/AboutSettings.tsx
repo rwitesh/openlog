@@ -1,5 +1,8 @@
-import { Image, Linking, StyleSheet, View } from "react-native";
+import { useState } from "react";
+import { Alert, Image, Linking, StyleSheet, TextInput, View } from "react-native";
 import { SettingsGroup, SettingsRow, SettingsScreenScroll } from "@/modules/settings";
+import { redeemAccessCode, usePlusStatus } from "@/services/purchases/purchases";
+import { Sheet, SheetActions, SheetTitle } from "@/shared/components/Sheet";
 import { ThemedText } from "@/shared/components/ThemedText";
 import {
   APP_NAME,
@@ -9,12 +12,15 @@ import {
   WEBSITE_URL,
 } from "@/shared/constants";
 import { APP_VERSION } from "@/shared/utils";
-import { radius, space, typography, useTheme } from "@/theme";
+import { reportError } from "@/shared/utils/devLog";
+import { FONT_SIZE, fontFamily, metrics, radius, space, typography, useTheme } from "@/theme";
 
 /** About — app branding, version, website link, and legal documents. */
 export function AboutSettingsScreen() {
   const { theme } = useTheme();
   const { colors } = theme;
+  const plusStatus = usePlusStatus();
+  const [codeOpen, setCodeOpen] = useState(false);
 
   const openUrl = (url: string) => {
     Linking.openURL(url).catch(() => {});
@@ -89,7 +95,20 @@ export function AboutSettingsScreen() {
           subtitle="Usage terms and guidelines"
           onPress={() => openUrl(TERMS_URL)}
         />
+
+        {plusStatus === "active" ? null : (
+          <SettingsRow
+            icon="key"
+            title="Access code"
+            subtitle="Open OpenLog+ with a code"
+            onPress={() => setCodeOpen(true)}
+          />
+        )}
       </SettingsGroup>
+
+      <Sheet visible={codeOpen} onClose={() => setCodeOpen(false)} keyboardBehavior="dock">
+        <AccessCodeForm onClose={() => setCodeOpen(false)} />
+      </Sheet>
 
       <View style={styles.footer}>
         <ThemedText style={[styles.footerText, { color: colors.textTertiary }]}>
@@ -100,7 +119,75 @@ export function AboutSettingsScreen() {
   );
 }
 
+function AccessCodeForm({ onClose }: { onClose: () => void }) {
+  const { theme } = useTheme();
+  const { colors } = theme;
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const submit = async () => {
+    if (busy || !code.trim()) return;
+    setBusy(true);
+    try {
+      const result = await redeemAccessCode(code);
+      if (result === "unlocked") {
+        onClose();
+        Alert.alert("OpenLog+ is on", "You can use all OpenLog+ features.");
+      } else if (result === "invalid") {
+        Alert.alert("This code does not work", "Check the code, then try again.");
+      } else {
+        Alert.alert("OpenLog+ is not available", "This version of the app cannot use codes.");
+      }
+    } catch (error) {
+      reportError("purchases:accessCode", error);
+      Alert.alert("Can’t check the code", "Check your connection, then try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <View style={styles.sheet}>
+      <SheetTitle title="Access code" body="If you have a code for OpenLog+, type it here." />
+      <TextInput
+        value={code}
+        onChangeText={setCode}
+        placeholder="Code"
+        placeholderTextColor={colors.textSecondary}
+        autoFocus
+        autoCapitalize="none"
+        autoCorrect={false}
+        returnKeyType="done"
+        onSubmitEditing={() => void submit()}
+        style={[
+          styles.input,
+          {
+            color: colors.text,
+            backgroundColor: colors.surfaceMuted,
+            fontFamily: fontFamily("regular", theme.fontFamily),
+          },
+        ]}
+        accessibilityLabel="Access code"
+      />
+      <SheetActions
+        busy={busy}
+        secondary={{ label: "Cancel", onPress: onClose }}
+        primary={{ label: "Continue", onPress: () => void submit() }}
+      />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  sheet: {
+    gap: space.md,
+  },
+  input: {
+    minHeight: metrics.btnLg,
+    borderRadius: radius.md,
+    paddingHorizontal: space.md,
+    fontSize: FONT_SIZE.lg,
+  },
   header: {
     alignItems: "center",
     paddingVertical: space.xl,
