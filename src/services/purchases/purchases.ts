@@ -7,7 +7,7 @@ import { APPLICATION_ID } from "@/shared/utils/appInfo";
 import { reportError } from "@/shared/utils/devLog";
 
 /** The RevenueCat entitlement that OpenLog+ grants. It must match the dashboard identifier. */
-export const PLUS_ENTITLEMENT = "openlog_pro";
+export const PLUS_ENTITLEMENT = "openlog_plus";
 
 // Public SDK keys are safe in the bundle. A build without a key runs with purchases off.
 const configuredKey = Platform.select({
