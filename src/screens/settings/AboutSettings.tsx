@@ -1,7 +1,26 @@
 import { useState } from "react";
-import { Alert, Image, Linking, StyleSheet, TextInput, View } from "react-native";
-import { SettingsGroup, SettingsRow, SettingsScreenScroll } from "@/modules/settings";
-import { redeemAccessCode, usePlusStatus } from "@/services/purchases/purchases";
+import {
+  Alert,
+  Image,
+  Linking,
+  Platform,
+  Pressable,
+  StyleSheet,
+  TextInput,
+  View,
+} from "react-native";
+import {
+  confirmDestructive,
+  SettingsGroup,
+  SettingsRow,
+  SettingsScreenScroll,
+} from "@/modules/settings";
+import {
+  redeemAccessCode,
+  removeAccessCode,
+  usePlusStatus,
+  usesAccessCode,
+} from "@/services/purchases/purchases";
 import { Sheet, SheetActions, SheetTitle } from "@/shared/components/Sheet";
 import { ThemedText } from "@/shared/components/ThemedText";
 import {
@@ -21,6 +40,15 @@ export function AboutSettingsScreen() {
   const { colors } = theme;
   const plusStatus = usePlusStatus();
   const [codeOpen, setCodeOpen] = useState(false);
+
+  const openAccessCode = async () => {
+    try {
+      if (plusStatus !== "active") setCodeOpen(true);
+      else if (await usesAccessCode()) confirmRemoveCode();
+    } catch (error) {
+      reportError("purchases:accessCode", error);
+    }
+  };
 
   const openUrl = (url: string) => {
     Linking.openURL(url).catch(() => {});
@@ -51,7 +79,10 @@ export function AboutSettingsScreen() {
         </ThemedText>
 
         {APP_VERSION ? (
-          <View
+          <Pressable
+            // Apple does not let an app unlock features with its own codes.
+            onLongPress={Platform.OS === "android" ? () => void openAccessCode() : undefined}
+            hitSlop={space.sm}
             style={[
               styles.versionBadge,
               { backgroundColor: colors.surfaceMuted, borderColor: colors.separator },
@@ -63,7 +94,7 @@ export function AboutSettingsScreen() {
             >
               Version {APP_VERSION}
             </ThemedText>
-          </View>
+          </Pressable>
         ) : null}
       </View>
 
@@ -95,15 +126,6 @@ export function AboutSettingsScreen() {
           subtitle="Usage terms and guidelines"
           onPress={() => openUrl(TERMS_URL)}
         />
-
-        {plusStatus === "active" ? null : (
-          <SettingsRow
-            icon="key"
-            title="Access code"
-            subtitle="Open OpenLog+ with a code"
-            onPress={() => setCodeOpen(true)}
-          />
-        )}
       </SettingsGroup>
 
       <Sheet visible={codeOpen} onClose={() => setCodeOpen(false)} keyboardBehavior="dock">
@@ -116,6 +138,22 @@ export function AboutSettingsScreen() {
         </ThemedText>
       </View>
     </SettingsScreenScroll>
+  );
+}
+
+function confirmRemoveCode() {
+  confirmDestructive(
+    "Remove access code?",
+    "OpenLog+ turns off on this phone. Your entries stay. You can use the code again later.",
+    "Remove",
+    async () => {
+      try {
+        await removeAccessCode();
+      } catch (error) {
+        reportError("purchases:removeAccessCode", error);
+        Alert.alert("Can’t remove the code", "Try again.");
+      }
+    }
   );
 }
 

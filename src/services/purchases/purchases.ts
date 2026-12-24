@@ -31,14 +31,17 @@ let configured = false;
 let status: PlusStatus = "unknown";
 const listeners = new Set<() => void>();
 
+function setStatus(next: PlusStatus) {
+  if (next === status) return;
+  status = next;
+  for (const listener of listeners) listener();
+}
+
 /** Stores the entitlement from RevenueCat and returns whether OpenLog+ is active. */
 function applyCustomerInfo(info: CustomerInfo): boolean {
-  const next = info.entitlements.active[PLUS_ENTITLEMENT] !== undefined ? "active" : "inactive";
-  if (next !== status) {
-    status = next;
-    for (const listener of listeners) listener();
-  }
-  return next === "active";
+  const active = info.entitlements.active[PLUS_ENTITLEMENT] !== undefined;
+  setStatus(active ? "active" : "inactive");
+  return active;
 }
 
 /** Configures the SDK once per process. Returns false when this build has no key. */
@@ -53,8 +56,27 @@ export function configurePurchases(): boolean {
   Purchases.addCustomerInfoUpdateListener(applyCustomerInfo);
   Purchases.getCustomerInfo()
     .then(applyCustomerInfo)
+    .then(leaveRevokedCode)
     .catch((error) => reportError("purchases:customerInfo", error));
   return true;
+}
+
+/** Returns whether this phone uses the ID of an access code, not its own anonymous ID. */
+export async function usesAccessCode(): Promise<boolean> {
+  return configurePurchases() && ACCESS_CODE.test(await Purchases.getAppUserID());
+}
+
+/**
+ * Returns to an anonymous ID when the access code in use was revoked. Otherwise the next purchase
+ * goes to the ID of the code, and opens OpenLog+ for everyone who has that code.
+ */
+async function leaveRevokedCode(): Promise<void> {
+  if (!(await usesAccessCode())) return;
+  if (applyCustomerInfo(await Purchases.getCustomerInfo())) return;
+  // The cache can be old, so ask RevenueCat again. Offline this throws, and the ID stays.
+  await Purchases.invalidateCustomerInfoCache();
+  if (applyCustomerInfo(await Purchases.getCustomerInfo())) return;
+  applyCustomerInfo(await Purchases.logOut());
 }
 
 /**
@@ -96,6 +118,7 @@ export async function unlockPlus({
 }): Promise<"unlocked" | "dismissed" | "unavailable"> {
   if (!configurePurchases()) return "unavailable";
   if (status === "active") return "unlocked";
+  await leaveRevokedCode();
   analytics.capture("paywall_opened", { source });
   await RevenueCatUI.presentPaywallIfNeeded({
     requiredEntitlementIdentifier: PLUS_ENTITLEMENT,
@@ -128,10 +151,26 @@ export async function redeemAccessCode(
   // A login changes the customer ID, so a person who already has OpenLog+ must keep their own.
   if (applyCustomerInfo(await Purchases.getCustomerInfo())) return "unlocked";
   const { customerInfo } = await Purchases.logIn(code);
-  if (applyCustomerInfo(customerInfo)) return "unlocked";
+  if (applyCustomerInfo(customerInfo)) {
+    // Never send the code itself: it opens OpenLog+ for anyone who reads it.
+    analytics.capture("access_code_redeemed");
+    return "unlocked";
+  }
   // A later purchase must not go to the ID of a code that does not work.
   await Purchases.logOut();
   return "invalid";
+}
+
+/** Turns off OpenLog+ from an access code on this phone. The code still works afterwards. */
+export async function removeAccessCode(): Promise<void> {
+  if (!(await usesAccessCode())) return;
+  try {
+    applyCustomerInfo(await Purchases.logOut());
+  } catch (error) {
+    // Offline, RevenueCat changes to an anonymous ID first and then fails to load it.
+    if (await usesAccessCode()) throw error;
+    setStatus("inactive");
+  }
 }
 
 /** Opens the RevenueCat Customer Center to manage or cancel the subscription. */
