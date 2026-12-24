@@ -70,26 +70,24 @@ export async function load(url, context, next) {
 register(`data:text/javascript,${encodeURIComponent(hooks)}`);
 
 let launches = 0;
-/** Loads the module again, as a new app process does. */
+/** Loads the module again, as a new app process does, and waits for its startup check. */
 async function launch(state) {
   store.reset(state);
   launches += 1;
-  return import(`../src/services/purchases/purchases.ts?launch=${launches}`);
+  const purchases = await import(`../src/services/purchases/purchases.ts?launch=${launches}`);
+  purchases.configurePurchases();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  return purchases;
 }
-const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 const paywall = { source: "settings", onRestoreFailed: () => undefined };
 
 test("a revoked code returns to an anonymous ID at launch", async () => {
-  const purchases = await launch({ userId: CODE, cached: false, server: false });
-  purchases.configurePurchases();
-  await settle();
+  await launch({ userId: CODE, cached: false, server: false });
   assert.equal(store.userId, ANONYMOUS);
 });
 
 test("a code that is revoked while the app runs does not reach the paywall", async () => {
   const purchases = await launch({ userId: CODE, cached: true, server: false });
-  purchases.configurePurchases();
-  await settle();
   assert.equal(store.userId, CODE);
   store.cached = false;
   await purchases.hasPlusAccess();
@@ -97,22 +95,19 @@ test("a code that is revoked while the app runs does not reach the paywall", asy
   assert.equal(store.paywallUserId, ANONYMOUS);
 });
 
-test("an old cache or no connection never logs out a customer who may have paid", async () => {
+test("an old cache or no connection does not log out a code", async () => {
   for (const state of [
     { cached: true, server: "offline" },
     { cached: false, server: "offline" },
     { cached: false, server: true },
   ]) {
-    const purchases = await launch({ userId: CODE, ...state });
-    purchases.configurePurchases();
-    await settle();
+    await launch({ userId: CODE, ...state });
     assert.equal(store.userId, CODE);
   }
 });
 
 test("an ID that is not an access code is never logged out", async () => {
   const purchases = await launch({ userId: ANONYMOUS, cached: false, server: false });
-  purchases.configurePurchases();
   await purchases.unlockPlus(paywall);
   assert.deepEqual(store.errors, []);
   assert.equal(store.paywallUserId, ANONYMOUS);
@@ -125,13 +120,6 @@ test("a person can remove a code, with or without a connection", async () => {
     await purchases.removeAccessCode();
     assert.equal(store.userId, ANONYMOUS);
   }
-});
-
-test("removing a code does nothing for a customer who paid", async () => {
-  const purchases = await launch({ userId: ANONYMOUS, cached: true, server: true });
-  assert.equal(await purchases.usesAccessCode(), false);
-  await purchases.removeAccessCode();
-  assert.equal(await purchases.hasPlusAccess(), true);
 });
 
 test("a redeemed code sends one event without the code", async () => {

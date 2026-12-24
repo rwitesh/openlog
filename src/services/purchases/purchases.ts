@@ -61,7 +61,7 @@ export function configurePurchases(): boolean {
   return true;
 }
 
-/** Says if this phone uses the ID of an access code, not its own anonymous ID. */
+/** Returns whether this phone uses the ID of an access code, not its own anonymous ID. */
 export async function usesAccessCode(): Promise<boolean> {
   return configurePurchases() && ACCESS_CODE.test(await Purchases.getAppUserID());
 }
@@ -73,7 +73,7 @@ export async function usesAccessCode(): Promise<boolean> {
 async function leaveRevokedCode(): Promise<void> {
   if (!(await usesAccessCode())) return;
   if (applyCustomerInfo(await Purchases.getCustomerInfo())) return;
-  // The cache can miss a renewal. Without it, RevenueCat must answer, and offline this throws.
+  // The cache can be old, so ask RevenueCat again. Offline this throws, and the ID stays.
   await Purchases.invalidateCustomerInfoCache();
   if (applyCustomerInfo(await Purchases.getCustomerInfo())) return;
   applyCustomerInfo(await Purchases.logOut());
