@@ -17,7 +17,7 @@ const DRAFT_FORMAT_VERSION = 1;
  * Bounds a restored list so a damaged draft file cannot flood the compose screen.
  * Looser than the compose limits on purpose; those apply when adding media.
  */
-const MAX_DRAFT_ITEMS = 50;
+const MAX_DRAFT_ITEMS = 200;
 
 // Draft slots are named "new" or by entry id; nothing that could escape the drafts directory.
 const KEY_PATTERN = "[A-Za-z0-9-]{1,64}";

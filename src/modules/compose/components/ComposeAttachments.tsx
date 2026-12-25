@@ -83,28 +83,29 @@ export function ComposeAttachments({
               />
             )
           ) : (
-            <ScrollTrackRow count={imageUris.length} itemWidth={PREVIEW_SIZE} edgeInset={space.xxl}>
-              {(width) =>
-                imageUris.map((uri, index) => (
-                  <View key={uri} style={{ width }}>
-                    <Image source={{ uri }} style={styles.preview} contentFit="cover" />
-                    <Pressable
-                      onPress={() => onRemoveImage(index)}
-                      hitSlop={space.md}
-                      style={({ pressed }) => [
-                        styles.removeBadge,
-                        { backgroundColor: colors.surface },
-                        pressed && press,
-                      ]}
-                      accessibilityLabel={`Remove image ${index + 1} of ${imageUris.length}`}
-                      accessibilityRole="button"
-                    >
-                      <Feather name="x" size={metrics.iconXs} color={colors.textSecondary} />
-                    </Pressable>
-                  </View>
-                ))
-              }
-            </ScrollTrackRow>
+            <ScrollTrackRow
+              uris={imageUris}
+              itemWidth={PREVIEW_SIZE}
+              edgeInset={space.xxl}
+              renderItem={({ uri, index }) => (
+                <View>
+                  <Image source={{ uri }} style={styles.preview} contentFit="cover" />
+                  <Pressable
+                    onPress={() => onRemoveImage(index)}
+                    hitSlop={space.md}
+                    style={({ pressed }) => [
+                      styles.removeBadge,
+                      { backgroundColor: colors.surface },
+                      pressed && press,
+                    ]}
+                    accessibilityLabel={`Remove image ${index + 1} of ${imageUris.length}`}
+                    accessibilityRole="button"
+                  >
+                    <Feather name="x" size={metrics.iconXs} color={colors.textSecondary} />
+                  </Pressable>
+                </View>
+              )}
+            />
           )
         ) : null}
 

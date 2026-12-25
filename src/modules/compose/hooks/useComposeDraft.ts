@@ -24,6 +24,7 @@ interface ComposeMedia {
   images: string[];
   audios: string[];
   attachments: Attachment[];
+  addingPhotos: boolean;
   isRecording: boolean;
   reset: (to: Entry | undefined) => void;
 }
@@ -178,6 +179,7 @@ export function useComposeDraft({
       audios: media.audios,
       attachments: media.attachments,
     }) &&
+    !media.addingPhotos &&
     !media.isRecording &&
     !saving;
 

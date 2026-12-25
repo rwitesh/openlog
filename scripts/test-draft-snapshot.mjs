@@ -83,7 +83,7 @@ test("malformed fields are dropped individually, keeping the rest of the draft",
 test("restored lists are bounded", () => {
   const images = Array.from({ length: 500 }, (_, index) => `drafts/new/${index}.jpg`);
   const parsed = parseDraftSnapshot(serializeDraftSnapshot({ ...stored, images }));
-  assert.equal(parsed?.images.length, 50);
+  assert.equal(parsed?.images.length, 200);
 });
 
 test("draft keys cannot name a path", () => {

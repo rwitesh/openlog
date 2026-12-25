@@ -1,5 +1,5 @@
 import { Image } from "expo-image";
-import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import { type ReactElement, useLayoutEffect, useRef, useState } from "react";
 import {
   Animated,
   Pressable,
@@ -13,18 +13,21 @@ import { rowItemWidth } from "../utils/rowItemWidth";
 
 const TRACK_WIDTH = 36;
 
-/** A sideways row. A short track under it shows that the row scrolls and where it is. */
+/**
+ * A sideways row of photos. A short track under it shows that the row scrolls and where it is.
+ * Only photos near the visible part are mounted, because an entry can hold many.
+ */
 export function ScrollTrackRow({
-  count,
+  uris,
   itemWidth,
-  children,
+  renderItem,
   edgeInset = 0,
   style,
 }: {
-  count: number;
+  uris: string[];
   /** The preferred width. The row adjusts it to the screen so that the next item shows. */
   itemWidth: number;
-  children: (width: number) => ReactNode;
+  renderItem: (item: { uri: string; index: number }) => ReactElement;
   /** The parent's side padding. Items line up with it at rest and scroll through it. */
   edgeInset?: number;
   style?: StyleProp<ViewStyle>;
@@ -40,6 +43,14 @@ export function ScrollTrackRow({
     rowRef.current?.measure((_x, _y, width) => setRowWidth(width));
   }, []);
 
+  const width = rowItemWidth({
+    rowWidth,
+    edgeInset,
+    gap: space.sm,
+    count: uris.length,
+    preferred: itemWidth,
+  });
+  const stride = width + space.sm;
   const viewWidth = rowWidth + edgeInset * 2;
   const overflow = contentWidth - viewWidth;
   const scrolls = rowWidth > 0 && overflow > 1;
@@ -54,22 +65,32 @@ export function ScrollTrackRow({
 
   return (
     <View ref={rowRef} style={style} onLayout={(e) => setRowWidth(e.nativeEvent.layout.width)}>
-      <Animated.ScrollView
+      <Animated.FlatList
+        data={uris}
+        keyExtractor={(uri) => uri}
+        renderItem={({ item, index }) => (
+          <View style={{ width, marginRight: index < uris.length - 1 ? space.sm : 0 }}>
+            {renderItem({ uri: item, index })}
+          </View>
+        )}
+        getItemLayout={(_, index) => ({
+          length: stride,
+          offset: edgeInset + stride * index,
+          index,
+        })}
+        initialNumToRender={5}
+        windowSize={5}
         horizontal
         keyboardShouldPersistTaps="handled"
         showsHorizontalScrollIndicator={false}
         style={{ marginHorizontal: -edgeInset }}
-        contentContainerStyle={[styles.row, { paddingHorizontal: edgeInset }]}
-        onContentSizeChange={(width) => setContentWidth(width)}
+        contentContainerStyle={{ paddingHorizontal: edgeInset }}
+        onContentSizeChange={(size) => setContentWidth(size)}
         onScroll={Animated.event([{ nativeEvent: { contentOffset: { x: scrollX } } }], {
           useNativeDriver: true,
         })}
         scrollEventThrottle={16}
-      >
-        {children(
-          rowItemWidth({ rowWidth, edgeInset, gap: space.sm, count, preferred: itemWidth })
-        )}
-      </Animated.ScrollView>
+      />
       {scrolls ? (
         <View
           style={[styles.stripTrack, { backgroundColor: colors.separator }]}
@@ -109,42 +130,34 @@ export function PhotoStrip({
 
   return (
     <ScrollTrackRow
-      count={images.length}
+      uris={images}
       itemWidth={photoWidth}
       edgeInset={edgeInset}
       style={style}
-    >
-      {(width) =>
-        images.map((uri, index) => (
-          <Pressable
-            key={uri}
-            onPress={() => onOpen(index)}
-            style={({ pressed }) => [
-              styles.thumbnailWrap,
-              { width, borderColor: colors.separator },
-              pressed && press,
-            ]}
-            accessibilityRole="button"
-          >
-            <Image
-              source={{ uri }}
-              style={[styles.thumbnail, { backgroundColor: colors.surfaceMuted }]}
-              contentFit="cover"
-              transition={motion.normal}
-              accessibilityLabel={`Image ${index + 1} of ${images.length}`}
-            />
-          </Pressable>
-        ))
-      }
-    </ScrollTrackRow>
+      renderItem={({ uri, index }) => (
+        <Pressable
+          onPress={() => onOpen(index)}
+          style={({ pressed }) => [
+            styles.thumbnailWrap,
+            { borderColor: colors.separator },
+            pressed && press,
+          ]}
+          accessibilityRole="button"
+        >
+          <Image
+            source={{ uri }}
+            style={[styles.thumbnail, { backgroundColor: colors.surfaceMuted }]}
+            contentFit="cover"
+            transition={motion.normal}
+            accessibilityLabel={`Image ${index + 1} of ${images.length}`}
+          />
+        </Pressable>
+      )}
+    />
   );
 }
 
 const styles = StyleSheet.create({
-  row: {
-    flexDirection: "row",
-    gap: space.sm,
-  },
   thumbnailWrap: {
     borderRadius: radius.md,
     overflow: "hidden",

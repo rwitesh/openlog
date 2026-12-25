@@ -137,7 +137,8 @@ function ComposeContent({ navigation, route, existing, restored }: ComposeConten
   const inputRef = useRef<TextInput>(null);
   const keepFocus = useKeepFocus(inputRef);
 
-  const media = useMediaAttachments({ existing, restored });
+  const plusActive = usePlusStatus() === "active";
+  const media = useMediaAttachments({ existing, restored, plusActive });
   const draft = useComposeDraft({
     existing,
     restored,
@@ -146,7 +147,6 @@ function ComposeContent({ navigation, route, existing, restored }: ComposeConten
     initialTagId: route.params?.initialTagId,
   });
   const { location } = draft;
-  const plusStatus = usePlusStatus();
   const voice = useVoiceTranscription({
     onText: (text) =>
       draft.setText((prev) => (prev.trim() ? `${prev.trimEnd()}\n\n${text}` : text)),
@@ -156,7 +156,7 @@ function ComposeContent({ navigation, route, existing, restored }: ComposeConten
   const selectionRef = useRef<TextSelection | null>(null);
   const [dictatedCaret, setDictatedCaret] = useState<{ at: number } | null>(null);
   const dictation = useDictation({
-    plusActive: plusStatus === "active",
+    plusActive,
     onText: (spoken) => {
       const result = insertAtSelection(draft.text, spoken, selectionRef.current, MAX_ENTRY_LENGTH);
       draft.setText(result.text);
@@ -185,16 +185,24 @@ function ComposeContent({ navigation, route, existing, restored }: ComposeConten
     [navigation, draft.flushDraft]
   );
 
-  // Leaving releases the recorder, so a take in progress would be lost.
-  usePreventRemove(media.isRecording, ({ data }) => {
-    Alert.alert("Discard the recording?", "It is still running. If you leave now, you lose it.", [
-      { text: "Keep recording", style: "cancel" },
-      {
-        text: "Discard",
-        style: "destructive",
-        onPress: () => navigation.dispatch(data.action),
-      },
-    ]);
+  // Leaving releases the recorder and stops adding photos, so unfinished media would be lost.
+  usePreventRemove(media.isRecording || media.addingPhotos, ({ data }) => {
+    const leave = () => navigation.dispatch(data.action);
+    if (media.isRecording) {
+      Alert.alert("Discard the recording?", "It is still running. If you leave now, you lose it.", [
+        { text: "Keep recording", style: "cancel" },
+        { text: "Discard", style: "destructive", onPress: leave },
+      ]);
+      return;
+    }
+    Alert.alert(
+      "Leave now?",
+      "Some photos are not in the entry yet. If you leave, you lose them.",
+      [
+        { text: "Stay", style: "cancel" },
+        { text: "Leave", style: "destructive", onPress: leave },
+      ]
+    );
   });
 
   // Pre-focus the writing surface when entering compose or switching to edit mode
@@ -219,7 +227,12 @@ function ComposeContent({ navigation, route, existing, restored }: ComposeConten
   };
 
   const handleCancel = () => {
-    if (!draft.hasChanges() && !media.isRecording && dictation.phase === "idle") {
+    if (
+      !draft.hasChanges() &&
+      !media.isRecording &&
+      !media.addingPhotos &&
+      dictation.phase === "idle"
+    ) {
       discardChanges();
       return;
     }
@@ -404,7 +417,7 @@ function ComposeContent({ navigation, route, existing, restored }: ComposeConten
                 audioUris={media.audios}
                 onRemoveAudio={removeAudio}
                 onTranscribeAudio={voice.transcribe}
-                transcribeLocked={plusStatus !== "active"}
+                transcribeLocked={!plusActive}
                 transcribing={voice.transcribing}
                 attachments={media.attachments}
                 onRemoveAttachment={media.removeAttachment}
@@ -412,8 +425,7 @@ function ComposeContent({ navigation, route, existing, restored }: ComposeConten
               />
             </ScrollView>
             <ComposeFooterBar
-              imageCount={media.images.length}
-              attachmentCount={media.attachments.length}
+              addingPhotos={media.addingPhotos}
               isRecording={media.isRecording}
               canSave={canSave}
               recordingDurationMs={media.recordingDurationMs}
