@@ -590,8 +590,7 @@ export function TypographySettingsScreen() {
                 {availableFonts.map((fontName) => renderFontRow(fontName, false))}
               </View>
               <ThemedText style={[typoStyles.sectionNote, { color: colors.textSecondary }]}>
-                Choosing a font downloads it from jsDelivr and keeps it on this device. No entry
-                content is sent.
+                Tap a font to download and use it.
               </ThemedText>
             </View>
           ) : null}
