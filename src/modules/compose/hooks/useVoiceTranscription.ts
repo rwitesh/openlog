@@ -66,13 +66,15 @@ export function useVoiceTranscription({
       if (text) onText(text);
       else Alert.alert("No speech found", "This voice note has no words to write down.");
     } catch (error) {
+      // The file of a removed voice note can be gone before its turn to be transcribed.
+      if (!isCurrent()) return;
       if (error instanceof TranscriptionModelMissingError) {
-        if (isCurrent()) alertModelMissing(onModelMissing);
+        alertModelMissing(onModelMissing);
         return;
       }
       reportError("transcription:transcribe", error);
       analytics.capture("voice_note_transcription_failed");
-      if (isCurrent()) alertTranscriptionFailed();
+      alertTranscriptionFailed();
     } finally {
       if (isCurrent()) {
         busyRef.current = false;
