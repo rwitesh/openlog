@@ -1,6 +1,7 @@
 import { File, Paths } from "expo-file-system";
 import { getNetworkStateAsync, type NetworkState, NetworkStateType } from "expo-network";
 
+import { analytics } from "@/config/analytics";
 import {
   type BackupSnapshot,
   collectBackupSnapshot,
@@ -177,6 +178,7 @@ async function runBackup({
   controller: AbortController;
 }): Promise<boolean> {
   const config = getDriveConfig();
+  const startedAt = Date.now();
   try {
     const problem = await driveNetworkProblem(config.wifiOnly);
     if (problem) {
@@ -200,8 +202,21 @@ async function runBackup({
       backupId: config.backupId,
     });
     updateDriveConfig({ lastBackup: result, lastError: null });
+    analytics.capture("drive_backup_completed", {
+      trigger,
+      encrypted: config.encrypted,
+      entry_count: result.entries,
+      byte_size: result.bytes,
+      duration_ms: Date.now() - startedAt,
+    });
     return true;
   } catch (error) {
+    const code = error instanceof DriveBackupError ? error.code : "unknown";
+    if (controller.signal.aborted || code === "cancelled") {
+      analytics.capture("drive_backup_stopped", { trigger });
+    } else {
+      analytics.capture("drive_backup_failed", { trigger, code });
+    }
     if (controller.signal.aborted) throw cancelledError();
     const known =
       error instanceof DriveBackupError ||
@@ -533,11 +548,18 @@ async function writeNewBackup(input: {
   }
   await saveDataKey(created.dataKey ? toBase64(created.dataKey) : null);
   writeDriveCache({ hashes: readDriveCache().hashes, snapshotMedia: {} });
+  const encrypted = created.header.encryption !== null;
+  // Backup is already on only when the person changes the encryption.
+  if (getDriveConfig().enabled) {
+    analytics.capture("drive_backup_encryption_changed", { encrypted });
+  } else {
+    analytics.capture("drive_backup_enabled", { encrypted, existing_backup: false });
+  }
   updateDriveConfig({
     enabled: true,
     accountEmail: session.accountEmail,
     backupId: created.header.backupId,
-    encrypted: created.header.encryption !== null,
+    encrypted,
     lastBackup: null,
     lastError: null,
   });
@@ -565,6 +587,10 @@ export async function continueDriveBackup(input: {
     lastBackup: null,
     lastError: null,
   });
+  analytics.capture("drive_backup_enabled", {
+    encrypted: header.encryption !== null,
+    existing_backup: true,
+  });
 }
 
 /**
@@ -572,8 +598,10 @@ export async function continueDriveBackup(input: {
  */
 export async function turnOffDriveBackup({
   deleteFromDrive,
+  reason,
 }: {
   deleteFromDrive: boolean;
+  reason: "turned_off" | "account_switch";
 }): Promise<void> {
   cancelDriveBackup();
   // A cancelled run can still finish an upload. Wait for it, so the delete sees that file.
@@ -596,4 +624,5 @@ export async function turnOffDriveBackup({
   }
   await saveDataKey(null);
   resetDriveConfig();
+  analytics.capture("drive_backup_disabled", { deleted_from_drive: deleteFromDrive, reason });
 }

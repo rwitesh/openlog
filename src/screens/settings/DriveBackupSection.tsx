@@ -272,7 +272,7 @@ export function DriveBackupSection({
       return true;
     } catch (error) {
       if (isCancelled(error)) return false;
-      reportError("driveBackup:connect", error);
+      reportError("driveBackup:connect", error, { purpose: "setup" });
       Alert.alert("Can’t connect", messageFor(error, "Check your connection, then try again."));
       return false;
     } finally {
@@ -333,11 +333,17 @@ export function DriveBackupSection({
     else await confirmSwitch(accountEmail);
   };
 
-  // Drive backup is part of OpenLog+. Restore stays free, so nobody is locked out of a backup.
+  // Drive backup and Drive restore are part of OpenLog+. Local backup and restore are free.
   const turnOn = async () => {
     if (lapsed) return backUpNow();
     if (!(await ensurePlus())) return;
     await chooseAccount("setup", null);
+  };
+
+  const openRestore = async () => {
+    if (!(await ensurePlus())) return;
+    if (config.enabled && config.accountEmail) await startRestore(config.accountEmail);
+    else await chooseAccount("restore", null);
   };
 
   const finishSetup = async (session: DriveSession, password: string | null) => {
@@ -390,7 +396,7 @@ export function DriveBackupSection({
       setFlow({ step: "pick", session, listing: existing });
     } catch (error) {
       if (isCancelled(error)) return;
-      reportError("driveBackup:connect", error);
+      reportError("driveBackup:connect", error, { purpose: "restore" });
       Alert.alert("Can’t connect", messageFor(error, "Check your connection, then try again."));
     } finally {
       setConnecting(null);
@@ -441,13 +447,14 @@ export function DriveBackupSection({
         if (!isWatching()) void notifyBackupImportComplete(entries);
       } catch (error) {
         if (isCancelled(error)) return;
-        if (isBusy(error)) {
-          Alert.alert("Can’t restore", error.message);
-          return;
-        }
-        reportError("driveBackup:restore", error);
+        const refused =
+          error instanceof DriveBackupError && (error.code === "busy" || error.code === "plus");
+        if (!refused) reportError("driveBackup:restore", error);
         const result = getBackupResult("driveRestore");
-        if (result?.state === "failed" && !isWatching()) {
+        // A restore that started stores its error, and the row shows it.
+        if (result?.state !== "failed") {
+          Alert.alert("Can’t restore", messageFor(error, "Try again."));
+        } else if (!isWatching()) {
           void notifyBackupError(
             "Can’t restore",
             `${result.message} Your timeline did not change.`
@@ -456,8 +463,7 @@ export function DriveBackupSection({
       }
     };
     const replaces = await hasLocalContentForImport();
-    const startsBackup =
-      hasPlus && !(config.enabled && config.backupId === listing.header.backupId);
+    const startsBackup = !(config.enabled && config.backupId === listing.header.backupId);
     Alert.alert(
       "Restore this backup?",
       [
@@ -510,7 +516,7 @@ export function DriveBackupSection({
     if (!(await ensurePlus())) return;
     const run = async () => {
       try {
-        await turnOffDriveBackup({ deleteFromDrive: false });
+        await turnOffDriveBackup({ deleteFromDrive: false, reason: "account_switch" });
         await syncDriveBackupSchedule();
       } catch (error) {
         reportError("driveBackup:switchAccount", error);
@@ -539,7 +545,7 @@ export function DriveBackupSection({
   const turnOff = () => {
     const stop = async (deleteFromDrive: boolean) => {
       try {
-        await turnOffDriveBackup({ deleteFromDrive });
+        await turnOffDriveBackup({ deleteFromDrive, reason: "turned_off" });
         await syncDriveBackupSchedule();
       } catch (error) {
         reportError("driveBackup:turnOff", error);
@@ -594,13 +600,17 @@ export function DriveBackupSection({
   const backupBadge =
     activity.kind === "backup" ? stopBadge(cancelDriveBackup, "Stop backup") : undefined;
   const restoreBadge =
-    activity.kind !== "restore"
-      ? connecting === "restore"
-        ? spinner
-        : undefined
-      : activity.phase === "restoring"
-        ? spinner
-        : stopBadge(cancelDriveRestore, "Stop restore");
+    activity.kind !== "restore" ? (
+      connecting === "restore" ? (
+        spinner
+      ) : hasPlus ? undefined : (
+        <PlusTag />
+      )
+    ) : activity.phase === "restoring" ? (
+      spinner
+    ) : (
+      stopBadge(cancelDriveRestore, "Stop restore")
+    );
 
   return (
     <>
@@ -662,9 +672,7 @@ export function DriveBackupSection({
             if (running || connecting) return;
             // The person saw the failure and tries again.
             if (restoreResult?.state === "failed") setBackupResult("driveRestore", undefined);
-            void (config.enabled && config.accountEmail
-              ? startRestore(config.accountEmail)
-              : chooseAccount("restore", null));
+            void openRestore();
           }}
         />
         {backupOn ? (
