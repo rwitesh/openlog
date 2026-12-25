@@ -9,6 +9,8 @@ import com.google.android.gms.auth.api.identity.AuthorizationResult
 import com.google.android.gms.auth.api.identity.ClearTokenRequest
 import com.google.android.gms.auth.api.identity.Identity
 import com.google.android.gms.auth.api.identity.RevokeAccessRequest
+import com.google.android.gms.common.api.ApiException
+import com.google.android.gms.common.api.CommonStatusCodes
 import com.google.android.gms.common.api.Scope
 import expo.modules.kotlin.Promise
 import expo.modules.kotlin.modules.Module
@@ -74,9 +76,7 @@ class DriveAuthorizationModule : Module() {
             promise.reject("ERR_AUTH_FAILED", error.message, error)
           }
         }
-        .addOnFailureListener { error ->
-          promise.reject("ERR_AUTH_FAILED", error.message, error)
-        }
+        .addOnFailureListener { error -> rejectAuthorization(promise, error) }
     }
 
     AsyncFunction("clearTokenAsync") { token: String, promise: Promise ->
@@ -149,17 +149,37 @@ class DriveAuthorizationModule : Module() {
       if (payload.requestCode != REQUEST_CODE) return@OnActivityResult
       val promise = pendingPromise ?: return@OnActivityResult
       pendingPromise = null
-      if (payload.resultCode != Activity.RESULT_OK || payload.data == null) {
+      // The result code is not enough: Google also returns "cancelled" when it rejects the app.
+      // The status in the intent tells the two apart.
+      val data = payload.data
+      if (data == null) {
         promise.reject("ERR_AUTH_CANCELLED", "The person closed the Google screen.", null)
         return@OnActivityResult
       }
       try {
-        val result = Identity.getAuthorizationClient(context).getAuthorizationResultFromIntent(payload.data)
+        val result = Identity.getAuthorizationClient(context).getAuthorizationResultFromIntent(data)
         resolveResult(promise, result)
       } catch (error: Exception) {
-        promise.reject("ERR_AUTH_FAILED", error.message, error)
+        rejectAuthorization(promise, error)
       }
     }
+  }
+
+  /** The message goes to error reports, so it holds only fixed words and never Google's own text. */
+  private fun rejectAuthorization(promise: Promise, error: Exception) {
+    if (error !is ApiException) {
+      promise.reject("ERR_AUTH_FAILED", "Google authorization failed: ${error.javaClass.simpleName}", null)
+      return
+    }
+    if (error.statusCode == CommonStatusCodes.CANCELED) {
+      promise.reject("ERR_AUTH_CANCELLED", "The person closed the Google screen.", null)
+      return
+    }
+    val name = CommonStatusCodes.getStatusCodeString(error.statusCode)
+    // For example UNREGISTERED_ON_API_CONSOLE, which Google sends with a general status code.
+    val reason = Regex("status=([A-Z_]+)").find(error.message.orEmpty())?.groupValues?.get(1)
+    val detail = listOfNotNull("${error.statusCode}", name, reason).joinToString(" ")
+    promise.reject("ERR_AUTH_FAILED", "Google authorization failed: $detail", null)
   }
 
   private fun resolveResult(promise: Promise, result: AuthorizationResult) {

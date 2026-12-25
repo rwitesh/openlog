@@ -1,5 +1,6 @@
 import { Directory, File, Paths } from "expo-file-system";
 
+import { analytics } from "@/config/analytics";
 import { commitStagedRestore } from "@/services/backup/import";
 import {
   acquireImportGate,
@@ -180,7 +181,7 @@ export function cancelDriveRestore(): void {
 /**
  * Downloads a snapshot and its media into a staging folder, checks each file against its
  * SHA-256, and then replaces the timeline through the same path as a file import. Afterwards
- * this device backs up to the restored backup, if OpenLog+ is active or backup was already on.
+ * this device backs up to the restored backup. Drive restore is part of OpenLog+.
  */
 export async function restoreFromDrive(input: {
   session: DriveSession;
@@ -190,6 +191,11 @@ export async function restoreFromDrive(input: {
   dataKey: Uint8Array | null;
 }): Promise<{ entries: number }> {
   const { listing, dataKey } = input;
+  const startedAt = Date.now();
+  // This comes before the busy check, so a second run cannot start between that check and the start.
+  if (!(await hasPlusAccess())) {
+    throw new DriveBackupError("plus", "Google Drive restore needs OpenLog+.");
+  }
   if (getDriveActivity().kind !== "idle") {
     throw new DriveBackupError("busy", "A backup or restore is already running.");
   }
@@ -303,14 +309,15 @@ export async function restoreFromDrive(input: {
       entries: snapshot.manifest.counts.entry,
     } as const;
     setBackupResult("driveRestore", done);
+    analytics.capture("drive_restore_completed", {
+      encrypted: keys !== null,
+      entry_count: done.entries,
+      duration_ms: Date.now() - startedAt,
+    });
 
     // The timeline is now replaced. A failure from here on must not report a failed restore.
     try {
-      // Without OpenLog+, the person asked only for a restore. Backup must not start by itself
-      // when they get OpenLog+ later.
-      if (!getDriveConfig().enabled && !(await hasPlusAccess())) {
-        return { entries: done.entries };
-      }
+      const wasEnabled = getDriveConfig().enabled;
       // The key and the config are saved apart. With no backup ID in between, a stop there cannot
       // leave this device writing to its old backup with the new key.
       updateDriveConfig({ enabled: false, backupId: null });
@@ -333,6 +340,12 @@ export async function restoreFromDrive(input: {
         },
         lastError: null,
       });
+      if (!wasEnabled) {
+        analytics.capture("drive_backup_enabled", {
+          encrypted: listing.header.encryption !== null,
+          existing_backup: true,
+        });
+      }
     } catch (error) {
       reportError("driveBackup:resumeAfterRestore", error);
       setBackupResult("driveRestore", { ...done, driveBackupOff: true });
@@ -341,6 +354,12 @@ export async function restoreFromDrive(input: {
   } catch (error) {
     const cancelled = error instanceof DriveBackupError && error.code === "cancelled";
     const stopped = !committed && (cancelled || controller.signal.aborted);
+    if (stopped) analytics.capture("drive_restore_stopped");
+    else {
+      analytics.capture("drive_restore_failed", {
+        code: error instanceof DriveBackupError ? error.code : "unknown",
+      });
+    }
     const known = error instanceof DriveBackupError || error instanceof BackupIntegrityError;
     // Only messages written for people are stored and shown. Others can hold file paths.
     const message = known ? error.message : "Try again.";

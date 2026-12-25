@@ -88,7 +88,7 @@ async function accessToken(session: DriveSession): Promise<string> {
     if (code === "ERR_AUTH_REQUIRED") {
       throw new DriveBackupError("auth", "Allow access to Google Drive.", error);
     }
-    throw new DriveBackupError("auth", "OpenLog can’t connect to Google.", error);
+    throw new DriveBackupError("auth", "Something went wrong. Try again.", error);
   }
 }
 
