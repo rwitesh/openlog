@@ -20,12 +20,12 @@ function alertEntryFull({ plusActive, skipped = 0 }: { plusActive: boolean; skip
         ? "1 file was not added"
         : `${skipped} files were not added`;
   if (plusActive) {
-    Alert.alert(title, `An entry holds up to ${PLUS_ENTRY_ITEMS} photos, voice notes, and files.`);
+    Alert.alert(title, `You can add up to ${PLUS_ENTRY_ITEMS} attachments to an entry.`);
     return;
   }
   Alert.alert(
     title,
-    `A free entry holds up to ${FREE_ENTRY_ITEMS} photos, voice notes, and files. With OpenLog+, it holds up to ${PLUS_ENTRY_ITEMS}.`,
+    `The free plan allows ${FREE_ENTRY_ITEMS} attachments per entry. OpenLog+ allows ${PLUS_ENTRY_ITEMS}.`,
     [
       { text: "Not now", style: "cancel" },
       { text: "See OpenLog+", onPress: () => void openPaywall("entry_limit") },
