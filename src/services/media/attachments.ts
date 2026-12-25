@@ -19,9 +19,7 @@ export function fileExtension(name: string, mime?: string): string {
  * Opens the system document picker for any file type and copies each selection
  * into cache. URIs remain ephemeral until the draft is saved.
  */
-export async function pickDocuments(maxCount: number): Promise<Attachment[]> {
-  if (maxCount <= 0) return [];
-
+export async function pickDocuments(): Promise<Attachment[]> {
   const result = await DocumentPicker.getDocumentAsync({
     type: "*/*",
     multiple: true,
@@ -29,19 +27,12 @@ export async function pickDocuments(maxCount: number): Promise<Attachment[]> {
   });
   if (result.canceled) return [];
 
-  const picked = result.assets.slice(0, maxCount);
-  const attachments: Attachment[] = [];
-
-  for (const asset of picked) {
-    attachments.push({
-      uri: asset.uri,
-      name: asset.name || "File",
-      mime: asset.mimeType,
-      size: asset.size,
-    });
-  }
-
-  return attachments;
+  return result.assets.map((asset) => ({
+    uri: asset.uri,
+    name: asset.name || "File",
+    mime: asset.mimeType,
+    size: asset.size,
+  }));
 }
 
 /**

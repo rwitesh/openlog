@@ -6,15 +6,13 @@ import { PlusTag } from "@/shared/components/PlusTag";
 import { Toolbar } from "@/shared/components/Toolbar";
 import { metrics, press, space, useTheme } from "@/theme";
 import type { Dictation } from "../hooks/useDictation";
-import { MAX_ATTACHMENTS, MAX_IMAGES } from "../types";
 import { LiveRecordingBar, type RecordingBarStatus } from "./LiveRecordingBar";
 
 /** How far the finger must slide away from the Dictate button to cancel a take. */
 const CANCEL_DISTANCE = 60;
 
 interface FooterBarProps {
-  imageCount: number;
-  attachmentCount: number;
+  addingPhotos: boolean;
   isRecording: boolean;
   canSave: boolean;
   recordingDurationMs: number;
@@ -27,8 +25,7 @@ interface FooterBarProps {
 }
 
 export function ComposeFooterBar({
-  imageCount,
-  attachmentCount,
+  addingPhotos,
   isRecording,
   canSave,
   recordingDurationMs,
@@ -40,8 +37,6 @@ export function ComposeFooterBar({
   onSave,
 }: FooterBarProps) {
   const { colors, motion } = useTheme().theme;
-  const imagesFull = imageCount >= MAX_IMAGES;
-  const attachmentsFull = attachmentCount >= MAX_ATTACHMENTS;
   const [cancelArmed, setCancelArmed] = useState(false);
   const dictating = dictation.phase !== "idle";
 
@@ -111,11 +106,11 @@ export function ComposeFooterBar({
             <>
               <Pressable
                 onPress={onPickImage}
-                disabled={imagesFull}
+                disabled={addingPhotos}
                 hitSlop={space.sm}
                 style={({ pressed }) => [
                   styles.toolBtn,
-                  imagesFull && styles.toolBtnDisabled,
+                  addingPhotos && styles.toolBtnDisabled,
                   pressed && press,
                 ]}
                 accessibilityLabel="Add photo"
@@ -123,17 +118,17 @@ export function ComposeFooterBar({
                 <Feather
                   name="image"
                   size={metrics.iconMd}
-                  color={imagesFull ? colors.textTertiary : colors.textSecondary}
+                  color={addingPhotos ? colors.textTertiary : colors.textSecondary}
                 />
               </Pressable>
 
               <Pressable
                 onPress={onPickAttachments}
-                disabled={attachmentsFull}
+                disabled={addingPhotos}
                 hitSlop={space.sm}
                 style={({ pressed }) => [
                   styles.toolBtn,
-                  attachmentsFull && styles.toolBtnDisabled,
+                  addingPhotos && styles.toolBtnDisabled,
                   pressed && press,
                 ]}
                 accessibilityLabel="Attach file"
@@ -141,7 +136,7 @@ export function ComposeFooterBar({
                 <Feather
                   name="paperclip"
                   size={metrics.iconMd}
-                  color={attachmentsFull ? colors.textTertiary : colors.textSecondary}
+                  color={addingPhotos ? colors.textTertiary : colors.textSecondary}
                 />
               </Pressable>
             </>
@@ -149,10 +144,12 @@ export function ComposeFooterBar({
 
           <Pressable
             onPress={onToggleRecording}
+            disabled={addingPhotos}
             hitSlop={space.sm}
             style={({ pressed }) => [
               styles.toolBtn,
               isRecording && { backgroundColor: colors.destructive },
+              addingPhotos && styles.toolBtnDisabled,
               pressed && press,
             ]}
             accessibilityLabel={isRecording ? "Stop recording" : "Record audio"}

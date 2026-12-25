@@ -113,7 +113,7 @@ export async function unlockPlus({
   source,
   onRestoreFailed,
 }: {
-  source: "voice_note" | "dictation" | "home" | "settings" | "plus_settings";
+  source: "voice_note" | "dictation" | "entry_limit" | "home" | "settings" | "plus_settings";
   onRestoreFailed: (reason: "not_found" | "error") => void;
 }): Promise<"unlocked" | "dismissed" | "unavailable"> {
   if (!configurePurchases()) return "unavailable";

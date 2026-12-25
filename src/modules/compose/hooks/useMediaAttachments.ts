@@ -1,12 +1,36 @@
 import * as ImagePicker from "expo-image-picker";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Alert } from "react-native";
 
 import { analytics } from "@/config/analytics";
 import { useRecording } from "@/modules/audio";
 import type { DraftSnapshot } from "@/services/drafts/snapshot";
 import { downscaleImage, pickDocuments } from "@/services/media";
+import { openPaywall } from "@/services/purchases/plusActions";
 import type { Attachment, Entry } from "@/shared/types";
-import { MAX_ATTACHMENTS, MAX_IMAGES } from "../types";
+import { FREE_ENTRY_ITEMS, PLUS_ENTRY_ITEMS } from "../types";
+
+/** Says that the entry is full. `skipped` is the number of picked files that did not fit. */
+function alertEntryFull({ plusActive, skipped = 0 }: { plusActive: boolean; skipped?: number }) {
+  const title =
+    skipped === 0
+      ? "This entry is full"
+      : skipped === 1
+        ? "1 file was not added"
+        : `${skipped} files were not added`;
+  if (plusActive) {
+    Alert.alert(title, `An entry holds up to ${PLUS_ENTRY_ITEMS} photos, voice notes, and files.`);
+    return;
+  }
+  Alert.alert(
+    title,
+    `A free entry holds up to ${FREE_ENTRY_ITEMS} photos, voice notes, and files. With OpenLog+, it holds up to ${PLUS_ENTRY_ITEMS}.`,
+    [
+      { text: "Not now", style: "cancel" },
+      { text: "See OpenLog+", onPress: () => void openPaywall("entry_limit") },
+    ]
+  );
+}
 
 /**
  * Photos, voice notes, and kept documents attached to a compose draft, plus
@@ -16,15 +40,30 @@ import { MAX_ATTACHMENTS, MAX_IMAGES } from "../types";
 export function useMediaAttachments({
   existing,
   restored,
+  plusActive,
 }: {
   existing: Entry | undefined;
   /** An unsaved draft to resume; wins over the stored entry. */
   restored: DraftSnapshot | null;
+  plusActive: boolean;
 }) {
   const initial = restored ?? existing;
   const [images, setImages] = useState<string[]>(() => initial?.images ?? []);
   const [audios, setAudios] = useState<string[]>(() => initial?.audios ?? []);
   const [attachments, setAttachments] = useState<Attachment[]>(() => initial?.attachments ?? []);
+  const [addingPhotos, setAddingPhotos] = useState(false);
+  // Changes when the photos still being added are no longer wanted, so they are dropped.
+  const photoBatchRef = useRef(0);
+  useEffect(
+    () => () => {
+      photoBatchRef.current += 1;
+    },
+    []
+  );
+
+  const room =
+    (plusActive ? PLUS_ENTRY_ITEMS : FREE_ENTRY_ITEMS) -
+    (images.length + audios.length + attachments.length);
 
   const {
     isRecording,
@@ -45,7 +84,10 @@ export function useMediaAttachments({
   }, [recordedUri, isRecording, clear]);
 
   const pickImage = useCallback(async () => {
-    if (images.length >= MAX_IMAGES) return;
+    if (room <= 0) {
+      alertEntryFull({ plusActive });
+      return;
+    }
 
     const { granted } = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!granted) return;
@@ -55,27 +97,47 @@ export function useMediaAttachments({
       // Full quality here — downscaleImage performs the only re-encode.
       quality: 1,
       allowsMultipleSelection: true,
-      selectionLimit: MAX_IMAGES - images.length,
+      selectionLimit: room,
     });
-    if (!result.canceled) {
+    if (result.canceled) return;
+
+    const batch = ++photoBatchRef.current;
+    setAddingPhotos(true);
+    // One at a time: a full-size photo takes a lot of memory while it is resized.
+    for (const asset of result.assets) {
       // Shrink before state so the preview and the durable copy share one small file.
-      const downscaled = await Promise.all(
-        result.assets.map((asset) => downscaleImage(asset.uri, asset))
-      );
-      setImages((prev) => [...prev, ...downscaled]);
-      analytics.capture("photo_attached", { photo_count: downscaled.length });
+      const uri = await downscaleImage(asset.uri, asset);
+      if (batch !== photoBatchRef.current) return;
+      setImages((prev) => [...prev, uri]);
     }
-  }, [images.length]);
+    setAddingPhotos(false);
+    analytics.capture("photo_attached", { photo_count: result.assets.length });
+  }, [room, plusActive]);
 
   const pickAttachments = useCallback(async () => {
-    if (attachments.length >= MAX_ATTACHMENTS) return;
-
-    const picked = await pickDocuments(MAX_ATTACHMENTS - attachments.length);
-    if (picked.length > 0) {
-      setAttachments((prev) => [...prev, ...picked]);
-      analytics.capture("file_attached", { file_count: picked.length });
+    if (room <= 0) {
+      alertEntryFull({ plusActive });
+      return;
     }
-  }, [attachments.length]);
+
+    // The system file picker has no selection limit, so the extra files are dropped here.
+    const picked = await pickDocuments();
+    const added = picked.slice(0, room);
+    if (added.length === 0) return;
+    setAttachments((prev) => [...prev, ...added]);
+    analytics.capture("file_attached", { file_count: added.length });
+    if (picked.length > added.length) {
+      alertEntryFull({ plusActive, skipped: picked.length - added.length });
+    }
+  }, [room, plusActive]);
+
+  const toggleRecording = useCallback(async () => {
+    if (!isRecording && room <= 0) {
+      alertEntryFull({ plusActive });
+      return;
+    }
+    await toggle();
+  }, [isRecording, room, plusActive, toggle]);
 
   const removeImage = useCallback((index: number) => {
     setImages((prev) => prev.filter((_, i) => i !== index));
@@ -94,6 +156,8 @@ export function useMediaAttachments({
     (to: Entry | undefined) => {
       // Stop the mic and drop any in-progress or finished-but-unsaved take.
       void cancel();
+      photoBatchRef.current += 1;
+      setAddingPhotos(false);
       setImages(to?.images ?? []);
       setAudios(to?.audios ?? []);
       setAttachments(to?.attachments ?? []);
@@ -106,6 +170,7 @@ export function useMediaAttachments({
     images,
     audios,
     attachments,
+    addingPhotos,
     isRecording,
     recordingDurationMs,
     recordingLevels,
@@ -114,7 +179,7 @@ export function useMediaAttachments({
     removeImage,
     removeAudio,
     removeAttachment,
-    toggleRecording: toggle,
+    toggleRecording,
     reset,
   };
 }

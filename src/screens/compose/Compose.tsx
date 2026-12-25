@@ -137,7 +137,8 @@ function ComposeContent({ navigation, route, existing, restored }: ComposeConten
   const inputRef = useRef<TextInput>(null);
   const keepFocus = useKeepFocus(inputRef);
 
-  const media = useMediaAttachments({ existing, restored });
+  const plusActive = usePlusStatus() === "active";
+  const media = useMediaAttachments({ existing, restored, plusActive });
   const draft = useComposeDraft({
     existing,
     restored,
@@ -146,7 +147,6 @@ function ComposeContent({ navigation, route, existing, restored }: ComposeConten
     initialTagId: route.params?.initialTagId,
   });
   const { location } = draft;
-  const plusStatus = usePlusStatus();
   const voice = useVoiceTranscription({
     onText: (text) =>
       draft.setText((prev) => (prev.trim() ? `${prev.trimEnd()}\n\n${text}` : text)),
@@ -156,7 +156,7 @@ function ComposeContent({ navigation, route, existing, restored }: ComposeConten
   const selectionRef = useRef<TextSelection | null>(null);
   const [dictatedCaret, setDictatedCaret] = useState<{ at: number } | null>(null);
   const dictation = useDictation({
-    plusActive: plusStatus === "active",
+    plusActive,
     onText: (spoken) => {
       const result = insertAtSelection(draft.text, spoken, selectionRef.current, MAX_ENTRY_LENGTH);
       draft.setText(result.text);
@@ -404,7 +404,7 @@ function ComposeContent({ navigation, route, existing, restored }: ComposeConten
                 audioUris={media.audios}
                 onRemoveAudio={removeAudio}
                 onTranscribeAudio={voice.transcribe}
-                transcribeLocked={plusStatus !== "active"}
+                transcribeLocked={!plusActive}
                 transcribing={voice.transcribing}
                 attachments={media.attachments}
                 onRemoveAttachment={media.removeAttachment}
@@ -412,8 +412,7 @@ function ComposeContent({ navigation, route, existing, restored }: ComposeConten
               />
             </ScrollView>
             <ComposeFooterBar
-              imageCount={media.images.length}
-              attachmentCount={media.attachments.length}
+              addingPhotos={media.addingPhotos}
               isRecording={media.isRecording}
               canSave={canSave}
               recordingDurationMs={media.recordingDurationMs}
