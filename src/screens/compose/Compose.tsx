@@ -185,16 +185,24 @@ function ComposeContent({ navigation, route, existing, restored }: ComposeConten
     [navigation, draft.flushDraft]
   );
 
-  // Leaving releases the recorder, so a take in progress would be lost.
-  usePreventRemove(media.isRecording, ({ data }) => {
-    Alert.alert("Discard the recording?", "It is still running. If you leave now, you lose it.", [
-      { text: "Keep recording", style: "cancel" },
-      {
-        text: "Discard",
-        style: "destructive",
-        onPress: () => navigation.dispatch(data.action),
-      },
-    ]);
+  // Leaving releases the recorder and stops adding photos, so unfinished media would be lost.
+  usePreventRemove(media.isRecording || media.addingPhotos, ({ data }) => {
+    const leave = () => navigation.dispatch(data.action);
+    if (media.isRecording) {
+      Alert.alert("Discard the recording?", "It is still running. If you leave now, you lose it.", [
+        { text: "Keep recording", style: "cancel" },
+        { text: "Discard", style: "destructive", onPress: leave },
+      ]);
+      return;
+    }
+    Alert.alert(
+      "Leave now?",
+      "Some photos are not in the entry yet. If you leave, you lose them.",
+      [
+        { text: "Stay", style: "cancel" },
+        { text: "Leave", style: "destructive", onPress: leave },
+      ]
+    );
   });
 
   // Pre-focus the writing surface when entering compose or switching to edit mode
@@ -219,7 +227,12 @@ function ComposeContent({ navigation, route, existing, restored }: ComposeConten
   };
 
   const handleCancel = () => {
-    if (!draft.hasChanges() && !media.isRecording && dictation.phase === "idle") {
+    if (
+      !draft.hasChanges() &&
+      !media.isRecording &&
+      !media.addingPhotos &&
+      dictation.phase === "idle"
+    ) {
       discardChanges();
       return;
     }

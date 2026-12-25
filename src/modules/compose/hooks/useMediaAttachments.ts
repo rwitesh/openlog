@@ -8,6 +8,7 @@ import type { DraftSnapshot } from "@/services/drafts/snapshot";
 import { downscaleImage, pickDocuments } from "@/services/media";
 import { openPaywall } from "@/services/purchases/plusActions";
 import type { Attachment, Entry } from "@/shared/types";
+import { reportError } from "@/shared/utils/devLog";
 import { FREE_ENTRY_ITEMS, PLUS_ENTRY_ITEMS } from "../types";
 
 /** Says that the entry is full. `skipped` is the number of picked files that did not fit. */
@@ -89,29 +90,36 @@ export function useMediaAttachments({
       return;
     }
 
-    const { granted } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!granted) return;
-
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: "images",
-      // Full quality here — downscaleImage performs the only re-encode.
-      quality: 1,
-      allowsMultipleSelection: true,
-      selectionLimit: room,
-    });
-    if (result.canceled) return;
-
+    // Set before the picker opens: Android closes it first and copies the photos after that.
     const batch = ++photoBatchRef.current;
     setAddingPhotos(true);
-    // One at a time: a full-size photo takes a lot of memory while it is resized.
-    for (const asset of result.assets) {
-      // Shrink before state so the preview and the durable copy share one small file.
-      const uri = await downscaleImage(asset.uri, asset);
-      if (batch !== photoBatchRef.current) return;
-      setImages((prev) => [...prev, uri]);
+    try {
+      const { granted } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!granted) return;
+
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: "images",
+        // Full quality here — downscaleImage performs the only re-encode.
+        quality: 1,
+        allowsMultipleSelection: true,
+        selectionLimit: room,
+      });
+      if (result.canceled || batch !== photoBatchRef.current) return;
+
+      // One at a time: a full-size photo takes a lot of memory while it is resized.
+      for (const asset of result.assets) {
+        // Shrink before state so the preview and the durable copy share one small file.
+        const uri = await downscaleImage(asset.uri, asset);
+        if (batch !== photoBatchRef.current) return;
+        setImages((prev) => [...prev, uri]);
+      }
+      analytics.capture("photo_attached", { photo_count: result.assets.length });
+    } catch (error) {
+      reportError("compose:pickImage", error);
+      if (batch === photoBatchRef.current) Alert.alert("Couldn’t add the photos", "Try again.");
+    } finally {
+      if (batch === photoBatchRef.current) setAddingPhotos(false);
     }
-    setAddingPhotos(false);
-    analytics.capture("photo_attached", { photo_count: result.assets.length });
   }, [room, plusActive]);
 
   const pickAttachments = useCallback(async () => {
