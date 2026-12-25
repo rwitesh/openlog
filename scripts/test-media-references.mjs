@@ -9,6 +9,7 @@ const root = ${JSON.stringify(new URL("../src/", import.meta.url).href)};
 const fakes = {
   "./database": "export async function runDb(fn) { return fn(globalThis.__mediaReferenceDb); }",
   "./tags": "export const MAX_TAGS_PER_ENTRY = 10;",
+  "react-native-quick-crypto": 'export { randomUUID } from "node:crypto";',
   "@/services/media/storage": "export function mediaFileUri(filename) { return filename; }",
 };
 export async function resolve(specifier, context, next) {

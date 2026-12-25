@@ -1,3 +1,4 @@
+import { randomUUID } from "react-native-quick-crypto";
 import { TAG_COLOR_IDS, type Tag, type TagColorId, type TagSummary } from "@/shared/types";
 import { runDb } from "./database";
 
@@ -16,12 +17,6 @@ export class TagNameTakenError extends Error {
     super("A tag with this name already exists.");
     this.name = "TagNameTakenError";
   }
-}
-
-function createId() {
-  return typeof crypto !== "undefined" && "randomUUID" in crypto
-    ? crypto.randomUUID()
-    : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
 export function normalizeTagName(value: string): { name: string; key: string } | null {
@@ -79,7 +74,7 @@ export async function createTag(input: { name: string; colorId: TagColorId }): P
     );
     if (existing) return toTag(existing);
 
-    const tag = { id: createId(), name: normalized.name, colorId: input.colorId };
+    const tag = { id: randomUUID(), name: normalized.name, colorId: input.colorId };
     const now = Date.now();
     await db.runAsync(
       "INSERT INTO tags (id, name, key, color_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
