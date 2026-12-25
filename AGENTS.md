@@ -70,7 +70,17 @@ The owner works alone and gives agents most of the work. Follow these rules with
 
 - Start each change on a new branch from a freshly pulled `main`. Use one branch for each pull request.
 - Sign every commit. Do not add AI attribution, such as `Co-Authored-By` lines or "Generated with" text.
-- Keep commit messages and pull request bodies short: what changed, and what you tested.
+- Commit message: one short title line, then at most three numbered points. Each point is one simple sentence that says what changed. Do not explain the cause, the code, or the tests.
+- Pull request body: the same numbered points, then one or two lines on what you tested and did not test.
+
+  ```text
+  fix: show Google Drive errors
+
+  1. Show a message when Google rejects the app.
+  2. Require OpenLog+ to restore from Google Drive.
+  3. Record Drive backup and restore events.
+  ```
+
 - Merge with a merge commit, and only when the owner asks. Never force-push `main`.
 - Do not commit untracked files that you did not create. Example: `docs/openlog-plus-plan.md` stays local.
 
