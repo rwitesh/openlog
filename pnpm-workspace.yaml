@@ -44,6 +44,7 @@ minimumReleaseAgeExclude:
   - babel-preset-expo@57.0.12 || 57.0.13
   - expo-build-properties@57.0.19 || 57.0.21 || 57.0.22
   - expo-modules-jsi@57.1.1
+  - react-native-quick-crypto@1.1.12
 
 patchedDependencies:
   '@kesha-antonov/react-native-background-downloader@4.8.0': patches/@kesha-antonov__react-native-background-downloader@4.8.0.patch

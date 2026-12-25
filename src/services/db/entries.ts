@@ -1,4 +1,5 @@
 import type * as SQLite from "expo-sqlite";
+import { randomUUID } from "react-native-quick-crypto";
 import { mediaFileUri } from "@/services/media/storage";
 import type { Entry, EntryLocation, NewEntryInput, Tag, UpdateEntryInput } from "@/shared/types";
 import { addMonths, startOfDay, startOfMonth } from "@/shared/utils/dates";
@@ -173,10 +174,7 @@ export type { NewEntryInput, UpdateEntryInput };
 /** Inserts a new entry and returns the created record. */
 export async function createEntry(input: NewEntryInput): Promise<Entry> {
   return runDb(async (db) => {
-    const id =
-      typeof crypto !== "undefined" && "randomUUID" in crypto
-        ? crypto.randomUUID()
-        : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    const id = randomUUID();
     const createdAt = input.createdAt ?? Date.now();
     const updatedAt = createdAt;
     const [lat, lng, locationName] = locationParams(input.location);
