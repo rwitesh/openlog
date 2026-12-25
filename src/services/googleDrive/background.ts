@@ -4,7 +4,7 @@ import * as TaskManager from "expo-task-manager";
 import { reportError } from "@/shared/utils/devLog";
 import { runDriveBackup } from "./backup";
 import { getDriveBackupAvailability } from "./drive";
-import { deleteLeftoverDriveFiles } from "./restore";
+import { deleteLeftoverBackupFiles } from "./restore";
 import { getDriveConfig } from "./state";
 
 const DRIVE_BACKUP_TASK = "openlog-drive-backup";
@@ -24,7 +24,7 @@ TaskManager.defineTask(DRIVE_BACKUP_TASK, async () => {
 
 /** Prepares Drive backup when the bundle loads, with or without UI. */
 export function startDriveBackups(): void {
-  deleteLeftoverDriveFiles();
+  deleteLeftoverBackupFiles();
   void syncDriveBackupSchedule();
 }
 

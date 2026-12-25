@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { register } from "node:module";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
+import { strToU8, Zip, ZipPassThrough, zipSync } from "fflate";
 
 // expo-file-system is replaced with an in-memory stand-in that keeps file contents and open
 // handles, so export, import and inspect run end to end in Node with the real fflate archive code.
@@ -48,6 +49,8 @@ export class File {
     let position = 0;
     const handle = {
       size: fs.files.get(uri)?.length ?? 0,
+      get offset() { return position; },
+      set offset(value) { position = value; },
       readBytes(length) {
         fs.onRead?.(name);
         const bytes = fs.files.get(uri) ?? new Uint8Array(0);
@@ -80,13 +83,13 @@ import { existsSync } from "node:fs";
 const root = ${JSON.stringify(new URL("../src/", import.meta.url).href)};
 const fakes = {
   "expo-file-system": ${JSON.stringify(fakeFileSystem)},
-  "expo-file-system/legacy": "export {};",
+  "expo-file-system/legacy": "export async function getFreeDiskStorageAsync() { return globalThis.__fakeFs.freeBytes ?? 1e12; }",
   "react-native-quick-crypto": 'export { randomUUID } from "node:crypto";',
   "expo-sqlite": "export const defaultDatabaseDirectory = null;",
   "@/services/db/database": ${JSON.stringify(fakeDatabase)},
   "@/modules/entry/store/EntryStore": "export function notifyStoreReload() {}",
   "@/services/drafts/store": "export async function discardAllDrafts() {}",
-  "@/shared/utils/appInfo": "export const APP_VERSION = '1.0.0';",
+  "@/shared/utils/appInfo": "export const APP_VERSION = '1.0.0'; export const formatBytes = (bytes) => bytes + ' B';",
   "@/shared/utils/devLog": "export function reportError() {} export function logDevWarning() {}",
 };
 function moduleUrl(base) {
@@ -179,6 +182,7 @@ test.beforeEach(() => {
   fs.dirs.clear();
   fs.openHandles.clear();
   fs.onRead = null;
+  fs.freeBytes = null;
   sql.exec("DELETE FROM entries; DELETE FROM tags;");
 });
 
@@ -225,12 +229,33 @@ async function exportLargeBackup() {
   return fileUri;
 }
 
-test("inspect yields while reading the archive, so a cancel lands before it finishes", async () => {
+test("a backup that is cut off or damaged does not restore", async () => {
   const fileUri = await exportLargeBackup();
+  const whole = fs.files.get(fileUri);
+  fs.files.set(fileUri, whole.slice(0, -100));
+  await assert.rejects(inspectBackupArchive(fileUri), /Not a valid/);
+  await assert.rejects(importBackupArchive(fileUri), /Not a valid/);
 
-  const run = runWithTimerCancel((signal) => inspectBackupArchive(fileUri, { signal }));
-  await assert.rejects(run.result, /Inspection cancelled/);
-  assert.equal(run.wasSettledBeforeTimer(), false);
+  const damaged = whole.slice();
+  damaged[Math.floor(damaged.length / 2)] ^= 1;
+  fs.files.set(fileUri, damaged);
+  await assert.rejects(importBackupArchive(fileUri), /damaged/);
+  assert.equal(sql.prepare("SELECT COUNT(*) AS count FROM entries").get().count, 1);
+  assert.equal(fs.openHandles.size, 0);
+});
+
+test("a full phone stops a backup and a restore with the space to free", async () => {
+  const fileUri = await exportLargeBackup();
+  const buffer = 50 * 1024 * 1024;
+  fs.freeBytes = buffer + LARGE - 1;
+  await assert.rejects(importBackupArchive(fileUri), /^BackupLimitError: Free up \d+ B/);
+  fs.files.delete(fileUri);
+  await assert.rejects(exportBackupArchive(), /^BackupLimitError: Free up \d+ B/);
+  assert.deepEqual(cachedBackups(), []);
+
+  fs.freeBytes = buffer + LARGE + 10_000;
+  await assert.rejects(exportBackupArchive({ copiesToPhone: true }), /Free up/);
+  await assert.doesNotReject(exportBackupArchive());
 });
 
 test("import yields while reading, and a cancel there leaves no media handle open", async () => {
@@ -259,4 +284,43 @@ test("an uncancelled export restores through import with its media", async () =>
   assert.equal(fs.files.get("file:///documents/media/large.jpg").length, LARGE);
   assert.deepEqual(progress.at(-1), [fs.files.get(fileUri).length, fs.files.get(fileUri).length]);
   assert.equal(fs.openHandles.size, 0);
+});
+
+/** A ZIP that, like a backup, keeps its sizes in data descriptors after each file. */
+function streamedZip(files) {
+  const chunks = [];
+  const zip = new Zip((error, chunk) => {
+    if (error) throw error;
+    chunks.push(chunk);
+  });
+  for (const [name, text] of Object.entries(files)) {
+    const member = new ZipPassThrough(name);
+    zip.add(member);
+    member.push(strToU8(text), true);
+  }
+  zip.end();
+  return new Uint8Array(Buffer.concat(chunks));
+}
+
+test("attachments that are ZIP files themselves restore unchanged", async () => {
+  const files = {
+    "report.docx": zipSync({ "word/document.xml": strToU8("<w/>") }),
+    "streamed.zip": streamedZip({ "a.txt": "first", "manifest.json": "not the manifest" }),
+    "empty.txt": new Uint8Array(0),
+  };
+  fs.dirs.add("file:///documents/media");
+  for (const [name, bytes] of Object.entries(files)) {
+    fs.files.set(`file:///documents/media/${name}`, bytes);
+  }
+  addEntry("entry-1", Object.keys(files));
+  const { fileUri } = await exportBackupArchive();
+  sql.exec("DELETE FROM entries;");
+  for (const name of Object.keys(files)) fs.files.delete(`file:///documents/media/${name}`);
+
+  const preview = await inspectBackupArchive(fileUri);
+  assert.equal(preview.counts.media, 3);
+  assert.equal((await importBackupArchive(fileUri)).importedCount, 1);
+  for (const [name, bytes] of Object.entries(files)) {
+    assert.deepEqual(fs.files.get(`file:///documents/media/${name}`), bytes, name);
+  }
 });

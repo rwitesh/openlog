@@ -15,6 +15,7 @@ import {
 } from "@/modules/settings";
 import {
   type ArchiveCounts,
+  BackupLimitError,
   cancelActiveBackup,
   cancelActiveImport,
   copyBackupToDirectory,
@@ -24,6 +25,7 @@ import {
   type InspectBackupResult,
   importBackupArchive,
   inspectBackupArchive,
+  isPhoneFolder,
   MissingBackupMediaError,
   pickBackupArchiveFile,
   pickBackupDestinationDirectory,
@@ -132,9 +134,11 @@ export function DataBackupSettingsScreen() {
       progress: { text: "Preparing the backup" },
     });
 
+    let exported: File | null = null;
     try {
       const result = await exportBackupArchive({
         signal: controller.signal,
+        copiesToPhone: targetDir !== null && isPhoneFolder(targetDir),
         onProgress: (processed, total, phase) => {
           service.update(
             phase === "entries"
@@ -148,28 +152,11 @@ export function DataBackupSettingsScreen() {
         },
       });
 
+      exported = new File(result.fileUri);
       if (controller.signal.aborted) throw new Error("Backup cancelled");
 
       if (targetDir) {
-        try {
-          await copyBackupToDirectory(result.fileUri, result.filename, targetDir);
-        } catch (copyErr) {
-          reportError("backup:copyToDirectory", copyErr);
-          const isAvailable = await Sharing.isAvailableAsync();
-          if (isAvailable) {
-            await Sharing.shareAsync(result.fileUri, {
-              mimeType: "application/octet-stream",
-              UTI: "public.archive",
-            });
-            try {
-              new File(result.fileUri).delete();
-            } catch {
-              // ignore
-            }
-          } else {
-            throw copyErr;
-          }
-        }
+        await copyBackupToDirectory(result.fileUri, result.filename, targetDir);
       } else if (useShareFallback) {
         const isAvailable = await Sharing.isAvailableAsync();
         if (isAvailable) {
@@ -177,11 +164,6 @@ export function DataBackupSettingsScreen() {
             mimeType: "application/octet-stream",
             UTI: "public.archive",
           });
-          try {
-            new File(result.fileUri).delete();
-          } catch {
-            // ignore
-          }
         } else {
           throw new Error("No storage destination available on this device.");
         }
@@ -206,15 +188,23 @@ export function DataBackupSettingsScreen() {
         return;
       }
       const missingMedia = error instanceof MissingBackupMediaError;
+      const overLimit = error instanceof BackupLimitError;
       // The export already reported the missing media.
-      if (!missingMedia) reportError("backup:export", error);
+      if (!missingMedia && !overLimit) reportError("backup:export", error);
       analytics.capture("backup_export_failed");
       const message = missingMedia
         ? "An attached file is missing."
-        : "Check your storage, then try again.";
+        : overLimit
+          ? error.message
+          : "Check the space in the folder, or choose another folder.";
       setBackupResult("localBackup", { state: "failed", at: Date.now(), message });
       if (!isWatching()) void notifyBackupError("Can’t back up", message);
     } finally {
+      try {
+        if (exported?.exists) exported.delete();
+      } catch (error) {
+        logDevWarning("settings:cleanupExportTemp", error);
+      }
       setExportController(null);
       service.end();
     }
@@ -223,7 +213,6 @@ export function DataBackupSettingsScreen() {
   const executeImport = async (
     fileUri: string,
     counts?: ArchiveCounts,
-    uncompressedBytes?: number,
     expectedArchiveBytes?: number
   ) => {
     const controller = new AbortController();
@@ -251,7 +240,6 @@ export function DataBackupSettingsScreen() {
           );
         },
         counts,
-        uncompressedBytes,
         expectedArchiveBytes,
       });
 
@@ -281,7 +269,8 @@ export function DataBackupSettingsScreen() {
         setBackupResult("localRestore", { state: "stopped" });
         return;
       }
-      reportError("backup:import", error);
+      const overLimit = error instanceof BackupLimitError;
+      if (!overLimit) reportError("backup:import", error);
       let byteSize = expectedArchiveBytes;
       if (byteSize === undefined) {
         try {
@@ -294,7 +283,7 @@ export function DataBackupSettingsScreen() {
       analytics.capture("backup_import_failed", {
         byte_size: byteSize ?? null,
       });
-      const message = IMPORT_FAILURE_MESSAGE;
+      const message = overLimit ? error.message : IMPORT_FAILURE_MESSAGE;
       setBackupResult("localRestore", { state: "failed", at: Date.now(), message });
       if (!isWatching())
         void notifyBackupError("Can’t restore", `${message} Your timeline did not change.`);
@@ -321,7 +310,10 @@ export function DataBackupSettingsScreen() {
     try {
       fileUri = await pickBackupArchiveFile();
     } catch (_error) {
-      Alert.alert("Can’t open the file", "Choose another backup file.");
+      Alert.alert(
+        "Can’t open the file",
+        "Choose another backup file, or free up storage on this phone."
+      );
       return;
     }
 
@@ -353,8 +345,7 @@ export function DataBackupSettingsScreen() {
       dateStyle: "medium",
     });
     const entryLabel = `${preview.counts.entry.toLocaleString()} ${preview.counts.entry === 1 ? "entry" : "entries"}`;
-    const startImport = () =>
-      void executeImport(fileUri, preview.counts, preview.uncompressedBytes, preview.archiveBytes);
+    const startImport = () => void executeImport(fileUri, preview.counts, preview.archiveBytes);
     const cancelImport = () => {
       try {
         new File(fileUri).delete();

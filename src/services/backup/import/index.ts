@@ -1,7 +1,4 @@
 import { Directory, File, FileMode, Paths } from "expo-file-system";
-import * as FileSystem from "expo-file-system/legacy";
-import { defaultDatabaseDirectory } from "expo-sqlite";
-import { strFromU8, Unzip, UnzipInflate, UnzipPassThrough } from "fflate";
 
 import { notifyStoreReload } from "@/modules/entry/store/EntryStore";
 import { runDb } from "@/services/db/database";
@@ -16,13 +13,13 @@ import {
   assertBackupMediaReferences,
   assertBackupTimelineData,
   BACKUP_LIMITS,
-  BACKUP_YIELD_BYTES,
-  calculateRequiredImportBytes,
+  BackupLimitError,
   extractMediaFilename,
   releaseImportGate,
-  validateArchivePath,
+  restoreBytes,
   waitForExportGate,
 } from "../utils";
+import { phoneSpaceProblem } from "../utils/storage";
 import {
   type BackupTimelineData,
   type ImportBackupOptions,
@@ -30,48 +27,8 @@ import {
   MANIFEST_FILENAME,
   TIMELINE_DATA_FILENAME,
 } from "../utils/types";
+import { readArchiveMember, readArchiveMembers, readArchiveText } from "./archive";
 import { replaceTimelineData } from "./timeline";
-
-function getExistingTimelineDiskBytes(): number {
-  let bytes = 0;
-  try {
-    if (defaultDatabaseDirectory) {
-      const dbDirUri = defaultDatabaseDirectory.startsWith("file://")
-        ? defaultDatabaseDirectory
-        : `file://${defaultDatabaseDirectory}`;
-      for (const suffix of ["", "-wal", "-shm"] as const) {
-        const file = new File(dbDirUri, `app.db${suffix}`);
-        if (file.exists) bytes += file.info().size ?? 0;
-      }
-    }
-  } catch {
-    // ignore
-  }
-  try {
-    const mediaDir = mediaDirectory();
-    if (mediaDir.exists) {
-      for (const item of mediaDir.list()) {
-        if (item instanceof File && item.exists) {
-          bytes += item.info().size ?? 0;
-        }
-      }
-    }
-  } catch {
-    // ignore
-  }
-  return bytes;
-}
-
-function concat(chunks: Uint8Array[]): Uint8Array {
-  const size = chunks.reduce((sum, chunk) => sum + chunk.length, 0);
-  const result = new Uint8Array(size);
-  let offset = 0;
-  for (const chunk of chunks) {
-    result.set(chunk, offset);
-    offset += chunk.length;
-  }
-  return result;
-}
 
 function deleteLiveMedia(filenames: readonly string[]): void {
   const directory = mediaDirectory();
@@ -199,9 +156,6 @@ export async function importBackupArchive(
   const sourceFile = new File(fileUri);
   if (!sourceFile.exists) throw new Error("Selected backup file does not exist.");
   const archiveBytes = sourceFile.info().size ?? 0;
-  if (archiveBytes > BACKUP_LIMITS.archiveBytes) {
-    throw new Error("Backup file is too large to import.");
-  }
   if (options?.signal?.aborted) throw new Error("Import cancelled");
   if (
     options?.expectedArchiveBytes !== undefined &&
@@ -212,192 +166,56 @@ export async function importBackupArchive(
     );
   }
 
-  const existingTimelineBytes = getExistingTimelineDiskBytes();
-  const requiredBytes = calculateRequiredImportBytes({
-    archiveBytes,
-    existingTimelineBytes,
-    uncompressedBytes: options?.uncompressedBytes,
-    expectedArchiveBytes: options?.expectedArchiveBytes,
-  });
-
-  let freeBytes: number | null = null;
-  try {
-    if (typeof FileSystem.getFreeDiskStorageAsync === "function") {
-      freeBytes = await FileSystem.getFreeDiskStorageAsync();
-    }
-  } catch {
-    // Storage check is unsupported on web or test environments.
-  }
-  if (typeof freeBytes === "number" && freeBytes > 0) {
-    if (freeBytes < requiredBytes) {
-      throw new Error(
-        "Insufficient storage to import backup. OpenLog requires free space for staging."
-      );
-    }
-  }
-
   await waitForExportGate();
   acquireImportGate();
 
-  const manifestChunks: Uint8Array[] = [];
-  const timelineChunks: Uint8Array[] = [];
-  let failure: Error | null = null;
-  let totalUncompressed = 0;
-  let manifestBytes = 0;
-  let timelineBytes = 0;
-  let mediaCount = 0;
   let stagingDir: Directory | null = null;
-  // A cancelled or failed read stops before the member's final chunk, so its handle is closed here.
-  const openMediaHandles = new Set<ReturnType<File["open"]>>();
-  const paths = new Set<string>();
-  const mediaNames = new Set<string>();
-  const normalizedMediaNames = new Set<string>();
-
+  let input: ReturnType<File["open"]> | null = null;
   try {
-    stagingDir = new Directory(Paths.cache, `openlog-import-${Date.now()}`);
-    stagingDir.create({ idempotent: true, intermediates: true });
-    const stagingMediaDir = new Directory(stagingDir, "incoming-media");
-    stagingMediaDir.create({ intermediates: true });
+    input = sourceFile.open(FileMode.ReadOnly);
+    const members = readArchiveMembers(input);
+    const manifestMember = members.find((member) => member.name === MANIFEST_FILENAME);
+    const timelineMember = members.find((member) => member.name === TIMELINE_DATA_FILENAME);
+    if (!manifestMember) throw new Error(`Invalid backup file: ${MANIFEST_FILENAME} missing.`);
+    if (!timelineMember) throw new Error(`Invalid backup file: ${TIMELINE_DATA_FILENAME} missing.`);
 
-    const unzipper = new Unzip();
-    unzipper.register(UnzipInflate);
-    unzipper.register(UnzipPassThrough);
+    const media = members.filter((member) => member.name.startsWith("media/"));
+    const mediaNames = new Set(media.map((member) => extractMediaFilename(member.name)));
+    if (new Set([...mediaNames].map(mediaNameKey)).size !== media.length) {
+      throw new Error("Invalid backup file: duplicate media filename.");
+    }
 
-    unzipper.onfile = (member) => {
-      if (failure) return;
-      if (options?.signal?.aborted) {
-        failure = new Error("Import cancelled");
-        return;
-      }
+    const spaceProblem = await phoneSpaceProblem(
+      restoreBytes({
+        mediaBytes: media.reduce((sum, member) => sum + member.size, 0),
+        timelineBytes: timelineMember.size,
+      })
+    );
+    if (spaceProblem) throw new BackupLimitError(spaceProblem);
 
-      try {
-        validateArchivePath(member.name, paths);
-      } catch (err) {
-        failure = err instanceof Error ? err : new Error(String(err));
-        return;
-      }
-
-      paths.add(member.name);
-      if (member.originalSize !== undefined && member.originalSize > BACKUP_LIMITS.memberBytes) {
-        failure = new Error("Invalid backup file: archive member is too large.");
-        return;
-      }
-
-      let mediaHandle: ReturnType<File["open"]> | null = null;
-      let memberBytes = 0;
-      const closeMediaHandle = () => {
-        if (!mediaHandle) return;
-        openMediaHandles.delete(mediaHandle);
-        mediaHandle.close();
-        mediaHandle = null;
-      };
-
-      try {
-        if (member.name.startsWith("media/")) {
-          const filename = extractMediaFilename(member.name);
-          const filenameKey = mediaNameKey(filename);
-          if (normalizedMediaNames.has(filenameKey)) {
-            throw new Error("Invalid backup file: duplicate media filename.");
-          }
-          normalizedMediaNames.add(filenameKey);
-          mediaNames.add(filename);
-          mediaCount++;
-          if (mediaCount > BACKUP_LIMITS.media) {
-            throw new Error("Invalid backup file: too many media files.");
-          }
-          const destination = new File(stagingMediaDir, filename);
-          destination.create({ overwrite: true });
-          mediaHandle = destination.open(FileMode.WriteOnly);
-          openMediaHandles.add(mediaHandle);
-        }
-      } catch (error) {
-        failure = error instanceof Error ? error : new Error(String(error));
-        return;
-      }
-
-      member.ondata = (error, chunk, final) => {
-        if (error) {
-          failure = error instanceof Error ? error : new Error(String(error));
-          closeMediaHandle();
-          return;
-        }
-        if (options?.signal?.aborted) {
-          failure = new Error("Import cancelled");
-          closeMediaHandle();
-          return;
-        }
-        memberBytes += chunk.length;
-        totalUncompressed += chunk.length;
-        if (
-          memberBytes > BACKUP_LIMITS.memberBytes ||
-          totalUncompressed > BACKUP_LIMITS.uncompressedBytes
-        ) {
-          failure = new Error("Invalid backup file: archive expands beyond the import limit.");
-          closeMediaHandle();
-          return;
-        }
-
-        try {
-          if (member.name === MANIFEST_FILENAME) {
-            manifestBytes += chunk.length;
-            if (manifestBytes > BACKUP_LIMITS.manifestBytes) {
-              throw new Error("Invalid backup manifest: manifest data too large.");
-            }
-            manifestChunks.push(chunk);
-          } else if (member.name === TIMELINE_DATA_FILENAME) {
-            timelineBytes += chunk.length;
-            if (timelineBytes > BACKUP_LIMITS.timelineDataBytes) {
-              throw new Error("Invalid backup data: timeline data too large.");
-            }
-            timelineChunks.push(chunk);
-          } else if (mediaHandle) {
-            mediaHandle.writeBytes(chunk);
-          }
-          if (final) {
-            closeMediaHandle();
-          }
-        } catch (writeError) {
-          failure = writeError instanceof Error ? writeError : new Error(String(writeError));
-          closeMediaHandle();
-        }
-      };
-      member.start();
+    let read = 0;
+    const source = {
+      handle: input,
+      signal: options?.signal,
+      onRead: (bytes: number) => {
+        read += bytes;
+        options?.onProgress?.(read, archiveBytes);
+      },
     };
-
-    const input = sourceFile.open(FileMode.ReadOnly);
-    try {
-      const size = input.size ?? 0;
-      let read = 0;
-      let bytesSinceYield = 0;
-      while (read < size) {
-        if (failure) throw failure;
-        if (options?.signal?.aborted) throw new Error("Import cancelled");
-        const chunk = input.readBytes(Math.min(256 * 1024, size - read));
-        if (chunk.length === 0) break;
-        read += chunk.length;
-        options?.onProgress?.(read, size);
-        unzipper.push(chunk, read === size);
-        bytesSinceYield += chunk.length;
-        if (bytesSinceYield >= BACKUP_YIELD_BYTES) {
-          bytesSinceYield = 0;
-          await new Promise((resolve) => setTimeout(resolve, 0));
-        }
-      }
-    } finally {
-      input.close();
-    }
-
-    if (failure) throw failure;
-    if (!paths.has(MANIFEST_FILENAME) || manifestChunks.length === 0) {
-      throw new Error(`Invalid backup file: ${MANIFEST_FILENAME} missing.`);
-    }
-    if (!paths.has(TIMELINE_DATA_FILENAME) || timelineChunks.length === 0) {
-      throw new Error(`Invalid backup file: ${TIMELINE_DATA_FILENAME} missing.`);
-    }
+    const manifestText = await readArchiveText({
+      ...source,
+      member: manifestMember,
+      maxBytes: BACKUP_LIMITS.manifestBytes,
+    });
+    const timelineText = await readArchiveText({
+      ...source,
+      member: timelineMember,
+      maxBytes: BACKUP_LIMITS.timelineDataBytes,
+    });
 
     let rawManifest: unknown;
     try {
-      rawManifest = JSON.parse(strFromU8(concat(manifestChunks)));
+      rawManifest = JSON.parse(manifestText);
     } catch {
       throw new Error("Invalid backup manifest: malformed JSON.");
     }
@@ -405,13 +223,13 @@ export async function importBackupArchive(
 
     let rawTimeline: unknown;
     try {
-      rawTimeline = JSON.parse(strFromU8(concat(timelineChunks)));
+      rawTimeline = JSON.parse(timelineText);
     } catch {
       throw new Error("Invalid backup data: malformed JSON.");
     }
     assertBackupTimelineData(rawTimeline);
 
-    assertBackupCounts({ manifest: rawManifest, timeline: rawTimeline, mediaCount });
+    assertBackupCounts({ manifest: rawManifest, timeline: rawTimeline, mediaCount: media.length });
     if (options?.counts) {
       if (
         options.counts.entry !== rawManifest.counts.entry ||
@@ -420,7 +238,28 @@ export async function importBackupArchive(
         throw new Error("Backup counts do not match the expected counts.");
       }
     }
+
+    stagingDir = new Directory(Paths.cache, `openlog-import-${Date.now()}`);
+    stagingDir.create({ idempotent: true, intermediates: true });
+    const stagingMediaDir = new Directory(stagingDir, "incoming-media");
+    stagingMediaDir.create({ intermediates: true });
+    for (const member of media) {
+      if (options?.signal?.aborted) throw new Error("Import cancelled");
+      const destination = new File(stagingMediaDir, extractMediaFilename(member.name));
+      destination.create({ overwrite: true });
+      const output = destination.open(FileMode.WriteOnly);
+      try {
+        await readArchiveMember({
+          ...source,
+          member,
+          onChunk: (chunk) => output.writeBytes(chunk),
+        });
+      } finally {
+        output.close();
+      }
+    }
     if (options?.signal?.aborted) throw new Error("Import cancelled");
+    options?.onProgress?.(archiveBytes, archiveBytes);
 
     await commitStagedRestore({
       stagedMedia: stagingMediaDir,
@@ -431,13 +270,7 @@ export async function importBackupArchive(
   } catch (error) {
     throw error instanceof Error ? error : new Error("The import could not be completed.");
   } finally {
-    for (const handle of openMediaHandles) {
-      try {
-        handle.close();
-      } catch (error) {
-        logDevWarning("backup:importMediaHandle", error);
-      }
-    }
+    input?.close();
     if (stagingDir?.exists) {
       try {
         stagingDir.delete();

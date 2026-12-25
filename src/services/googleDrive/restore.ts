@@ -5,8 +5,8 @@ import { commitStagedRestore } from "@/services/backup/import";
 import {
   acquireImportGate,
   BACKUP_LIMITS,
-  IMPORT_SAFETY_BUFFER_BYTES,
   releaseImportGate,
+  restoreBytes,
   waitForExportGate,
 } from "@/services/backup/utils";
 import { getBackupStatus, setBackupResult } from "@/services/backup/utils/status";
@@ -15,6 +15,7 @@ import { hasPlusAccess } from "@/services/purchases/purchases";
 import { logDevWarning, reportError } from "@/shared/utils/devLog";
 import { backupCrypto, hashFile, openSealedFile } from "./crypto";
 import {
+  assertPhoneSpace,
   cancelledError,
   DriveBackupError,
   type DriveFile,
@@ -49,8 +50,8 @@ import {
 } from "./state";
 
 const HEADER_MAX_BYTES = 64 * 1024;
-// The timeline limit plus room for the media list and the encryption overhead.
-const SNAPSHOT_MAX_BYTES = BACKUP_LIMITS.timelineDataBytes + 32 * 1024 * 1024;
+/** A snapshot is read whole, so memory limits it. It holds the text and a list of the media. */
+export const SNAPSHOT_MAX_BYTES = BACKUP_LIMITS.timelineDataBytes + 32 * 1024 * 1024;
 
 function cacheFile(name: string): File {
   return new File(
@@ -82,11 +83,16 @@ async function downloadBytes({
  * Deletes the temporary files of a backup or restore that stopped with the app. They can be large
  * and can hold decrypted media. Call it only at start, before any run can use such a file.
  */
-export function deleteLeftoverDriveFiles(): void {
-  const leftover = /^(drive-|openlog-drive-restore-|snapshot-)/;
+export function deleteLeftoverBackupFiles(): void {
+  const leftover = /^(drive-|openlog-drive-restore-|openlog-backup-|openlog-import-|snapshot-)/;
   try {
     for (const item of new Directory(Paths.cache).list()) {
       if (leftover.test(item.name)) item.delete();
+    }
+    // The file picker copies a backup here first. Other picked files can belong to a draft.
+    const picked = new Directory(Paths.cache, "DocumentPicker");
+    if (picked.exists) {
+      for (const item of picked.list()) if (item.name.endsWith(".openlog")) item.delete();
     }
   } catch (error) {
     reportError("driveBackup:deleteLeftovers", error);
@@ -231,11 +237,15 @@ export async function restoreFromDrive(input: {
       if (!reusable) pending.push(item);
     }
 
-    const downloadBytesTotal = pending.reduce((sum, item) => sum + item.size, 0);
-    const required = downloadBytesTotal * (keys ? 2 : 1) + IMPORT_SAFETY_BUFFER_BYTES;
-    if (Paths.availableDiskSpace > 0 && Paths.availableDiskSpace < required) {
-      throw new DriveBackupError("server", "Free up storage on this phone.");
-    }
+    const sizes = pending.map((item) => item.size);
+    // An encrypted file is on the phone twice until it is open. Files are opened one at a time.
+    const largest = keys ? sizes.reduce((max, size) => Math.max(max, size), 0) : 0;
+    await assertPhoneSpace(
+      restoreBytes({
+        mediaBytes: sizes.reduce((sum, size) => sum + size, largest),
+        timelineBytes: Number(input.snapshot.size ?? 0),
+      })
+    );
 
     const remoteByName = new Map<string, DriveFile>();
     for (const file of listing.files)
