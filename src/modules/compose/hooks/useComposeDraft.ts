@@ -4,7 +4,12 @@ import { Alert, AppState } from "react-native";
 import { addEntry, patchEntry } from "@/modules/entry";
 import { getTag, getTags, MAX_TAGS_PER_ENTRY } from "@/services/db/tags";
 import { type DraftSnapshot, draftSignature } from "@/services/drafts/snapshot";
-import { discardDraft, NEW_ENTRY_DRAFT, writeDraft } from "@/services/drafts/store";
+import {
+  deleteDraftSources,
+  discardDraft,
+  NEW_ENTRY_DRAFT,
+  writeDraft,
+} from "@/services/drafts/store";
 import { getCachedPlace, useLocation } from "@/services/location";
 import { MissingMediaError } from "@/services/media";
 import type { Attachment, Entry, Tag } from "@/shared/types";
@@ -150,6 +155,30 @@ export function useComposeDraft({
     return () => clearTimeout(timer);
   }, [signature, persistDraft]);
 
+  // Settles when no save is copying the draft's files.
+  const saveRun = useRef<Promise<void>>(Promise.resolve());
+  const shownFiles = useRef<string[]>([]);
+
+  /** Deletes temporary files once neither a save nor a draft write needs them. */
+  const releaseFiles = useCallback((uris: string[]) => {
+    if (uris.length === 0) return;
+    const key = latest.current.draftKey;
+    saveRun.current
+      .then(() => deleteDraftSources({ key, uris }))
+      .catch((error) => reportError("compose:releaseFiles", error));
+  }, []);
+
+  // Covers every way a file leaves the draft: removed, discarded, or replaced by its saved copy.
+  useEffect(() => {
+    const files = [
+      ...media.images,
+      ...media.audios,
+      ...media.attachments.map((attachment) => attachment.uri),
+    ];
+    releaseFiles(shownFiles.current.filter((uri) => !files.includes(uri)));
+    shownFiles.current = files;
+  }, [media.images, media.audios, media.attachments, releaseFiles]);
+
   // Swiping the app away from recents happens after it leaves the foreground; an
   // unmount covers any exit the screen did not flush. Both keep what changed since the last autosave.
   useEffect(() => {
@@ -159,8 +188,9 @@ export function useComposeDraft({
     return () => {
       subscription.remove();
       persistDraft();
+      releaseFiles(shownFiles.current);
     };
-  }, [persistDraft]);
+  }, [persistDraft, releaseFiles]);
 
   const restoreFields = useCallback(
     (entry: Entry) => {
@@ -187,6 +217,10 @@ export function useComposeDraft({
     if (!canSave) return "aborted";
 
     setSaving(true);
+    let settle = () => {};
+    saveRun.current = new Promise((resolve) => {
+      settle = resolve;
+    });
     try {
       const input = await fromDraft({
         text,
@@ -221,6 +255,7 @@ export function useComposeDraft({
       Alert.alert("Couldn't save", message);
       return "aborted";
     } finally {
+      settle();
       setSaving(false);
     }
   }, [

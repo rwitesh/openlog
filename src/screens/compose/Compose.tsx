@@ -191,7 +191,11 @@ function ComposeContent({ navigation, route, existing, restored }: ComposeConten
     if (media.isRecording) {
       Alert.alert("Discard the recording?", "It is still running. If you leave now, you lose it.", [
         { text: "Keep recording", style: "cancel" },
-        { text: "Discard", style: "destructive", onPress: leave },
+        {
+          text: "Discard",
+          style: "destructive",
+          onPress: () => void media.cancelRecording().then(leave),
+        },
       ]);
       return;
     }
