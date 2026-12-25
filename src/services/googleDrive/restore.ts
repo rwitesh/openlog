@@ -89,11 +89,6 @@ export function deleteLeftoverBackupFiles(): void {
     for (const item of new Directory(Paths.cache).list()) {
       if (leftover.test(item.name)) item.delete();
     }
-    // The file picker copies a backup here first. Other picked files can belong to a draft.
-    const picked = new Directory(Paths.cache, "DocumentPicker");
-    if (picked.exists) {
-      for (const item of picked.list()) if (item.name.endsWith(".openlog")) item.delete();
-    }
   } catch (error) {
     reportError("driveBackup:deleteLeftovers", error);
   }

@@ -77,6 +77,43 @@ export async function persistMedia(sourceUri: string, ext: string): Promise<stri
   throw new Error("The media file could not be saved.");
 }
 
+// The cache folders that only the recorder and the pickers write to. iOS records to "ExpoAudio".
+const TEMPORARY_FOLDERS = [
+  "Audio",
+  "ExpoAudio",
+  "ImagePicker",
+  "ImageManipulator",
+  "DocumentPicker",
+];
+
+/** Deletes picked or recorded files that nothing uses now. Files outside the cache are kept. */
+export function deleteTemporaryMedia(uris: Iterable<string>): void {
+  const cache = Paths.cache.uri.endsWith("/") ? Paths.cache.uri : `${Paths.cache.uri}/`;
+  for (const uri of uris) {
+    try {
+      const file = new File(uri);
+      if (file.uri.startsWith(cache) && file.exists) file.delete();
+    } catch (error) {
+      reportError("media:deleteTemporary", error);
+    }
+  }
+}
+
+/**
+ * Deletes picked or recorded files left by an app that stopped. Entries and drafts have their own
+ * copies. Call it only when the bundle loads, before a screen or a restore can use such a file.
+ */
+export function deleteLeftoverMedia(): void {
+  for (const name of TEMPORARY_FOLDERS) {
+    try {
+      const folder = new Directory(Paths.cache, name);
+      if (folder.exists) folder.delete();
+    } catch (error) {
+      reportError("media:deleteLeftovers", error);
+    }
+  }
+}
+
 /** Thrown when a save references a media file that is not on disk. The UI shows the message. */
 export class MissingMediaError extends Error {}
 

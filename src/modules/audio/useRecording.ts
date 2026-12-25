@@ -162,6 +162,7 @@ export function useRecording({ trackAnalytics = true }: { trackAnalytics?: boole
     try {
       if (recorder.getStatus().isRecording) {
         await recorder.stop();
+        if (recorder.uri) deleteTake(recorder.uri);
       }
     } catch {
       // Handle might already be disposed

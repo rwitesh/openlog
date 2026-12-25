@@ -5,7 +5,7 @@ import { Alert } from "react-native";
 import { analytics } from "@/config/analytics";
 import { useRecording } from "@/modules/audio";
 import type { DraftSnapshot } from "@/services/drafts/snapshot";
-import { downscaleImage, pickDocuments } from "@/services/media";
+import { deleteTemporaryMedia, downscaleImage, pickDocuments } from "@/services/media";
 import { openPaywall } from "@/services/purchases/plusActions";
 import type { Attachment, Entry } from "@/shared/types";
 import { reportError } from "@/shared/utils/devLog";
@@ -93,6 +93,8 @@ export function useMediaAttachments({
     // Set before the picker opens: Android closes it first and copies the photos after that.
     const batch = ++photoBatchRef.current;
     setAddingPhotos(true);
+    // Files that do not end up in the entry: originals of smaller copies, and dropped photos.
+    const unused = new Set<string>();
     try {
       const { granted } = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!granted) return;
@@ -104,20 +106,24 @@ export function useMediaAttachments({
         allowsMultipleSelection: true,
         selectionLimit: room,
       });
+      for (const asset of result.assets ?? []) unused.add(asset.uri);
       if (result.canceled || batch !== photoBatchRef.current) return;
 
       // One at a time: a full-size photo takes a lot of memory while it is resized.
       for (const asset of result.assets) {
         // Shrink before state so the preview and the durable copy share one small file.
         const uri = await downscaleImage(asset.uri, asset);
+        unused.add(uri);
         if (batch !== photoBatchRef.current) return;
         setImages((prev) => [...prev, uri]);
+        unused.delete(uri);
       }
       analytics.capture("photo_attached", { photo_count: result.assets.length });
     } catch (error) {
       reportError("compose:pickImage", error);
       if (batch === photoBatchRef.current) Alert.alert("Couldn’t add the photos", "Try again.");
     } finally {
+      deleteTemporaryMedia(unused);
       if (batch === photoBatchRef.current) setAddingPhotos(false);
     }
   }, [room, plusActive]);
@@ -131,6 +137,7 @@ export function useMediaAttachments({
     // The system file picker has no selection limit, so the extra files are dropped here.
     const picked = await pickDocuments();
     const added = picked.slice(0, room);
+    deleteTemporaryMedia(picked.slice(room).map((file) => file.uri));
     if (added.length === 0) return;
     setAttachments((prev) => [...prev, ...added]);
     analytics.capture("file_attached", { file_count: added.length });
@@ -188,6 +195,7 @@ export function useMediaAttachments({
     removeAudio,
     removeAttachment,
     toggleRecording,
+    cancelRecording: cancel,
     reset,
   };
 }

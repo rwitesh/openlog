@@ -1,7 +1,7 @@
 import { Directory, File, Paths } from "expo-file-system";
 
 import { fileExtension } from "@/services/media/attachments";
-import { createMediaFilename } from "@/services/media/storage";
+import { createMediaFilename, deleteTemporaryMedia } from "@/services/media/storage";
 import type { Attachment } from "@/shared/types";
 import { reportError } from "@/shared/utils/devLog";
 import {
@@ -182,6 +182,11 @@ export function discardDraft(key: string): Promise<void> {
     const dir = draftDirectory(key);
     if (dir.exists) dir.delete();
   });
+}
+
+/** Deletes picked or recorded files after the queued writes for `key`, which may still copy them. */
+export function deleteDraftSources({ key, uris }: { key: string; uris: string[] }): Promise<void> {
+  return enqueue(key, async () => deleteTemporaryMedia(uris));
 }
 
 /** Removes every stored draft, e.g. when all entries are deleted. */
