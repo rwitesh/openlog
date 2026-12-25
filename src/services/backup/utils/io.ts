@@ -45,6 +45,11 @@ export async function pickBackupDestinationDirectory(): Promise<Directory | null
   }
 }
 
+/** Whether a copy to a picked Android folder uses the phone's own storage, not a card or a cloud. */
+export function isPhoneFolder(folder: Directory): boolean {
+  return /\/tree\/(primary|home)(:|%3A)|providers\.downloads\.documents\//i.test(folder.uri);
+}
+
 /**
  * Copies a completed backup archive to a destination directory using native streaming,
  * then removes the temporary archive from cache.
@@ -57,7 +62,17 @@ export async function copyBackupToDirectory(
   const sourceFile = new File(fileUri);
   if (!sourceFile.exists) throw new Error("Backup file could not be found.");
   if (sourceFile.name !== filename) sourceFile.rename(filename);
-  await sourceFile.copy(targetDir, { overwrite: true });
+  try {
+    await sourceFile.copy(targetDir, { overwrite: true });
+  } catch (error) {
+    // A part of a backup must not stay in the folder and look like a whole one.
+    try {
+      for (const item of targetDir.list()) if (item.name === filename) item.delete();
+    } catch (cleanupError) {
+      logDevWarning("copyBackupToDirectory:deletePartial", cleanupError);
+    }
+    throw error;
+  }
   try {
     sourceFile.delete();
   } catch (err) {

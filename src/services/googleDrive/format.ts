@@ -3,7 +3,6 @@ import {
   assertBackupManifest,
   assertBackupMediaReferences,
   assertBackupTimelineData,
-  BACKUP_LIMITS,
 } from "../backup/utils/index.ts";
 import type { BackupManifest, BackupTimelineData } from "../backup/utils/types.ts";
 import { mediaNameKey } from "../db/validation.ts";
@@ -616,11 +615,9 @@ export function parseSnapshot(input: {
   }
   assertBackupManifest(data.manifest);
   assertBackupTimelineData(data.timeline);
-  if (data.media.length > BACKUP_LIMITS.media) throw new BackupIntegrityError();
 
   const names = new Set<string>();
   const keys = new Set<string>();
-  let totalBytes = 0;
   for (const item of data.media as unknown[]) {
     if (
       !isRecord(item) ||
@@ -631,9 +628,8 @@ export function parseSnapshot(input: {
       item.name === ".." ||
       typeof item.sha256 !== "string" ||
       !/^[0-9a-f]{64}$/.test(item.sha256) ||
-      !Number.isInteger(item.size) ||
+      !Number.isSafeInteger(item.size) ||
       (item.size as number) < 0 ||
-      (item.size as number) > BACKUP_LIMITS.memberBytes ||
       item.object !==
         mediaObjectName({
           crypto: input.crypto,
@@ -648,10 +644,6 @@ export function parseSnapshot(input: {
     if (keys.has(key)) throw new BackupIntegrityError();
     keys.add(key);
     names.add(item.name);
-    totalBytes += item.size as number;
-  }
-  if (totalBytes > BACKUP_LIMITS.uncompressedBytes) {
-    throw new BackupIntegrityError("This backup is too large.");
   }
   assertBackupCounts({ manifest: data.manifest, timeline: data.timeline, mediaCount: names.size });
   assertBackupMediaReferences(data.timeline.entries, names);
@@ -670,6 +662,11 @@ export interface RemoteObject {
  * can upload media before it uploads the snapshot that uses it.
  */
 export const MEDIA_REMOVAL_GRACE_MS = 48 * 60 * 60 * 1000;
+
+/** The bytes on Drive of plain bytes, which encryption makes a little longer. */
+export function sealedSize(bytes: number, encrypted: boolean): number {
+  return encrypted ? bytes + SEALED_OVERHEAD_BYTES : bytes;
+}
 
 /** Media that a new snapshot needs and Drive does not hold yet. Each object is listed once. */
 export function planMediaUploads(input: {

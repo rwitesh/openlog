@@ -208,84 +208,52 @@ export function assertBackupTimelineData(data: unknown): asserts data is BackupT
   }
 }
 
+/**
+ * Free space limits a backup, not these numbers. They cover what the ZIP format and memory allow:
+ * offsets in a ZIP have 32 bits, and the JSON files and the file list are read whole.
+ */
 export const BACKUP_LIMITS = {
-  archiveBytes: 512 * 1024 * 1024,
-  uncompressedBytes: 2 * 1024 * 1024 * 1024,
-  memberBytes: 256 * 1024 * 1024,
+  archiveBytes: 4 * 1024 * 1024 * 1024 - 1,
+  directoryBytes: 64 * 1024 * 1024,
   timelineDataBytes: 64 * 1024 * 1024,
-  manifestBytes: 64 * 1024 * 1024,
-  media: 100_000,
+  manifestBytes: 1024 * 1024,
 } as const;
 
 /** Archive reads pause for the UI after this many bytes so progress renders and Cancel can land. */
 export const BACKUP_YIELD_BYTES = 2 * 1024 * 1024;
 
-export const IMPORT_SAFETY_BUFFER_BYTES = 50 * 1024 * 1024;
-
-export interface ExportSizeLimitsInput {
-  manifestBytes: number;
-  timelineBytes: number;
-  mediaBytes: readonly number[];
-}
-
-/** Keeps successful exports within the limits enforced by import. */
-export function assertBackupExportSizeLimits({
-  manifestBytes,
-  timelineBytes,
-  mediaBytes,
-}: ExportSizeLimitsInput): void {
-  if (manifestBytes > BACKUP_LIMITS.manifestBytes) {
-    throw new Error("Backup manifest is too large to import.");
-  }
-  if (timelineBytes > BACKUP_LIMITS.timelineDataBytes) {
-    throw new Error("Backup data is too large to import.");
-  }
-  if (mediaBytes.length > BACKUP_LIMITS.media) {
-    throw new Error("Backup contains too many media files to import.");
-  }
-  const total = manifestBytes + timelineBytes + mediaBytes.reduce((sum, bytes) => sum + bytes, 0);
-  if (total > BACKUP_LIMITS.uncompressedBytes) {
-    throw new Error("Backup expands beyond the import limit.");
-  }
-  if (mediaBytes.some((bytes) => bytes > BACKUP_LIMITS.memberBytes)) {
-    throw new Error("A media file is too large to include in a restorable backup.");
+/** A backup or restore that cannot run. The message is written for the person. */
+export class BackupLimitError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "BackupLimitError";
   }
 }
 
 export function assertBackupArchiveSize(bytes: number): void {
   if (bytes > BACKUP_LIMITS.archiveBytes) {
-    throw new Error("Backup is too large to import.");
+    throw new BackupLimitError("A local backup can’t be larger than 4 GB.");
   }
 }
 
-export interface StoragePreflightParams {
-  archiveBytes: number;
-  existingTimelineBytes: number;
-  uncompressedBytes?: number;
-  expectedArchiveBytes?: number;
-  safetyBufferBytes?: number;
+export function assertTimelineDataSize(bytes: number): void {
+  if (bytes > BACKUP_LIMITS.timelineDataBytes) {
+    throw new BackupLimitError("Your entries have too much text for one backup.");
+  }
 }
 
 /**
- * Calculates the required free disk storage before an import begins.
- * Uses exact uncompressedBytes when the archive size matches expectedArchiveBytes;
- * otherwise conservatively reserves the full allowed expansion capacity up to BACKUP_LIMITS.uncompressedBytes.
+ * Free bytes that a restore needs: the new media, plus the database, its journal and the search
+ * index. The old timeline is already on the disk and goes only after the new one is saved.
  */
-export function calculateRequiredImportBytes({
-  archiveBytes,
-  existingTimelineBytes,
-  uncompressedBytes,
-  expectedArchiveBytes,
-  safetyBufferBytes = IMPORT_SAFETY_BUFFER_BYTES,
-}: StoragePreflightParams): number {
-  const isSizeUnchanged =
-    expectedArchiveBytes !== undefined && expectedArchiveBytes === archiveBytes;
-  const estimatedStagingBytes =
-    uncompressedBytes !== undefined && uncompressedBytes > 0 && isSizeUnchanged
-      ? Math.min(uncompressedBytes, BACKUP_LIMITS.uncompressedBytes)
-      : Math.min(Math.max(archiveBytes * 4, 10 * 1024 * 1024), BACKUP_LIMITS.uncompressedBytes);
-
-  return archiveBytes + estimatedStagingBytes + existingTimelineBytes + safetyBufferBytes;
+export function restoreBytes({
+  mediaBytes,
+  timelineBytes,
+}: {
+  mediaBytes: number;
+  timelineBytes: number;
+}): number {
+  return mediaBytes + timelineBytes * 3;
 }
 
 /**

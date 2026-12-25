@@ -2,6 +2,8 @@ import { requireOptionalNativeModule } from "expo";
 import { File, FileMode, Paths, UploadTask, UploadType } from "expo-file-system";
 import { Platform } from "react-native";
 
+import { phoneSpaceProblem } from "@/services/backup/utils/storage";
+import { hashFile } from "./crypto";
 import { DRIVE_BACKUP_SCOPE } from "./format";
 
 interface DriveAuthorizationModule {
@@ -38,7 +40,7 @@ export function timelineChangedError(): DriveBackupError {
  * only what the person can do. The cause is technical and goes only to error reports.
  */
 export class DriveBackupError extends Error {
-  readonly code: "auth" | "network" | "quota" | "server" | "cancelled" | "plus" | "busy";
+  readonly code: "auth" | "network" | "quota" | "space" | "server" | "cancelled" | "plus" | "busy";
   constructor(code: DriveBackupError["code"], message: string, cause?: unknown) {
     super(message, { cause });
     this.name = "DriveBackupError";
@@ -110,6 +112,22 @@ export async function connectDriveAccount(session: DriveSession): Promise<string
   if (!email) throw new DriveBackupError("auth", "Try again.", "Google returned no account.");
   session.accountEmail = email;
   return email;
+}
+
+/** Free bytes in the Google account, or null when it has no limit or Google does not say. */
+export async function driveFreeBytes(session: DriveSession): Promise<number | null> {
+  const response = await driveFetch(
+    session,
+    "https://www.googleapis.com/drive/v3/about?fields=storageQuota(limit,usage)"
+  );
+  const body = (await response.json()) as { storageQuota?: { limit?: string; usage?: string } };
+  const free = Number(body.storageQuota?.limit) - Number(body.storageQuota?.usage);
+  return Number.isNaN(free) ? null : Math.max(0, free);
+}
+
+export async function assertPhoneSpace(bytes: number): Promise<void> {
+  const problem = await phoneSpaceProblem(bytes);
+  if (problem) throw new DriveBackupError("space", problem);
 }
 
 export async function revokeDriveAccess(accountEmail: string): Promise<void> {
@@ -329,8 +347,10 @@ export async function downloadAppFile(input: {
     },
     isDone: (value): value is true => value === true,
   });
-  const info = destination.info({ md5: true });
-  if (file.md5Checksum && info.md5 !== file.md5Checksum) {
+  if (
+    file.md5Checksum &&
+    (await hashFile(destination, session.signal, "md5")) !== file.md5Checksum
+  ) {
     destination.delete();
     throw new DriveBackupError("server", "Try again.", "Download MD5 mismatch.");
   }
@@ -340,23 +360,28 @@ export async function downloadAppFile(input: {
 const RESUME_COPY_BYTES = 1024 * 1024;
 
 /** Writes the bytes of source from offset to its end into a cache file, for a resumed upload. */
-function copyTail(source: File, offset: number): File {
+async function copyTail(source: File, offset: number, signal?: AbortSignal): Promise<File> {
   const tail = new File(Paths.cache, `drive-upload-${Date.now()}.part`);
   tail.create({ overwrite: true });
   const input = source.open(FileMode.ReadOnly);
   const output = tail.open(FileMode.WriteOnly);
+  let done = false;
   try {
     input.offset = offset;
     for (;;) {
+      if (signal?.aborted) throw cancelledError();
       const chunk = input.readBytes(RESUME_COPY_BYTES);
       if (chunk.length === 0) break;
       output.writeBytes(chunk);
+      await new Promise((resolve) => setTimeout(resolve, 0));
     }
+    done = true;
+    return tail;
   } finally {
     input.close();
     output.close();
+    if (!done && tail.exists) tail.delete();
   }
-  return tail;
 }
 
 /** Asks Drive how much of a resumable upload it holds. Returns the file when it is complete. */
@@ -400,7 +425,7 @@ export async function uploadAppFile(input: {
 }): Promise<DriveFile> {
   const { session, source } = input;
   const size = source.info().size ?? 0;
-  const localMd5 = source.info({ md5: true }).md5;
+  const localMd5 = await hashFile(source, session.signal, "md5");
   let sessionUrl: string | null = null;
 
   const startSession = () =>
@@ -442,8 +467,13 @@ export async function uploadAppFile(input: {
         if ("expired" in status) sessionUrl = null;
         else offset = status.offset;
       }
+      // Only a resume copies the file. With no room for the copy, the upload starts again.
+      if (offset > 0 && (await phoneSpaceProblem(size - offset))) {
+        sessionUrl = null;
+        offset = 0;
+      }
       sessionUrl ??= await startSession();
-      const body = offset > 0 ? copyTail(source, offset) : source;
+      const body = offset > 0 ? await copyTail(source, offset, session.signal) : source;
       try {
         const task = new UploadTask(body, sessionUrl, {
           httpMethod: "PUT",
@@ -470,7 +500,7 @@ export async function uploadAppFile(input: {
     isDone: (value): value is DriveFile => !(value instanceof Response),
   });
 
-  if (localMd5 && uploaded.md5Checksum && uploaded.md5Checksum !== localMd5) {
+  if (uploaded.md5Checksum && uploaded.md5Checksum !== localMd5) {
     await deleteAppFile(session, uploaded.id);
     throw new DriveBackupError("server", "Try again.", "Upload MD5 mismatch.");
   }

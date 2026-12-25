@@ -294,6 +294,15 @@ test("parseSnapshot accepts a valid snapshot and rejects unsafe ones", () => {
   assert.throws(() => parseSnapshot({ crypto, keys: null, text: JSON.stringify(snapshot) }));
 });
 
+test("parseSnapshot accepts media of any size", () => {
+  const snapshot = sampleSnapshot(null);
+  snapshot.media[0].size = 20 * 1024 ** 3;
+  const parse = () => parseSnapshot({ crypto, keys: null, text: JSON.stringify(snapshot) });
+  assert.equal(parse().media[0].size, 20 * 1024 ** 3);
+  snapshot.media[0].size = -1;
+  assert.throws(parse, BackupIntegrityError);
+});
+
 test("only media that Drive does not hold is uploaded, and a changed hash uploads again", () => {
   const keys = null;
   const item = (name, hash) => ({

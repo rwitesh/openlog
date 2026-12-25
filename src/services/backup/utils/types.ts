@@ -69,12 +69,7 @@ export interface InspectBackupResult {
   createdAt: number;
   appVersion: string;
   counts: { entry: number; tag?: number; media: number };
-  uncompressedBytes?: number;
-  archiveBytes?: number;
-}
-
-export interface InspectBackupOptions {
-  signal?: AbortSignal;
+  archiveBytes: number;
 }
 
 export interface ExportBackupResult {
@@ -87,6 +82,8 @@ export interface ExportBackupResult {
 export type ExportBackupPhase = "entries" | "media";
 
 export interface ExportBackupOptions {
+  /** The finished backup is then copied to a folder on this phone, so it needs its space twice. */
+  copiesToPhone?: boolean;
   signal?: AbortSignal;
   onProgress?: (processed: number, total: number, phase: ExportBackupPhase) => void;
 }
@@ -99,6 +96,5 @@ export interface ImportBackupOptions {
   signal?: AbortSignal;
   onProgress?: (processedBytes: number, totalBytes: number) => void;
   counts?: { entry: number; tag?: number; media: number };
-  uncompressedBytes?: number;
   expectedArchiveBytes?: number;
 }

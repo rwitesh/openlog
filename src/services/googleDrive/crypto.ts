@@ -78,9 +78,13 @@ const CHUNK_BYTES = 1024 * 1024;
 /** Lets the UI render and a cancel land between chunks of a long file. */
 const yieldToUi = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-/** Streams the file through SHA-256. */
-export async function hashFile(file: File, signal?: AbortSignal): Promise<string> {
-  const hash = backupCrypto.createSha256();
+/** Streams the file through SHA-256, or MD5 to compare it with the checksum that Drive stores. */
+export async function hashFile(
+  file: File,
+  signal?: AbortSignal,
+  algorithm: "sha256" | "md5" = "sha256"
+): Promise<string> {
+  const hash = createHash(algorithm);
   const handle = file.open(FileMode.ReadOnly);
   try {
     for (;;) {
@@ -93,7 +97,7 @@ export async function hashFile(file: File, signal?: AbortSignal): Promise<string
   } finally {
     handle.close();
   }
-  return hash.hex();
+  return hash.digest("hex");
 }
 
 /** Encrypts source into a new cache file and returns it. The caller deletes the result. */

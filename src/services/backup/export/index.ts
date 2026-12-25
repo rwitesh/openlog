@@ -9,11 +9,13 @@ import { reportError } from "@/shared/utils/devLog";
 import {
   acquireExportGate,
   assertBackupArchiveSize,
-  assertBackupExportSizeLimits,
+  assertTimelineDataSize,
   BACKUP_YIELD_BYTES,
+  BackupLimitError,
   releaseExportGate,
   waitForImportGate,
 } from "../utils";
+import { phoneSpaceProblem } from "../utils/storage";
 import {
   ARCHIVE_EXTENSION,
   ARCHIVE_FORMAT,
@@ -267,11 +269,12 @@ export async function exportBackupArchive(
 
     const manifestBytes = strToU8(JSON.stringify(manifest));
     const timelineBytes = strToU8(JSON.stringify(timelineData));
-    assertBackupExportSizeLimits({
-      manifestBytes: manifestBytes.length,
-      timelineBytes: timelineBytes.length,
-      mediaBytes: mediaFiles.map((file) => file.info().size ?? 0),
-    });
+    assertTimelineDataSize(timelineBytes.length);
+    const mediaBytes = mediaFiles.reduce((sum, file) => sum + (file.info().size ?? 0), 0);
+    assertBackupArchiveSize(mediaBytes);
+    const expectedBytes = mediaBytes + timelineBytes.length;
+    const spaceProblem = await phoneSpaceProblem(expectedBytes * (options?.copiesToPhone ? 2 : 1));
+    if (spaceProblem) throw new BackupLimitError(spaceProblem);
 
     let archiveBytes = 0;
     let archiveError: Error | null = null;
@@ -310,6 +313,7 @@ export async function exportBackupArchive(
         progress,
         signal: options?.signal,
       });
+      if (archiveError) throw archiveError;
       options?.onProgress?.(index + 1, mediaFiles.length, "media");
     }
 

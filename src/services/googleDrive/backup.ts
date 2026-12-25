@@ -2,29 +2,22 @@ import { File, Paths } from "expo-file-system";
 import { getNetworkStateAsync, type NetworkState, NetworkStateType } from "expo-network";
 
 import { analytics } from "@/config/analytics";
-import {
-  type BackupSnapshot,
-  collectBackupSnapshot,
-  MissingBackupMediaError,
-} from "@/services/backup/export";
+import { collectBackupSnapshot, MissingBackupMediaError } from "@/services/backup/export";
 import { hasTimelineEntries } from "@/services/backup/import";
-import {
-  acquireExportGate,
-  assertBackupExportSizeLimits,
-  BACKUP_LIMITS,
-  releaseExportGate,
-  waitForImportGate,
-} from "@/services/backup/utils";
+import { acquireExportGate, releaseExportGate, waitForImportGate } from "@/services/backup/utils";
 import { hasPlusAccess } from "@/services/purchases/purchases";
+import { formatBytes } from "@/shared/utils/appInfo";
 import { reportError } from "@/shared/utils/devLog";
 import { backupCrypto, hashFile, sealFile } from "./crypto";
 import {
+  assertPhoneSpace,
   cancelledError,
   connectDriveAccount,
   DriveBackupError,
   type DriveFile,
   type DriveSession,
   deleteAppFile,
+  driveFreeBytes,
   getDriveBackupAvailability,
   listAppFiles,
   revokeDriveAccess,
@@ -47,6 +40,7 @@ import {
   SNAPSHOT_PREFIX,
   type SnapshotMedia,
   sealBytes,
+  sealedSize,
   snapshotBytes,
   snapshotObjectName,
   toBase64,
@@ -60,6 +54,7 @@ import {
   findDriveBackup,
   readBackupHeader,
   readSnapshot,
+  SNAPSHOT_MAX_BYTES,
 } from "./restore";
 import {
   getDriveActivity,
@@ -281,7 +276,6 @@ async function backUp(input: {
       }
       throw error;
     });
-    assertWithinLimits(collected);
 
     media = [];
     const hashes: typeof cache.hashes = {};
@@ -316,6 +310,18 @@ async function backUp(input: {
   } finally {
     releaseExportGate();
   }
+
+  const snapshotSize = sealedSize(utf8(JSON.stringify(snapshot)).length, keys !== null);
+  if (snapshotSize > SNAPSHOT_MAX_BYTES) {
+    throw new DriveBackupError("server", "Your entries have too much text for one backup.");
+  }
+  await assertDriveSpace({
+    session,
+    bytes: planMediaUploads({ media, remote }).reduce(
+      (sum, item) => sum + sealedSize(item.size, keys !== null),
+      snapshotSize
+    ),
+  });
 
   remote = await uploadMissingMedia({ session, keys, media, filesByObject, remote });
   // Another device that writes to this backup can delete media while this run uploads. A new
@@ -365,21 +371,27 @@ async function backUp(input: {
   return { at: createdAt, bytes, entries: snapshot.manifest.counts.entry };
 }
 
-/** A restore refuses a backup over these limits, so a run that goes past one says which. */
-function assertWithinLimits({ manifest, timeline, mediaFiles }: BackupSnapshot): void {
-  const mediaBytes = mediaFiles.map((file) => file.info().size ?? 0);
-  if (mediaBytes.some((bytes) => bytes > BACKUP_LIMITS.memberBytes)) {
-    const limit = BACKUP_LIMITS.memberBytes / (1024 * 1024);
-    throw new DriveBackupError("server", `A file is larger than ${limit} MB.`);
-  }
+/** Stops before the uploads when Google Drive cannot hold them. An upload can still find it full. */
+async function assertDriveSpace({
+  session,
+  bytes,
+}: {
+  session: DriveSession;
+  bytes: number;
+}): Promise<void> {
+  let free: number | null = null;
   try {
-    assertBackupExportSizeLimits({
-      manifestBytes: utf8(JSON.stringify(manifest)).length,
-      timelineBytes: utf8(JSON.stringify(timeline)).length,
-      mediaBytes,
-    });
-  } catch {
-    throw new DriveBackupError("server", "Your timeline is too large.");
+    free = await driveFreeBytes(session);
+  } catch (error) {
+    if (session.signal?.aborted) throw cancelledError();
+    // Google still refuses an upload that does not fit, so the backup can go on.
+    reportError("driveBackup:freeSpace", error);
+  }
+  if (free !== null && free < bytes) {
+    throw new DriveBackupError(
+      "quota",
+      `Free up ${formatBytes(bytes - free)} in your Google account, then try again.`
+    );
   }
 }
 
@@ -398,6 +410,7 @@ async function uploadMissingMedia(input: {
     setDriveActivity({ kind: "backup", phase: "uploading", done: index, total: uploads.length });
     const source = input.filesByObject.get(item.object);
     if (!source?.exists) throw timelineChangedError();
+    if (keys) await assertPhoneSpace(item.size);
     const body = keys
       ? await sealFile({ source, keys, objectName: item.object, signal: session.signal })
       : source;
