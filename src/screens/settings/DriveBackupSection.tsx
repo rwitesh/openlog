@@ -203,6 +203,8 @@ export function DriveBackupSection({
   };
 
   const whileSheetBusy = async (work: () => Promise<void>) => {
+    // An app lock removes the form, and a new one does not know that the work still runs.
+    if (sheetBusy.current) return;
     sheetBusy.current = true;
     try {
       await work();
@@ -744,7 +746,7 @@ export function DriveBackupSection({
         {flow.step === "setup" ? (
           <SetupForm
             change={flow.change}
-            onCancel={() => setFlow({ step: "idle" })}
+            onCancel={closeForm}
             onSubmit={(password) => whileSheetBusy(() => finishSetup(flow.session, password))}
           />
         ) : null}
@@ -805,7 +807,7 @@ export function DriveBackupSection({
         {flow.step === "unlock" ? (
           <UnlockForm
             onStartNew={flow.snapshot ? undefined : () => confirmStartNew(flow.session)}
-            onCancel={() => setFlow({ step: "idle" })}
+            onCancel={closeForm}
             onSubmit={(secret) =>
               whileSheetBusy(async () => {
                 const { session, listing, snapshot } = flow;
