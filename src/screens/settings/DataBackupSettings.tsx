@@ -1,3 +1,4 @@
+import Feather from "@expo/vector-icons/Feather";
 import { useFocusEffect } from "@react-navigation/native";
 import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
@@ -33,15 +34,17 @@ import { startBackupService } from "@/services/backup/service";
 import { SNAPSHOTS_TO_KEEP } from "@/services/googleDrive/format";
 import { getDriveConfig, useDriveActivity } from "@/services/googleDrive/state";
 import {
+  areNotificationsOff,
   notifyBackupError,
   notifyBackupExportComplete,
   notifyBackupImportComplete,
+  openNotificationSettings,
 } from "@/services/notifications";
 import { ThemedText } from "@/shared/components/ThemedText";
 import { confirmDestructive } from "@/shared/utils/confirm";
 import { logDevWarning, reportError } from "@/shared/utils/devLog";
 import { formatBytes, formatEntryCount } from "@/shared/utils/format";
-import { press, radius, space, tagColors, typography, useTheme } from "@/theme";
+import { metrics, press, radius, space, tagColors, typography, useTheme } from "@/theme";
 import {
   DriveBackupSection,
   formatDate,
@@ -78,6 +81,22 @@ function useTimelineStorage(busy: boolean): {
   return { usage, refresh };
 }
 
+/** Checks again when the person comes back from the phone settings. */
+function useNotificationsOff(): boolean {
+  const [off, setOff] = useState(false);
+  useFocusEffect(
+    useCallback(() => {
+      const refresh = () => void areNotificationsOff().then(setOff);
+      refresh();
+      const subscription = AppState.addEventListener("change", (state) => {
+        if (state === "active") refresh();
+      });
+      return () => subscription.remove();
+    }, [])
+  );
+  return off;
+}
+
 // A run outlives the screen that started it, so this is not state of one screen.
 let screenFocused = false;
 
@@ -96,6 +115,7 @@ export function DataBackupSettingsScreen() {
   const backupResult = useBackupResult("localBackup");
   const restoreResult = useBackupResult("localRestore");
   const storage = useTimelineStorage(isImporting || driveRestoring);
+  const notificationsOff = useNotificationsOff();
   useFocusEffect(
     useCallback(() => {
       screenFocused = true;
@@ -380,6 +400,23 @@ export function DataBackupSettingsScreen() {
 
   return (
     <SettingsScreenScroll>
+      {notificationsOff ? (
+        <Pressable
+          onPress={() => void openNotificationSettings()}
+          hitSlop={space.sm}
+          style={({ pressed }) => [styles.notificationNote, pressed && press]}
+          accessibilityRole="button"
+          accessibilityHint="Opens the phone settings"
+        >
+          <Feather name="bell-off" size={metrics.iconSm} color={colors.destructive} />
+          <ThemedText
+            style={[typography.caption, styles.notificationText, { color: colors.destructive }]}
+          >
+            Notifications are off. Tap to turn them on.
+          </ThemedText>
+        </Pressable>
+      ) : null}
+
       <DriveBackupSection isWatching={isWatching} />
 
       <SettingsGroup label="LOCAL BACKUP">
@@ -503,6 +540,16 @@ function StorageUsage({ usage }: { usage: TimelineStorage | null }) {
 }
 
 const styles = StyleSheet.create({
+  notificationNote: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.sm,
+    marginHorizontal: space.xl,
+    marginBottom: space.lg,
+  },
+  notificationText: {
+    flexShrink: 1,
+  },
   storage: {
     gap: space.md,
     padding: space.lg,

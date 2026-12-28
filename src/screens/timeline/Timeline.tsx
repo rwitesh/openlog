@@ -1,13 +1,14 @@
 import { useFocusEffect } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTimelineEntries } from "@/modules/entry";
 import { TimelineSearchLayer } from "@/modules/search";
 import { AddEntryFab, FAB_CLEARANCE, TimelineFeed, TimelineHeader } from "@/modules/timeline";
 import type { RootStackParamList } from "@/navigation/types";
-import { requestNotificationPermission } from "@/services/notifications";
+import { useAppLocked } from "@/services/auth";
+import { remindAboutNotifications } from "@/services/notifications";
 import { openPaywall } from "@/services/purchases/plusActions";
 import { usePlusStatus } from "@/services/purchases/purchases";
 import { startOfDay } from "@/shared/utils/dates";
@@ -15,8 +16,8 @@ import { useTheme } from "@/theme";
 
 type Nav = NativeStackNavigationProp<RootStackParamList, "Timeline">;
 
-// Let the timeline settle before the OS permission dialog interrupts.
-const PERMISSION_PROMPT_DELAY_MS = 1200;
+// Let the timeline settle before the notification reminder interrupts.
+const REMINDER_DELAY_MS = 1200;
 
 export function TimelineScreen({ navigation }: { navigation: Nav }) {
   const insets = useSafeAreaInsets();
@@ -28,20 +29,15 @@ export function TimelineScreen({ navigation }: { navigation: Nav }) {
   const plusStatus = usePlusStatus();
   const showPlus = plusStatus === "inactive";
 
-  const permissionAskedRef = useRef(false);
+  const appLocked = useAppLocked();
 
-  // Focus, not mount: onboarding lands here via both goBack and replace.
+  // An alert would show above the lock screen, so the reminder waits for the unlock.
   useFocusEffect(
     useCallback(() => {
-      if (permissionAskedRef.current) return;
-      permissionAskedRef.current = true;
-
-      const timer = setTimeout(
-        () => void requestNotificationPermission(),
-        PERMISSION_PROMPT_DELAY_MS
-      );
+      if (appLocked) return;
+      const timer = setTimeout(() => void remindAboutNotifications(), REMINDER_DELAY_MS);
       return () => clearTimeout(timer);
-    }, [])
+    }, [appLocked])
   );
 
   // Newest-first feed; future entries load in full so Home can preview the nearest ones.
