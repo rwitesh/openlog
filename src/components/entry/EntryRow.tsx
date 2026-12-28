@@ -47,7 +47,7 @@ interface EntryRowProps {
 function EntryRowBase({ entry, animate, activeTagId }: EntryRowProps) {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { theme } = useTheme();
-  const { removeEntry, removeImage } = useEntries();
+  const { removeImage } = useEntries();
   const { colors, motion } = theme;
   const opacity = useRef(new Animated.Value(animate && motion.level !== "reduced" ? 0 : 1)).current;
   const translateY = useRef(
@@ -87,13 +87,6 @@ function EntryRowBase({ entry, animate, activeTagId }: EntryRowProps) {
     navigation.navigate("Compose", { entryId: entry.id, mode: "edit" });
   };
 
-  const handleDelete = () => {
-    removeEntry(entry.id).catch((error) => {
-      reportError("entry:delete", error);
-      Alert.alert("Could not delete", "Try again.");
-    });
-  };
-
   const bodyText = entry.text?.trim() ? entry.text : undefined;
   const previewText = bodyText?.slice(0, PREVIEW_LENGTH);
   const images = entry.images ?? [];
@@ -106,22 +99,23 @@ function EntryRowBase({ entry, animate, activeTagId }: EntryRowProps) {
   const rowTags = activeTagId ? entry.tags.filter((tag) => tag.id !== activeTagId) : entry.tags;
   const locationName = entry.location ? locationPlaceTitle(entry.location) : undefined;
 
-  const [isTruncated, setIsTruncated] = useState(() => {
-    if (!bodyText) return false;
-    return bodyText.length > 300 || bodyText.split("\n").length > 6;
-  });
+  // The text that the layout cut off. An edit changes the text, so an old result cannot stay.
+  const [truncatedText, setTruncatedText] = useState<string>();
+  const isTruncated =
+    bodyText !== undefined &&
+    (bodyText.length > 300 || bodyText.split("\n").length > 6 || truncatedText === bodyText);
 
   const handleTextLayout = useCallback(
     (e: NativeSyntheticEvent<TextLayoutEventData>) => {
       if (!bodyText) return;
       const lines = e.nativeEvent.lines;
       if (lines.length > 6) {
-        setIsTruncated(true);
+        setTruncatedText(bodyText);
         return;
       }
       const renderedChars = lines.reduce((acc, l) => acc + l.text.length, 0);
       if (bodyText.trim().length > renderedChars + 2) {
-        setIsTruncated(true);
+        setTruncatedText(bodyText);
       }
     },
     [bodyText]
@@ -150,6 +144,8 @@ function EntryRowBase({ entry, animate, activeTagId }: EntryRowProps) {
 
   const { showTimestamp, showLocation, timelineDensity } = useEntryPreferences();
   const isCompact = timelineDensity === "compact";
+  const gap = isCompact ? styles.gapCompact : styles.gap;
+  const hasTextOrTags = hasText || rowTags.length > 0;
   const showTime = showTimestamp;
   const showLoc = showLocation && Boolean(locationName);
 
@@ -230,11 +226,7 @@ function EntryRowBase({ entry, animate, activeTagId }: EntryRowProps) {
               style={({ pressed }) => [
                 styles.singleImageWrap,
                 { borderColor: colors.separator },
-                hasText
-                  ? isCompact
-                    ? styles.imageAfterTextCompact
-                    : styles.imageAfterText
-                  : undefined,
+                hasTextOrTags && gap,
                 pressed && press,
               ]}
               accessibilityRole="button"
@@ -249,31 +241,12 @@ function EntryRowBase({ entry, animate, activeTagId }: EntryRowProps) {
               />
             </Pressable>
           ) : (
-            <PhotoStrip
-              images={images}
-              onOpen={openImage}
-              style={
-                hasText
-                  ? isCompact
-                    ? styles.imageAfterTextCompact
-                    : styles.imageAfterText
-                  : undefined
-              }
-            />
+            <PhotoStrip images={images} onOpen={openImage} style={hasTextOrTags && gap} />
           )
         ) : null}
 
         {hasAudio ? (
-          <View
-            style={[
-              styles.audioList,
-              hasText || hasImages
-                ? isCompact
-                  ? styles.audioAfterContentCompact
-                  : styles.audioAfterContent
-                : undefined,
-            ]}
-          >
+          <View style={[styles.audioList, (hasTextOrTags || hasImages) && gap]}>
             {audios.slice(0, ROW_AUDIO_LIMIT).map((uri) => (
               <VoiceNotePlayer key={uri} uri={uri} />
             ))}
@@ -286,16 +259,7 @@ function EntryRowBase({ entry, animate, activeTagId }: EntryRowProps) {
         ) : null}
 
         {hasAttachments ? (
-          <View
-            style={[
-              styles.attachmentList,
-              hasText || hasImages || hasAudio
-                ? isCompact
-                  ? styles.attachmentAfterContentCompact
-                  : styles.attachmentAfterContent
-                : undefined,
-            ]}
-          >
+          <View style={[styles.attachmentList, (hasTextOrTags || hasImages || hasAudio) && gap]}>
             {attachments.slice(0, ROW_FILE_LIMIT).map((attachment) => (
               <AttachmentChip key={attachment.uri} attachment={attachment} />
             ))}
@@ -323,7 +287,6 @@ function EntryRowBase({ entry, animate, activeTagId }: EntryRowProps) {
         visible={detailsOpen}
         onClose={() => setDetailsOpen(false)}
         onEdit={handleEdit}
-        onDelete={handleDelete}
       />
     </>
   );
@@ -389,26 +352,14 @@ const styles = StyleSheet.create({
     lineHeight: typography.timestamp.lineHeight,
     letterSpacing: typography.timestamp.letterSpacing,
   },
-  imageAfterText: {
+  gap: {
     marginTop: space.md,
   },
-  imageAfterTextCompact: {
-    marginTop: space.xs + 2,
-  },
-  audioAfterContent: {
-    marginTop: space.md,
-  },
-  audioAfterContentCompact: {
+  gapCompact: {
     marginTop: space.xs + 2,
   },
   audioList: {
     gap: space.sm,
-  },
-  attachmentAfterContent: {
-    marginTop: space.md,
-  },
-  attachmentAfterContentCompact: {
-    marginTop: space.xs + 2,
   },
   attachmentList: {
     gap: space.xs,

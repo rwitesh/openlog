@@ -1,12 +1,15 @@
 import Feather from "@expo/vector-icons/Feather";
 import type { ComponentProps } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Alert, Pressable, StyleSheet, View } from "react-native";
 import { Sheet } from "@/components/ui/Sheet";
 import { ThemedText } from "@/components/ui/ThemedText";
+import { analytics } from "@/config/analytics";
+import { removeEntry } from "@/services/entries/EntryStore";
 import { FONT_SIZE, metrics, press, radius, space, useTheme } from "@/theme";
 import type { Entry } from "@/types/entry";
 import { confirmDestructive } from "@/utils/confirm";
 import { formatDateTime } from "@/utils/dates";
+import { reportError } from "@/utils/devLog";
 import { entryContentTypeLabel } from "./EntryLabels";
 import { LocationDetail } from "./LocationDetail";
 
@@ -15,7 +18,8 @@ interface DetailsProps {
   visible: boolean;
   onClose: () => void;
   onEdit: () => void;
-  onDelete: () => void;
+  /** Runs after the entry is gone. */
+  onDeleted?: () => void;
 }
 
 function DetailRow({ label, value }: { label: string; value: string }) {
@@ -52,9 +56,27 @@ function ActionIcon({ icon, label, onPress, color, backgroundColor }: ActionIcon
   );
 }
 
-export function EntryDetailsModal({ entry, visible, onClose, onEdit, onDelete }: DetailsProps) {
+export function EntryDetailsModal({ entry, visible, onClose, onEdit, onDeleted }: DetailsProps) {
   const { theme } = useTheme();
   const { colors } = theme;
+
+  const deleteEntry = async () => {
+    try {
+      await removeEntry(entry.id);
+    } catch (error) {
+      reportError("entry:delete", error);
+      Alert.alert("Could not delete", "Try again.");
+      return;
+    }
+    analytics.capture("entry_deleted", {
+      has_text: Boolean(entry.text?.trim()),
+      image_count: entry.images.length,
+      audio_count: entry.audios.length,
+      file_count: entry.attachments.length,
+      has_location: Boolean(entry.location),
+    });
+    onDeleted?.();
+  };
 
   const confirmDelete = () =>
     confirmDestructive({
@@ -63,7 +85,7 @@ export function EntryDetailsModal({ entry, visible, onClose, onEdit, onDelete }:
       confirmLabel: "Delete",
       onConfirm: () => {
         onClose();
-        onDelete();
+        void deleteEntry();
       },
     });
 
