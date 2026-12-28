@@ -90,16 +90,16 @@ export function CaptureSample() {
   return (
     <SampleFrame>
       <DateTimeBadges when={at(8, 28, 22, 42)} readOnly />
-      <PlaceLine place={SAMPLE_PLACE} readOnly />
+      <View style={styles.composeDetails}>
+        <PlaceLine place={SAMPLE_PLACE} readOnly />
+        <TagChip tag={TAG_TRAVEL} />
+      </View>
       <View style={styles.composeBody}>
         <View style={styles.composeLine}>
           <ThemedText style={[themeType.composerText, styles.shrink, { color: colors.text }]}>
             Rain on the window all evening.
           </ThemedText>
           <BlinkingCursor />
-        </View>
-        <View style={styles.chipRow}>
-          <TagChip tag={TAG_TRAVEL} />
         </View>
       </View>
       <View style={styles.composeMedia}>
@@ -193,6 +193,13 @@ const styles = StyleSheet.create({
     paddingLeft: space.md,
     paddingRight: space.lg,
   },
+  composeDetails: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.md,
+    paddingHorizontal: space.xxl,
+    paddingBottom: space.md,
+  },
   // Matches the editor's side padding on the write screen.
   composeBody: {
     paddingHorizontal: space.xxl,
@@ -209,9 +216,6 @@ const styles = StyleSheet.create({
   composeLine: {
     flexDirection: "row",
     alignItems: "center",
-  },
-  chipRow: {
-    flexDirection: "row",
   },
   cursor: {
     width: 2,

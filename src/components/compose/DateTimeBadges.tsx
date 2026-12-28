@@ -1,10 +1,8 @@
 import Feather from "@expo/vector-icons/Feather";
 import { Pressable, StyleSheet, View } from "react-native";
 import { ThemedText } from "@/components/ui/ThemedText";
-import { metrics, press, space, typography, useTheme } from "@/theme";
+import { metrics, press, radius, space, typography, useTheme } from "@/theme";
 import { formatBadgeDate, formatTime } from "@/utils/dates";
-
-import { chip } from "./ChipStyles";
 
 interface DateTimeBadgesProps {
   when: number;
@@ -20,18 +18,18 @@ export function DateTimeBadges({
   readOnly = false,
 }: DateTimeBadgesProps) {
   const { colors } = useTheme().theme;
-  const color = readOnly ? colors.textSecondary : colors.text;
+  const color = colors.textSecondary;
 
   return (
     <View style={styles.row}>
       <Pressable
         onPress={readOnly ? undefined : onOpenDate}
         disabled={readOnly || !onOpenDate}
-        style={({ pressed }) => [chip.base, !readOnly && pressed && press]}
+        style={({ pressed }) => [styles.badge, !readOnly && pressed && press]}
         accessibilityLabel={readOnly ? "Entry date" : "Change entry date"}
         accessibilityRole={readOnly ? undefined : "button"}
       >
-        <Feather name="calendar" size={metrics.iconSm} color={color} />
+        <Feather name="calendar" size={metrics.iconXs} color={color} />
         <ThemedText weight="medium" style={[typography.caption, { color }]}>
           {formatBadgeDate(when)}
         </ThemedText>
@@ -40,11 +38,11 @@ export function DateTimeBadges({
       <Pressable
         onPress={readOnly ? undefined : onOpenTime}
         disabled={readOnly || !onOpenTime}
-        style={({ pressed }) => [chip.base, !readOnly && pressed && press]}
+        style={({ pressed }) => [styles.badge, !readOnly && pressed && press]}
         accessibilityLabel={readOnly ? "Entry time" : "Change entry time"}
         accessibilityRole={readOnly ? undefined : "button"}
       >
-        <Feather name="clock" size={metrics.iconSm} color={color} />
+        <Feather name="clock" size={metrics.iconXs} color={color} />
         <ThemedText weight="medium" style={[typography.caption, { color }]}>
           {formatTime(when)}
         </ThemedText>
@@ -54,13 +52,18 @@ export function DateTimeBadges({
 }
 
 const styles = StyleSheet.create({
+  badge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.xs + 2,
+    paddingHorizontal: space.md,
+    paddingVertical: space.sm,
+    borderRadius: radius.sm,
+  },
   row: {
     flexDirection: "row",
     alignItems: "center",
     flexWrap: "nowrap",
-    gap: space.sm,
-    marginTop: space.sm,
-    marginBottom: space.sm,
     // With the badge padding, the first icon lines up with the text below.
     marginHorizontal: space.md,
   },

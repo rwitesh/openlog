@@ -78,10 +78,10 @@ export function formatTime(ts: number): string {
   return formatClock(new Date(ts));
 }
 
-/** "August 14" — date chip on the write screen. */
+/** "29 Dec 2026" — date on the write screen. The short month keeps day and month apart. */
 export function formatBadgeDate(ts: number): string {
   const d = new Date(ts);
-  return `${MONTHS_LONG[d.getMonth()]} ${d.getDate()}`;
+  return `${d.getDate()} ${MONTHS_SHORT[d.getMonth()]} ${d.getFullYear()}`;
 }
 
 /** Keep the clock from `timeTs` on the calendar day from `dayTs`. */
