@@ -36,8 +36,7 @@ export function timelineChangedError(): DriveBackupError {
 }
 
 /**
- * A message that the Data & backup screen can show as it is, on one line: under 38 characters, and
- * only what the person can do. The cause is technical and goes only to error reports.
+ * A message that the Data & backup screen can show as it is: short, and only what the person can do. The cause is technical and goes only to error reports.
  */
 export class DriveBackupError extends KnownDriveError {
   readonly code: "auth" | "network" | "quota" | "space" | "server" | "cancelled" | "plus" | "busy";

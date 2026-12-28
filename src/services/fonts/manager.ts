@@ -42,8 +42,8 @@ class FontManager {
       return { success: true, fontFamily: DEFAULT_FONT };
     }
 
-    // 3. Already loaded in React Native font system
-    if (Font.isLoaded(fontName)) {
+    // 3. Already loaded. A deleted font stays loaded until restart, but it needs its file again.
+    if (Font.isLoaded(fontName) && fontCache.has(fontName)) {
       return { success: true, fontFamily: fontName };
     }
 

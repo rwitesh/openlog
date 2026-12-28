@@ -52,24 +52,14 @@ export function setImportController(controller: AbortController | null): void {
   notifyBackupStatusChange();
 }
 
-export function cancelActiveBackup(): boolean {
-  if (activeExportController) {
-    activeExportController.abort();
-    activeExportController = null;
-    notifyBackupStatusChange();
-    return true;
-  }
-  return false;
+// A stop only asks. The run clears its own controller when it really ends, so no second run can
+// start while the first still copies files.
+export function cancelActiveBackup(): void {
+  activeExportController?.abort();
 }
 
-export function cancelActiveImport(): boolean {
-  if (activeImportController) {
-    activeImportController.abort();
-    activeImportController = null;
-    notifyBackupStatusChange();
-    return true;
-  }
-  return false;
+export function cancelActiveImport(): void {
+  activeImportController?.abort();
 }
 
 /** Drive backup is not here: it keeps its last backup and error with its own setup. */

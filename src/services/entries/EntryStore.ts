@@ -15,6 +15,7 @@ import {
   type UpdateEntryInput,
   updateEntry,
 } from "@/services/db/entries";
+import { extractMediaFilenameFromUri } from "@/services/db/validation";
 import { discardAllDrafts, discardDraft } from "@/services/drafts/store";
 import {
   assertMediaPresent,
@@ -58,9 +59,12 @@ export function subscribeMutations(listener: (mutation: EntryMutation) => void) 
 // In-memory single-entry cache for fast lookups
 const entryCache = new Map<string, Entry>();
 
-async function cleanupMedia(filenames: string[]): Promise<void> {
+/** Call it only after the row committed. A failure here must not fail the save or the delete. */
+function cleanupMediaLater(filenames: string[]): void {
   if (!filenames.length) return;
-  await deleteMediaFiles({ select: () => filterUnreferencedMedia(filenames) });
+  void deleteMediaFiles({ select: () => filterUnreferencedMedia(filenames) }).catch((error) =>
+    reportError("entry:cleanupMedia", error)
+  );
 }
 
 /** Deletes media files no entry references. */
@@ -110,28 +114,27 @@ export async function patchEntry(id: string, input: UpdateEntryInput): Promise<E
   entryCache.set(entry.id, entry);
   notifyMutation({ type: "update", entry });
 
-  // File cleanup starts only after the row committed; failures there must not fail the save.
-  if (existing) {
-    void cleanupMedia(removedMedia(existing, input)).catch((error) =>
-      reportError("entry:cleanupMedia", error)
-    );
-  }
+  if (existing) cleanupMediaLater(removedMedia(existing, input));
   return entry;
 }
 
 export async function removeEntry(id: string): Promise<void> {
-  const uris = await deleteEntry(id);
-  await discardDraft(id).catch((error) => reportError("entry:discardDraft", error));
-  await cleanupMedia(uris);
+  const media = await deleteEntry(id);
   entryCache.delete(id);
   notifyMutation({ type: "delete", id });
+  await discardDraft(id).catch((error) => reportError("entry:discardDraft", error));
+  // Cleanup waits for a running backup. The entry is already gone, so nobody waits for it.
+  cleanupMediaLater(media);
 }
 
 export async function removeImage(entryId: string, imageIndex: number): Promise<Entry | null> {
   const existing = entryCache.get(entryId) ?? (await getEntryById(entryId));
   if (!existing || imageIndex < 0 || imageIndex >= existing.images.length) return null;
-  const nextImages = existing.images.filter((_, i) => i !== imageIndex);
-  return patchEntry(entryId, { images: nextImages });
+  // An entry holds file URIs, but the database stores filenames.
+  const images = existing.images
+    .filter((_, index) => index !== imageIndex)
+    .map((uri) => extractMediaFilenameFromUri(uri) ?? uri);
+  return patchEntry(entryId, { images });
 }
 
 export async function clearAll(): Promise<void> {

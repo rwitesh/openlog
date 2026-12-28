@@ -26,7 +26,7 @@ import { analytics } from "@/config/analytics";
 import type { RootStackParamList } from "@/navigation/types";
 import type { DraftSnapshot } from "@/services/drafts/snapshot";
 import { loadDraft, NEW_ENTRY_DRAFT } from "@/services/drafts/store";
-import { useEntries, useEntry } from "@/services/entries/EntryStore";
+import { useEntry } from "@/services/entries/EntryStore";
 import { usePlusStatus } from "@/services/purchases/purchases";
 import { metrics, press, space, useTheme } from "@/theme";
 import type { Entry } from "@/types/entry";
@@ -132,8 +132,6 @@ function ComposeContent({ navigation, route, existing, restored }: ComposeConten
   const [timePickerOpen, setTimePickerOpen] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [tagsOpen, setTagsOpen] = useState(false);
-
-  const { removeEntry } = useEntries();
 
   const inputRef = useRef<TextInput>(null);
   const keepFocus = useKeepFocus(inputRef);
@@ -481,23 +479,7 @@ function ComposeContent({ navigation, route, existing, restored }: ComposeConten
           visible={detailsOpen}
           onClose={() => setDetailsOpen(false)}
           onEdit={() => setMode("edit")}
-          onDelete={async () => {
-            try {
-              await removeEntry(existing.id);
-            } catch (error) {
-              reportError("entry:delete", error);
-              Alert.alert("Could not delete", "Try again.");
-              return;
-            }
-            analytics.capture("entry_deleted", {
-              has_text: Boolean(existing.text?.trim()),
-              image_count: existing.images.length,
-              audio_count: existing.audios.length,
-              file_count: existing.attachments.length,
-              has_location: Boolean(existing.location),
-            });
-            navigation.goBack();
-          }}
+          onDeleted={() => navigation.goBack()}
         />
       ) : null}
     </Layout.Screen>

@@ -138,6 +138,11 @@ async function isSettled(promise) {
   return settled;
 }
 
+/** The entry store does not wait for the cleanup of files that an entry no longer uses. */
+function cleanupToFinish() {
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
 test.beforeEach(() => {
   // A failed test must not leave a gate held for the tests after it.
   gates.releaseImportGate();
@@ -316,11 +321,10 @@ test("deleting an entry during a restore keeps media the restored timeline refer
   const { id } = await store.addEntry({ images: ["a.jpg"] });
 
   gates.acquireImportGate();
-  const removal = store.removeEntry(id);
-  assert.equal(await isSettled(removal), false);
+  await store.removeEntry(id);
   await entries.createEntry({ images: ["a.jpg"] });
   gates.releaseImportGate();
-  await removal;
+  await cleanupToFinish();
 
   assert.equal(fs.files.has(mediaUri("a.jpg")), true);
 });
@@ -332,8 +336,41 @@ test("deleting an entry removes media no other entry references", async () => {
   await store.addEntry({ images: ["shared.jpg"] });
 
   await store.removeEntry(id);
+  await cleanupToFinish();
   assert.equal(fs.files.has(mediaUri("only.jpg")), false);
   assert.equal(fs.files.has(mediaUri("shared.jpg")), true);
+});
+
+test("deleting one photo of several keeps the others and removes its file", async () => {
+  addMediaFile("first.jpg");
+  addMediaFile("second.jpg");
+  const { id } = await store.addEntry({ images: ["first.jpg", "second.jpg"] });
+
+  const updated = await store.removeImage(id, 0);
+  assert.deepEqual(updated.images, [mediaUri("second.jpg")]);
+  const row = sql.prepare("SELECT images FROM entries WHERE id = ?").get(id);
+  assert.equal(row.images, JSON.stringify(["second.jpg"]));
+  await cleanupToFinish();
+  assert.equal(fs.files.has(mediaUri("first.jpg")), false);
+  assert.equal(fs.files.has(mediaUri("second.jpg")), true);
+});
+
+test("a deleted entry leaves the timeline while a backup still holds its media", async () => {
+  addMediaFile("held.jpg");
+  const { id } = await store.addEntry({ images: ["held.jpg"] });
+  const deleted = [];
+  const unsubscribe = store.subscribeMutations((mutation) => deleted.push(mutation));
+
+  gates.acquireExportGate();
+  await store.removeEntry(id);
+  assert.deepEqual(deleted, [{ type: "delete", id }]);
+  assert.equal(await store.fetchEntry(id), null);
+  assert.equal(fs.files.has(mediaUri("held.jpg")), true);
+
+  gates.releaseExportGate();
+  await cleanupToFinish();
+  assert.equal(fs.files.has(mediaUri("held.jpg")), false);
+  unsubscribe();
 });
 
 for (const save of ["addEntry", "patchEntry"]) {

@@ -114,6 +114,7 @@ export function ComposeFooterBar({
                   pressed && press,
                 ]}
                 accessibilityLabel="Add photo"
+                accessibilityRole="button"
               >
                 <Feather
                   name="image"
@@ -132,6 +133,7 @@ export function ComposeFooterBar({
                   pressed && press,
                 ]}
                 accessibilityLabel="Attach file"
+                accessibilityRole="button"
               >
                 <Feather
                   name="paperclip"
@@ -153,6 +155,7 @@ export function ComposeFooterBar({
               pressed && press,
             ]}
             accessibilityLabel={isRecording ? "Stop recording" : "Record audio"}
+            accessibilityRole="button"
           >
             <Feather
               name={isRecording ? "square" : "mic"}
@@ -183,6 +186,7 @@ export function ComposeFooterBar({
           pressed && canSave && press,
         ]}
         accessibilityLabel="Save entry"
+        accessibilityRole="button"
       >
         <Feather
           name="arrow-up"
