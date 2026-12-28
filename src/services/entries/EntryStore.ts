@@ -436,5 +436,3 @@ export function useEntry(id?: string): Entry | null | undefined {
 
   return entry;
 }
-
-/** The entry store actions, grouped in one object. */

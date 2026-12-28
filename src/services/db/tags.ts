@@ -25,7 +25,7 @@ export function normalizeTagName(value: string): { name: string; key: string } |
   return { name, key: name.toLocaleLowerCase("en-US") };
 }
 
-/** The start of the tag key decides a match, in the database search and in the UI. */
+/** True when the tag key starts with the query. Keep it equal to the tag rule in searchEntries. */
 export function tagMatchesQuery(tagName: string, query: string): boolean {
   const queryKey = normalizeTagName(query)?.key;
   return queryKey !== undefined && (normalizeTagName(tagName)?.key.startsWith(queryKey) ?? false);

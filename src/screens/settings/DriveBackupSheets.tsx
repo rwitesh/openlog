@@ -13,11 +13,13 @@ export function DriveBackupSheets({
   drive: DriveBackupFlow;
   isWatching: () => boolean;
 }) {
+  // `close` waits for the form that works. `dismiss` is for the sheets that only offer a choice.
   const { flow, setFlow, close } = drive;
+  const dismiss = () => setFlow({ step: "idle" });
   const { automatic } = useDriveBackupConfig();
   return (
     <>
-      <Sheet visible={flow.step === "found"} onClose={close}>
+      <Sheet visible={flow.step === "found"} onClose={dismiss}>
         {flow.step === "found" ? (
           <BackupFound
             listing={flow.listing}
@@ -29,7 +31,7 @@ export function DriveBackupSheets({
               setFlow({ step: "idle" });
               void drive.continueBackup(flow.session, flow.listing);
             }}
-            onCancel={close}
+            onCancel={dismiss}
           />
         ) : null}
       </Sheet>
@@ -56,19 +58,19 @@ export function DriveBackupSheets({
         ) : null}
       </Sheet>
 
-      <Sheet visible={flow.step === "automatic"} onClose={close}>
+      <Sheet visible={flow.step === "automatic"} onClose={dismiss}>
         {flow.step === "automatic" ? (
           <AutomaticPicker
             selected={automatic}
             onPick={(choice) => {
-              close();
+              dismiss();
               setAutomatic(choice);
             }}
           />
         ) : null}
       </Sheet>
 
-      <Sheet visible={flow.step === "account"} onClose={close}>
+      <Sheet visible={flow.step === "account"} onClose={dismiss}>
         {flow.step === "account" ? (
           <AccountPicker
             accounts={flow.accounts}
@@ -76,18 +78,18 @@ export function DriveBackupSheets({
             body={ACCOUNT_PURPOSE_TEXT[flow.purpose]}
             onPick={(email) => void drive.continueWithAccount(flow.purpose, email)}
             onAdd={() => void drive.addAccount(flow.purpose, flow.selected)}
-            onCancel={close}
+            onCancel={dismiss}
           />
         ) : null}
       </Sheet>
 
-      <Sheet visible={flow.step === "pick"} onClose={close}>
+      <Sheet visible={flow.step === "pick"} onClose={dismiss}>
         {flow.step === "pick" ? (
           <SnapshotPicker
             listing={flow.listing}
             accountEmail={flow.session.accountEmail ?? ""}
             onChangeAccount={() => void drive.chooseAccount("restore", flow.session.accountEmail)}
-            onCancel={close}
+            onCancel={dismiss}
             onPick={(snapshot) =>
               void drive.pickSnapshot({ session: flow.session, listing: flow.listing, snapshot })
             }

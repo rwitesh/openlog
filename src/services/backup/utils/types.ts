@@ -10,12 +10,6 @@ export interface BackupArchiveCounts {
   media: number;
 }
 
-export type ArchiveCounts = {
-  entry: number;
-  tag?: number;
-  media: number;
-};
-
 export interface BackupManifest {
   format: typeof ARCHIVE_FORMAT;
   version: number;

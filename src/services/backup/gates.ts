@@ -43,7 +43,7 @@ export function acquireImportGate(): void {
   });
 }
 
-/** Waits for running exports, then takes the import gate. Nothing can start in between. */
+/** Waits for running exports, then takes the import gate. Throws while another import runs. */
 export async function holdImportGate(): Promise<void> {
   while (exportsDone) await exportsDone;
   acquireImportGate();
