@@ -21,7 +21,7 @@ export function useLocation(initialLocation?: EntryLocation | null) {
   const fetchId = useRef(0);
 
   const fetchAndAttach = useCallback(
-    async (options: { prompt: boolean; refresh?: boolean }) => {
+    async (options: { prompt: boolean }) => {
       const id = ++fetchId.current;
       setLoading(true);
       setFailed(false);
@@ -56,7 +56,7 @@ export function useLocation(initialLocation?: EntryLocation | null) {
   }, [fetchAndAttach]);
 
   const refresh = useCallback(async () => {
-    await fetchAndAttach({ prompt: true, refresh: true });
+    await fetchAndAttach({ prompt: true });
   }, [fetchAndAttach]);
 
   const remove = useCallback(() => {
