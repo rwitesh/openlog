@@ -8,8 +8,6 @@ import { locationPlaceTitle } from "@/services/location/location";
 import { metrics, press, space, typography, useTheme } from "@/theme";
 import type { EntryLocation } from "@/types/entry";
 
-import { chip } from "./ChipStyles";
-
 interface PlaceLineProps {
   place: EntryLocation | null;
   onPress?: () => void;
@@ -17,30 +15,30 @@ interface PlaceLineProps {
   readOnly?: boolean;
 }
 
-/** The entry's place, on its own line under the date. */
+/** The entry's place, which shares a row with the tags under the date. */
 export function PlaceLine({ place, onPress, readOnly = false }: PlaceLineProps) {
   const { colors } = useTheme().theme;
   const [detailsOpen, setDetailsOpen] = useState(false);
 
   if (readOnly && !place) return null;
 
-  const color = readOnly || !place ? colors.textSecondary : colors.text;
   const label = place ? locationPlaceTitle(place) : "Add place";
 
   return (
     <>
       <Pressable
         onPress={readOnly ? () => setDetailsOpen(true) : onPress}
-        style={({ pressed }) => [chip.base, styles.line, pressed && press]}
+        hitSlop={{ top: space.sm, bottom: space.sm }}
+        style={({ pressed }) => [styles.line, pressed && press]}
         accessibilityRole="button"
         accessibilityLabel={place ? `Place: ${label}` : label}
         accessibilityHint={place && !readOnly ? "Change or remove the place" : undefined}
       >
-        <Feather name="map-pin" size={metrics.iconSm} color={color} />
+        <Feather name="map-pin" size={metrics.iconXs} color={colors.textSecondary} />
         <ThemedText
           weight="medium"
           numberOfLines={1}
-          style={[typography.caption, styles.name, { color }]}
+          style={[typography.caption, styles.name, { color: colors.textSecondary }]}
         >
           {label}
         </ThemedText>
@@ -56,13 +54,13 @@ export function PlaceLine({ place, onPress, readOnly = false }: PlaceLineProps) 
 }
 
 const styles = StyleSheet.create({
-  // Lines up with the date above it, and sits close to it.
   line: {
-    alignSelf: "flex-start",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.xs + 2,
     maxWidth: "100%",
-    marginTop: -space.sm,
-    marginBottom: space.sm,
-    paddingHorizontal: space.xxl,
+    paddingVertical: space.xs + 1,
+    paddingRight: space.sm,
   },
   name: { flexShrink: 1 },
 });

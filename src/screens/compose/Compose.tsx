@@ -30,7 +30,7 @@ import type { DraftSnapshot } from "@/services/drafts/snapshot";
 import { loadDraft, NEW_ENTRY_DRAFT } from "@/services/drafts/store";
 import { useEntry } from "@/services/entries/EntryStore";
 import { usePlusStatus } from "@/services/purchases/purchases";
-import { metrics, press, space, useTheme } from "@/theme";
+import { metrics, press, space, typography, useTheme } from "@/theme";
 import type { Entry } from "@/types/entry";
 import { withTimeOfDay } from "@/utils/dates";
 import { reportError } from "@/utils/devLog";
@@ -324,47 +324,50 @@ function ComposeContent({ navigation, route, existing, restored }: ComposeConten
         readOnly={isReadOnly}
       />
 
-      <PlaceLine
-        place={draft.place}
-        onPress={isReadOnly ? undefined : () => setPlaceOpen(true)}
-        readOnly={isReadOnly}
-      />
-
-      {!isReadOnly || draft.tags.length > 0 ? (
-        <View style={styles.tags}>
-          {draft.tags.map((tag) => (
-            <TagChip
-              key={tag.id}
-              tag={tag}
-              onPress={isReadOnly ? () => openTag(tag.id) : undefined}
-              onRemove={
-                isReadOnly
-                  ? undefined
-                  : () => draft.setTags((tags) => tags.filter((item) => item.id !== tag.id))
-              }
-            />
-          ))}
-          {!isReadOnly ? (
-            <Pressable
-              onPress={() => setTagsOpen(true)}
-              hitSlop={space.xs}
-              style={({ pressed }) => [
-                styles.addTag,
-                { borderColor: colors.separator },
-                pressed && press,
-              ]}
-              accessibilityLabel="Add tags"
-              accessibilityRole="button"
-            >
-              <Feather name="tag" size={metrics.iconXs} color={colors.textSecondary} />
-              <ThemedText
-                weight="medium"
-                style={[styles.addTagText, { color: colors.textSecondary }]}
+      {!isReadOnly || draft.place || draft.tags.length > 0 ? (
+        <View style={styles.details}>
+          <PlaceLine
+            place={draft.place}
+            onPress={isReadOnly ? undefined : () => setPlaceOpen(true)}
+            readOnly={isReadOnly}
+          />
+          <View style={styles.tags}>
+            {draft.tags.map((tag) => (
+              <TagChip
+                key={tag.id}
+                tag={tag}
+                onPress={isReadOnly ? () => openTag(tag.id) : undefined}
+                onRemove={
+                  isReadOnly
+                    ? undefined
+                    : () => draft.setTags((tags) => tags.filter((item) => item.id !== tag.id))
+                }
+              />
+            ))}
+            {!isReadOnly ? (
+              <Pressable
+                onPress={() => setTagsOpen(true)}
+                hitSlop={{ top: space.sm, bottom: space.sm, right: space.lg }}
+                style={({ pressed }) => [styles.addTag, pressed && press]}
+                accessibilityLabel="Add tags"
+                accessibilityRole="button"
               >
-                Tags
-              </ThemedText>
-            </Pressable>
-          ) : null}
+                {draft.tags.length > 0 ? (
+                  <Feather name="plus" size={metrics.iconSm} color={colors.textSecondary} />
+                ) : (
+                  <>
+                    <Feather name="tag" size={metrics.iconXs} color={colors.textSecondary} />
+                    <ThemedText
+                      weight="medium"
+                      style={[typography.caption, { color: colors.textSecondary }]}
+                    >
+                      Add tags
+                    </ThemedText>
+                  </>
+                )}
+              </Pressable>
+            ) : null}
+          </View>
         </View>
       ) : null}
 
@@ -498,22 +501,27 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: space.md,
   },
+  details: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    columnGap: space.sm,
+    rowGap: space.xs,
+    marginHorizontal: space.xxl,
+    marginBottom: space.md,
+  },
+  // One group, so the tags and their add button move to the next line together.
   tags: {
     flexDirection: "row",
     flexWrap: "wrap",
     alignItems: "center",
     gap: space.xs + 2,
-    marginHorizontal: space.xxl,
-    marginBottom: space.sm,
+    maxWidth: "100%",
   },
   addTag: {
     flexDirection: "row",
     alignItems: "center",
-    gap: space.xs,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: 6,
-    paddingHorizontal: space.sm,
+    gap: space.xs + 2,
     paddingVertical: space.xs + 1,
   },
-  addTagText: { fontSize: 13, lineHeight: 18 },
 });

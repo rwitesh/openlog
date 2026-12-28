@@ -20,7 +20,7 @@ export function DateTimeBadges({
   readOnly = false,
 }: DateTimeBadgesProps) {
   const { colors } = useTheme().theme;
-  const color = readOnly ? colors.textSecondary : colors.text;
+  const color = colors.textSecondary;
 
   return (
     <View style={styles.row}>
@@ -31,7 +31,7 @@ export function DateTimeBadges({
         accessibilityLabel={readOnly ? "Entry date" : "Change entry date"}
         accessibilityRole={readOnly ? undefined : "button"}
       >
-        <Feather name="calendar" size={metrics.iconSm} color={color} />
+        <Feather name="calendar" size={metrics.iconXs} color={color} />
         <ThemedText weight="medium" style={[typography.caption, { color }]}>
           {formatBadgeDate(when)}
         </ThemedText>
@@ -44,7 +44,7 @@ export function DateTimeBadges({
         accessibilityLabel={readOnly ? "Entry time" : "Change entry time"}
         accessibilityRole={readOnly ? undefined : "button"}
       >
-        <Feather name="clock" size={metrics.iconSm} color={color} />
+        <Feather name="clock" size={metrics.iconXs} color={color} />
         <ThemedText weight="medium" style={[typography.caption, { color }]}>
           {formatTime(when)}
         </ThemedText>
@@ -58,9 +58,6 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     flexWrap: "nowrap",
-    gap: space.sm,
-    marginTop: space.sm,
-    marginBottom: space.sm,
     // With the badge padding, the first icon lines up with the text below.
     marginHorizontal: space.md,
   },
