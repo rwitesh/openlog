@@ -661,7 +661,7 @@ export function DriveBackupSection({
         {showRestore ? (
           <SettingsRow
             icon="rotate-ccw"
-            title="Restore from Google Drive"
+            title="Restore"
             subtitle={
               activity.kind === "restore" && progress
                 ? progress
@@ -1009,26 +1009,29 @@ function AutomaticPicker({
   return (
     <View style={styles.sheet}>
       <SheetTitle title="Automatic backup" />
-      {options.map((option) => (
-        <Pressable
-          key={option}
-          onPress={() => onPick(option)}
-          style={({ pressed }) => [
-            styles.listRow,
-            { borderColor: colors.separator },
-            pressed && press,
-          ]}
-          accessibilityRole="radio"
-          accessibilityState={{ checked: option === selected }}
-        >
-          <ThemedText style={[typography.settingLabel, { color: colors.text }]}>
-            {AUTOMATIC_LABELS[option]}
-          </ThemedText>
-          {option === selected ? (
-            <Feather name="check" size={metrics.iconSm} color={colors.accent} />
-          ) : null}
-        </Pressable>
-      ))}
+      <View>
+        {options.map((option, index) => (
+          <Pressable
+            key={option}
+            onPress={() => onPick(option)}
+            style={({ pressed }) => [
+              styles.listRow,
+              { borderColor: colors.separator },
+              index === options.length - 1 && styles.lastRow,
+              pressed && press,
+            ]}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: option === selected }}
+          >
+            <ThemedText style={[typography.settingLabel, { color: colors.text }]}>
+              {AUTOMATIC_LABELS[option]}
+            </ThemedText>
+            {option === selected ? (
+              <Feather name="check" size={metrics.iconSm} color={colors.accent} />
+            ) : null}
+          </Pressable>
+        ))}
+      </View>
     </View>
   );
 }
@@ -1127,7 +1130,7 @@ function BackupFound({
       {/* Restore comes first because it asks again before it changes anything. */}
       <SettingsRow
         icon="rotate-ccw"
-        title="Restore a backup"
+        title="Restore"
         subtitle="Replaces the timeline on this phone. You choose the backup first."
         subtitleLines={0}
         onPress={onRestore}
@@ -1166,25 +1169,28 @@ function SnapshotPicker({
         title="Choose a backup"
         body={`Backups in ${accountEmail}. OpenLog keeps the last ${SNAPSHOTS_TO_KEEP}.`}
       />
-      {listing.snapshots.map(({ file, createdAt }, index) => (
-        <Pressable
-          key={file.id}
-          onPress={() => onPick(file)}
-          style={({ pressed }) => [
-            styles.listRow,
-            { borderColor: colors.separator },
-            pressed && press,
-          ]}
-          accessibilityRole="button"
-        >
-          <ThemedText style={[typography.settingLabel, { color: colors.text }]}>
-            {formatDate(createdAt)}
-          </ThemedText>
-          <ThemedText style={[styles.caption, { color: colors.textSecondary }]}>
-            {index === 0 ? "Latest" : ""}
-          </ThemedText>
-        </Pressable>
-      ))}
+      <View>
+        {listing.snapshots.map(({ file, createdAt }, index) => (
+          <Pressable
+            key={file.id}
+            onPress={() => onPick(file)}
+            style={({ pressed }) => [
+              styles.listRow,
+              { borderColor: colors.separator },
+              index === listing.snapshots.length - 1 && styles.lastRow,
+              pressed && press,
+            ]}
+            accessibilityRole="button"
+          >
+            <ThemedText style={[typography.settingLabel, { color: colors.text }]}>
+              {formatDate(createdAt)}
+            </ThemedText>
+            <ThemedText style={[styles.caption, { color: colors.textSecondary }]}>
+              {index === 0 ? "Latest" : ""}
+            </ThemedText>
+          </Pressable>
+        ))}
+      </View>
       <Pressable
         onPress={onChangeAccount}
         hitSlop={8}
