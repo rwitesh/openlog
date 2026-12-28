@@ -35,6 +35,9 @@ import type { Entry } from "@/types/entry";
 import { withTimeOfDay } from "@/utils/dates";
 import { reportError } from "@/utils/devLog";
 
+/** Tags shown while writing. More would push the text down; the rest are in the tag sheet. */
+const WRITING_TAG_LIMIT = 3;
+
 type Props = NativeStackScreenProps<RootStackParamList, "Compose">;
 
 /** The unsaved draft stored for `key`: `undefined` while reading, `null` when there is none. */
@@ -247,6 +250,9 @@ function ComposeContent({ navigation, route, existing, restored }: ComposeConten
     ]);
   };
 
+  const shownTags = isReadOnly ? draft.tags : draft.tags.slice(0, WRITING_TAG_LIMIT);
+  const hiddenTagCount = draft.tags.length - shownTags.length;
+
   const title = isReadOnly ? "Entry" : existing ? "Edit entry" : "New entry";
 
   // Opened from this tag's timeline: returning shows it again without stacking a copy.
@@ -332,7 +338,7 @@ function ComposeContent({ navigation, route, existing, restored }: ComposeConten
             readOnly={isReadOnly}
           />
           <View style={styles.tags}>
-            {draft.tags.map((tag) => (
+            {shownTags.map((tag) => (
               <TagChip
                 key={tag.id}
                 tag={tag}
@@ -349,10 +355,17 @@ function ComposeContent({ navigation, route, existing, restored }: ComposeConten
                 onPress={() => setTagsOpen(true)}
                 hitSlop={{ top: space.sm, bottom: space.sm, right: space.lg }}
                 style={({ pressed }) => [styles.addTag, pressed && press]}
-                accessibilityLabel="Add tags"
+                accessibilityLabel={hiddenTagCount > 0 ? `${hiddenTagCount} more tags` : "Add tags"}
                 accessibilityRole="button"
               >
-                {draft.tags.length > 0 ? (
+                {hiddenTagCount > 0 ? (
+                  <ThemedText
+                    weight="medium"
+                    style={[typography.caption, { color: colors.textSecondary }]}
+                  >
+                    {`+${hiddenTagCount}`}
+                  </ThemedText>
+                ) : draft.tags.length > 0 ? (
                   <Feather name="plus" size={metrics.iconSm} color={colors.textSecondary} />
                 ) : (
                   <>

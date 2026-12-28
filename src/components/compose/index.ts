@@ -1,4 +1,3 @@
-export * from "./ChipStyles";
 export * from "./ComposeAttachments";
 export * from "./ComposeEditor";
 export * from "./ComposeFooterBar";
