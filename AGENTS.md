@@ -21,26 +21,19 @@ Do not present OpenLog as only a journal, task manager, social network, producti
 - Do not add streaks, badges, vanity metrics, guilt prompts, decoration, or engagement mechanics.
 - Analytics record coarse product events only. Never record entry text, attachment names, locations, media, or profile values.
 
-## How to write code
+## Code
 
-Write code that the owner can read once and change later without help. Read the callers and tests first, and follow the pattern that is there.
+Use the `clean-code` skill to write, review, and refactor code. If `clean-code` is not in `.agents/skills/`, install it:
 
-**Functions**
+```bash
+npx -y skills add rwitesh/clean-code-skill --skill clean-code -a claude-code -a codex -y
+```
 
-- Write simple code directly where you use it. Add a function only when it holds a rule, hides real steps, or replaces a repeated block. Do not wrap one clear line.
+If the skill and this file disagree, obey this file. The skill does not know these project rules:
 
-  ```ts
-  // Do not: the reader must open it to learn what it does
-  const getStatus = () => status;
-
-  // Do: a rule that nobody must copy
-  export function hasPhoneMemory(gigabytes: number): boolean {
-    return Device.totalMemory === null || Device.totalMemory >= gigabytes * 0.8e9;
-  }
-  ```
-
-- When many callers repeat the same type checks, change the types. Example: the Google Drive errors extend `KnownDriveError`, so one `instanceof` is enough.
-- Use an object parameter, not a long argument list. Never use `any`.
+- Never use `any`.
+- Put a bug fix in its own commit. If a script can test the bug, add a test that fails before the fix.
+- In a review, report only a problem with a real case. "No findings" is a good answer.
 
 **Where code goes**
 
@@ -58,14 +51,7 @@ Write code that the owner can read once and change later without help. Read the 
 - Keep small UI for one screen next to that screen, until a second screen uses it.
 - Services do not import from `components` or `screens`.
 - Ask what the code is about, not who calls it first. A battery check is about the phone, not about voice models. Search these places before you write a helper.
-- Give each file one job. Most files have 100–300 lines. Split a file when it has two jobs, not because it is long.
-- Do not add a file for one small function. The exception is logic that has its own test.
 - An `index.ts` that only exports other files belongs only at the top of a feature folder, such as `src/components/entry` or `src/services/fonts`.
-
-**Names and comments**
-
-- Name a thing for what it is or does: `isBatteryLow`, not `handleData`. Infrastructure names describe the mechanism, not "journal".
-- Comment only a reason, a limit, or a trade-off that the code does not show. When you change code, correct the comments near it.
 
 **Messages for people**
 
@@ -77,20 +63,6 @@ Write code that the owner can read once and change later without help. Read the 
 - Keep the app local-first: it must work without an account or a network.
 - When a change touches SQLite and files, commit the database first, then delete files. Recovery after an interruption must be deterministic.
 - In archive, import, and media code, validate untrusted input before you change data, limit resource use, and keep existing data recoverable if a step fails.
-
-## How to review code
-
-For a large review or a refactor, use the `clean-code` skill. If the skill and this file disagree, obey this file.
-
-Review your own diff before you commit:
-
-1. **Is it correct?** Think about a second tap, a half-finished task, a missing value, and a failed call.
-2. **Can it be less?** Remove each function, option, comment, and file that the change works without.
-3. **Is it in the right place?** Look for copies of the same logic, and for names and comments that are now wrong.
-4. **Did behavior change?** A refactor keeps the same text, order, and errors. Put a bug fix in its own commit. If a script can test the bug, add a test that fails before the fix.
-5. **Is it proven?** Run it. Measure instead of estimating.
-
-Report only a problem with a real case. Give the file, the line, and the smallest fix. "No findings" is a good answer.
 
 ## Writing
 
