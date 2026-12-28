@@ -62,6 +62,6 @@ Before you commit, run the checks in [AGENTS.md](AGENTS.md#verification).
 
 ## Android backups
 
-Android Auto Backup saves only shared preferences, without `SecureStore`. The database, `media/`, and `drafts/` never leave the phone. Before you change this, read the comment in `plugins/withAndroidBackupRules.js`.
+Android Auto Backup saves only shared preferences, without `SecureStore`. It never copies the database, `media/`, or `drafts/`. Before you change this, read the comment in `plugins/withAndroidBackupRules.js`.
 
 To publish a version, see [RELEASE.md](RELEASE.md).
