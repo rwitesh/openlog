@@ -45,8 +45,7 @@ function modelSubtitle(model: TranscriptionModel, state: ModelStatus): string {
 }
 
 /**
- * Voice transcription category. Without OpenLog+, a tap on a model that the phone can run opens
- * the paywall.
+ * Voice transcription category. Without OpenLog+, a tap on a model opens the paywall.
  * Downloaded models stay on the phone after OpenLog+ ends, and people can still remove them.
  */
 export function TranscriptionSettingsScreen() {
@@ -95,29 +94,8 @@ export function TranscriptionSettingsScreen() {
     void downloadTranscriptionModel(model.id);
   };
 
-  const handleModelPress = async (model: TranscriptionModel) => {
-    const { status } = statuses[model.id];
-    if (status === "downloading" || status === "verifying") return;
-    if (status !== "ready" && downloadingId) {
-      Alert.alert("One download at a time", "Wait for the other model to finish, or stop it.");
-      return;
-    }
-    // Before the paywall, so nobody pays for a model that their phone cannot run.
-    if (status !== "ready" && !hasPhoneMemory(model.minMemoryGB)) {
-      Alert.alert(
-        "Not enough memory",
-        `${model.name} needs a phone with ${model.minMemoryGB} GB of memory or more.`
-      );
-      return;
-    }
+  const prepareDownload = async (model: TranscriptionModel) => {
     if (!hasPlus && !(await openPaywall("settings"))) return;
-    if (status === "ready") {
-      // A tap switches to a downloaded model. Tapping the model in use shows its details.
-      // After a purchase, the model that was active stays active, with no sheet.
-      if (model.id === inUseId) setDetailsId(model.id);
-      else if (model.id !== activeId) activateModel(model);
-      return;
-    }
     if (checking.current) return;
     checking.current = true;
     try {
@@ -135,6 +113,36 @@ export function TranscriptionSettingsScreen() {
     } finally {
       checking.current = false;
     }
+  };
+
+  const handleModelPress = async (model: TranscriptionModel) => {
+    const { status } = statuses[model.id];
+    if (status === "downloading" || status === "verifying") return;
+    if (status === "ready") {
+      if (!hasPlus && !(await openPaywall("settings"))) return;
+      // A tap switches to a downloaded model. Tapping the model in use shows its details.
+      // After a purchase, the model that was active stays active, with no sheet.
+      if (model.id === inUseId) setDetailsId(model.id);
+      else if (model.id !== activeId) activateModel(model);
+      return;
+    }
+    if (downloadingId) {
+      Alert.alert("One download at a time", "Wait for the other model to finish, or stop it.");
+      return;
+    }
+    // Before the paywall, so people know about the limit before they pay.
+    if (!hasPhoneMemory(model.recommendedMemoryGB)) {
+      Alert.alert(
+        "This phone has little memory",
+        `${model.name} works best with ${model.recommendedMemoryGB} GB of memory or more. OpenLog can close during transcription.`,
+        [
+          { text: "Cancel", style: "cancel" },
+          { text: "Download anyway", onPress: () => void prepareDownload(model) },
+        ]
+      );
+      return;
+    }
+    await prepareDownload(model);
   };
 
   const modelBadge = (model: TranscriptionModel) => {
