@@ -6,6 +6,7 @@ import { addMonths, startOfDay, startOfMonth } from "@/utils/dates";
 import { runDb } from "./database";
 import { extractMediaFilenameFromUri, mediaNameKey } from "./mediaNames";
 import { buildPagedEntryQuery, type EntryCursor, type PagedEntriesOptions } from "./pagination";
+import { readRecentPlaces } from "./places";
 import { MAX_TAGS_PER_ENTRY } from "./tags";
 import { parseAttachments, parseUris } from "./uris";
 
@@ -154,6 +155,11 @@ export async function getEntryById(id: string): Promise<Entry | null> {
     const tagsByEntryId = await getTagsByEntryIds(db, [id]);
     return toEntry(row, tagsByEntryId.get(id));
   });
+}
+
+/** Named places from the person's own entries, newest first. */
+export async function getRecentPlaces(): Promise<EntryLocation[]> {
+  return runDb(readRecentPlaces);
 }
 
 /** Lightweight timestamp scan to highlight active days in a month without loading full entries. */

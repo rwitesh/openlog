@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
+import { readRecentPlaces } from "../src/services/db/places.ts";
 import { initializeDatabaseSchema } from "../src/services/db/schema.ts";
 
 function createAdapter(database) {
@@ -158,4 +159,23 @@ test("foreign keys are enforced only after migrations complete", async () => {
   // pragma also cannot be toggled inside the migration's own transaction.
   assert.deepEqual(foreignKeyStatesDuringMigrations, [0]);
   assert.equal(database.prepare("PRAGMA foreign_keys").get().foreign_keys, 1);
+});
+
+test("recent places list each name once, newest first, with its newest coordinates", async () => {
+  const database = new DatabaseSync(":memory:");
+  const db = createAdapter(database);
+  await initializeDatabaseSchema(db);
+  const insert = database.prepare(
+    "INSERT INTO entries (id, created_at, updated_at, latitude, longitude, location) VALUES (?, ?, ?, ?, ?, ?)"
+  );
+  insert.run("home-new", 30, 30, 2, 2, "Home");
+  insert.run("home-old", 10, 10, 1, 1, "Home");
+  insert.run("office", 40, 40, 3, 3, "Office");
+  insert.run("unnamed", 50, 50, 4, 4, null);
+  insert.run("no-place", 60, 60, null, null, null);
+
+  assert.deepEqual(await readRecentPlaces(db), [
+    { name: "Office", latitude: 3, longitude: 3 },
+    { name: "Home", latitude: 2, longitude: 2 },
+  ]);
 });

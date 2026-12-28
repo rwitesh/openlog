@@ -2,7 +2,7 @@ import Feather from "@expo/vector-icons/Feather";
 import { type ReactNode, useEffect, useRef } from "react";
 import { Animated, Image, StyleSheet, View } from "react-native";
 import { Waveform } from "@/components/audio";
-import { ComposeAttachments, DateTimeBadges } from "@/components/compose";
+import { ComposeAttachments, DateTimeBadges, PlaceLine } from "@/components/compose";
 import { EntryRow, TagChip } from "@/components/entry";
 import { TimelineRail } from "@/components/timeline";
 import { ThemedText } from "@/components/ui/ThemedText";
@@ -89,7 +89,8 @@ export function CaptureSample() {
   const { colors, typography: themeType } = useTheme().theme;
   return (
     <SampleFrame>
-      <DateTimeBadges when={at(8, 28, 22, 42)} location={SAMPLE_PLACE} readOnly />
+      <DateTimeBadges when={at(8, 28, 22, 42)} readOnly />
+      <PlaceLine place={SAMPLE_PLACE} readOnly />
       <View style={styles.composeBody}>
         <View style={styles.composeLine}>
           <ThemedText style={[themeType.composerText, styles.shrink, { color: colors.text }]}>

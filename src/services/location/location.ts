@@ -1,4 +1,5 @@
 import * as Location from "expo-location";
+import { Platform } from "react-native";
 
 import type { EntryLocation } from "@/types/entry";
 
@@ -8,9 +9,6 @@ const LAST_KNOWN_MAX_AGE_MS = 10 * 60 * 1000;
 const LAST_KNOWN_MAX_ACCURACY_M = 2000;
 
 export const LOCATION_UNAVAILABLE = "Not available";
-
-// Cached for the app session; a fresh fix is only taken on refresh.
-let sessionPlace: EntryLocation | null = null;
 
 /**
  * Normalizes geocoded address components into a single canonical format:
@@ -54,10 +52,6 @@ export function locationPlaceTitle(location?: EntryLocation | null): string {
 /** Canonical coordinate string representation. */
 export function formatLocationCoordinates(location: EntryLocation): string {
   return `${location.latitude.toFixed(4)}, ${location.longitude.toFixed(4)}`;
-}
-
-export function locationAccessibilityLabel(location: EntryLocation): string {
-  return `${locationPlaceTitle(location)}, ${formatLocationCoordinates(location)}`;
 }
 
 async function reverseGeocode(latitude: number, longitude: number): Promise<string | undefined> {
@@ -105,39 +99,43 @@ async function readPosition(): Promise<Location.LocationObject | null> {
   }
 }
 
-/**
- * Resolves place label from GPS on explicit user action.
- *
- * The resolved place is cached for the app session: repeat taps return it
- * instantly without another GPS fix or reverse-geocode. Pass `refresh: true`
- * to bypass the cache and take a fresh fix (which updates the cache).
- *
- * Permission determines whether the app is allowed to access location.
- * Compose determines whether the app should actually use it.
- *
- * `prompt: true` requests OS permission if not yet granted.
- */
-export async function fetchPlace(
-  options: { prompt?: boolean; refresh?: boolean } = {}
-): Promise<EntryLocation | null> {
-  const { prompt = false, refresh = false } = options;
+async function requestPermission(): Promise<boolean> {
+  const current = await Location.getForegroundPermissionsAsync();
+  if (current.granted || !current.canAskAgain) return current.granted;
+  return (await Location.requestForegroundPermissionsAsync()).granted;
+}
 
-  if (!refresh && sessionPlace) return sessionPlace;
+export type PlaceLookup =
+  | { status: "found"; place: EntryLocation; address?: string }
+  | { status: "denied" | "notFound" | "failed" };
 
-  let permission = await Location.getForegroundPermissionsAsync();
-
-  if (permission.status !== "granted") {
-    if (!prompt) return null;
-    if (permission.canAskAgain) {
-      permission = await Location.requestForegroundPermissionsAsync();
-    }
-    if (permission.status !== "granted") return null;
-  }
-
+/** Reads the phone's position. Call it only when the person asks for the current location. */
+export async function findCurrentPlace(): Promise<PlaceLookup> {
+  if (!(await requestPermission())) return { status: "denied" };
   const position = await readPosition();
-  if (!position) return null;
+  if (!position) return { status: "notFound" };
+  const { latitude, longitude } = position.coords;
+  return { status: "found", place: await coordsToPlace(latitude, longitude) };
+}
 
-  const place = await coordsToPlace(position.coords.latitude, position.coords.longitude);
-  sessionPlace = place;
-  return place;
+/**
+ * Finds the best match for a typed place or address. The phone's geocoder returns coordinates
+ * without a name, so the place keeps the typed words unless its address already starts with them.
+ */
+export async function searchPlace(query: string): Promise<PlaceLookup> {
+  // Android refuses to search by name without the location permission.
+  if (Platform.OS === "android" && !(await requestPermission())) return { status: "denied" };
+
+  let match: Location.LocationGeocodedLocation | undefined;
+  try {
+    [match] = await Location.geocodeAsync(query);
+  } catch {
+    return { status: "failed" };
+  }
+  if (!match) return { status: "notFound" };
+
+  const { latitude, longitude } = match;
+  const address = await reverseGeocode(latitude, longitude);
+  const name = address?.toLowerCase().startsWith(query.toLowerCase()) ? address : query;
+  return { status: "found", place: { latitude, longitude, name }, address };
 }

@@ -11,6 +11,8 @@ import {
   insertAtSelection,
   isDraftWorthKeeping,
   MAX_ENTRY_LENGTH,
+  PlaceLine,
+  PlacePicker,
   TagPicker,
   type TextSelection,
   useComposeDraft,
@@ -132,6 +134,7 @@ function ComposeContent({ navigation, route, existing, restored }: ComposeConten
   const [timePickerOpen, setTimePickerOpen] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [tagsOpen, setTagsOpen] = useState(false);
+  const [placeOpen, setPlaceOpen] = useState(false);
 
   const inputRef = useRef<TextInput>(null);
   const keepFocus = useKeepFocus(inputRef);
@@ -145,7 +148,6 @@ function ComposeContent({ navigation, route, existing, restored }: ComposeConten
     initialDate: route.params?.initialDate,
     initialTagId: route.params?.initialTagId,
   });
-  const { location } = draft;
   const voice = useVoiceTranscription({
     onText: (text) =>
       draft.setText((prev) => (prev.trim() ? `${prev.trimEnd()}\n\n${text}` : text)),
@@ -299,7 +301,7 @@ function ComposeContent({ navigation, route, existing, restored }: ComposeConten
       image_count: media.images.length,
       audio_count: media.audios.length,
       file_count: media.attachments.length,
-      has_location: Boolean(location.on && location.place),
+      has_location: Boolean(draft.place),
     };
 
     if (outcome === "created") {
@@ -311,21 +313,6 @@ function ComposeContent({ navigation, route, existing, restored }: ComposeConten
     }
   };
 
-  const handleLocationPress = async () => {
-    await location.request();
-    keepFocus();
-  };
-
-  const handleLocationRefresh = async () => {
-    await location.refresh();
-    keepFocus();
-  };
-
-  const handleLocationRemove = () => {
-    location.remove();
-    keepFocus();
-  };
-
   return (
     <Layout.Screen style={[styles.screen, { backgroundColor: colors.background }]}>
       <ScreenHeader title={title} onBack={() => navigation.goBack()} right={headerRight} />
@@ -334,13 +321,12 @@ function ComposeContent({ navigation, route, existing, restored }: ComposeConten
         when={draft.when}
         onOpenDate={isReadOnly ? undefined : () => setDatePickerOpen(true)}
         onOpenTime={isReadOnly ? undefined : () => setTimePickerOpen(true)}
-        location={location.place}
-        locationOn={location.on}
-        locationLoading={location.loading}
-        locationFailed={location.failed}
-        onLocationPress={isReadOnly ? undefined : handleLocationPress}
-        onLocationRefresh={isReadOnly ? undefined : handleLocationRefresh}
-        onLocationRemove={isReadOnly ? undefined : handleLocationRemove}
+        readOnly={isReadOnly}
+      />
+
+      <PlaceLine
+        place={draft.place}
+        onPress={isReadOnly ? undefined : () => setPlaceOpen(true)}
         readOnly={isReadOnly}
       />
 
@@ -464,6 +450,16 @@ function ComposeContent({ navigation, route, existing, restored }: ComposeConten
         value={draft.when}
         onChange={draft.setWhen}
         onClose={() => setTimePickerOpen(false)}
+      />
+
+      <PlacePicker
+        visible={placeOpen}
+        place={draft.place}
+        onChange={draft.setPlace}
+        onClose={() => {
+          setPlaceOpen(false);
+          keepFocus();
+        }}
       />
 
       <TagPicker
