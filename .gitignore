@@ -40,17 +40,9 @@ yarn-error.*
 /ios
 /android
 
-# agent skills (only the writing-standard skills are shared through the repository)
-.claude/*
-!.claude/skills/
-.claude/skills/*
-!.claude/skills/plain-english
-!.claude/skills/simple-english
-.agents/*
-!.agents/skills/
-.agents/skills/*
-!.agents/skills/plain-english/
-!.agents/skills/simple-english/
+# agent skills (installed on each machine, see docs/agent-skills.md)
+.claude/
+.agents/
 .gemini/
 skills-lock.json
 
