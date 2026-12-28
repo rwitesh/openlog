@@ -39,7 +39,7 @@ import { SNAPSHOTS_TO_KEEP } from "@/services/googleDrive/format";
 import { getDriveConfig, useDriveActivity } from "@/services/googleDrive/state";
 import {
   areNotificationsOff,
-  notifyBackupError,
+  notifyBackupEnd,
   notifyBackupExportComplete,
   notifyBackupImportComplete,
   openNotificationSettings,
@@ -48,13 +48,8 @@ import { metrics, press, radius, space, tagColors, typography, useTheme } from "
 import { confirmDestructive } from "@/utils/confirm";
 import { logDevWarning, reportError } from "@/utils/devLog";
 import { formatBytes, formatEntryCount } from "@/utils/format";
-import {
-  DriveBackupSection,
-  formatDate,
-  restoreSubtitle,
-  restoreWarning,
-  StopBadge,
-} from "./DriveBackupSection";
+import { formatBackupDate, restoreSubtitle, restoreWarning, StopBadge } from "./backupRows";
+import { DriveBackupSection } from "./DriveBackupSection";
 
 const IMPORT_FAILURE_MESSAGE = "Check the file, then try again.";
 
@@ -217,7 +212,7 @@ export function DataBackupSettingsScreen() {
           ? error.message
           : "Check the space in the folder, or choose another folder.";
       setBackupResult("localBackup", { state: "failed", at: Date.now(), message });
-      if (!isWatching()) void notifyBackupError("Can’t back up", message);
+      if (!isWatching()) void notifyBackupEnd("Can’t back up", message);
     } finally {
       try {
         if (exported?.exists) exported.delete();
@@ -305,7 +300,7 @@ export function DataBackupSettingsScreen() {
       const message = overLimit ? error.message : IMPORT_FAILURE_MESSAGE;
       setBackupResult("localRestore", { state: "failed", at: Date.now(), message });
       if (!isWatching())
-        void notifyBackupError("Can’t restore", `${message} Your timeline did not change.`);
+        void notifyBackupEnd("Can’t restore", `${message} Your timeline did not change.`);
     } finally {
       setImportController(null);
       service.end();
@@ -430,7 +425,7 @@ export function DataBackupSettingsScreen() {
             isExporting
               ? "Saving the backup"
               : backupResult?.state === "done"
-                ? `Last backup ${formatDate(backupResult.at)} · ${formatBytes(backupResult.bytes ?? 0)}`
+                ? `Last backup ${formatBackupDate(backupResult.at)} · ${formatBytes(backupResult.bytes ?? 0)}`
                 : backupResult?.state === "failed"
                   ? `Backup failed. ${backupResult.message}`
                   : "Saves a backup file to a folder you choose"

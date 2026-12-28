@@ -7,14 +7,12 @@ import { mediaDirectory } from "@/services/media/storage";
 import { APP_VERSION } from "@/utils/appInfo";
 import { phoneSpaceProblem } from "@/utils/device";
 import { reportError } from "@/utils/devLog";
+import { holdExportGate, releaseExportGate } from "../gates";
 import {
-  acquireExportGate,
   assertBackupArchiveSize,
   assertTimelineDataSize,
   BACKUP_YIELD_BYTES,
   BackupLimitError,
-  releaseExportGate,
-  waitForImportGate,
 } from "../utils";
 import {
   ARCHIVE_EXTENSION,
@@ -242,19 +240,24 @@ export async function exportBackupArchive(
 ): Promise<ExportBackupResult> {
   if (options?.signal?.aborted) throw new Error("Backup cancelled");
 
-  await waitForImportGate();
+  await holdExportGate();
+  try {
+    return await writeBackupArchive(options);
+  } finally {
+    releaseExportGate();
+  }
+}
+
+/** The caller holds the export gate, so no media file goes away during the copy. */
+async function writeBackupArchive(options?: ExportBackupOptions): Promise<ExportBackupResult> {
   const createdAt = Date.now();
   const filename = `openlog-backup-${new Date(createdAt).toISOString().replace(/[:.]/g, "-")}${ARCHIVE_EXTENSION}`;
   const exportFile = new File(Paths.cache, filename);
   exportFile.create({ overwrite: true });
   const output = exportFile.open(FileMode.WriteOnly);
   let succeeded = false;
-  let gateHeld = false;
 
   try {
-    // Exports are counted, so only an acquire this call made may be released.
-    acquireExportGate();
-    gateHeld = true;
     const {
       manifest,
       timeline: timelineData,
@@ -329,7 +332,6 @@ export async function exportBackupArchive(
       byteSize: archiveBytes,
     };
   } finally {
-    if (gateHeld) releaseExportGate();
     output.close();
     if (!succeeded && exportFile.exists) exportFile.delete();
   }

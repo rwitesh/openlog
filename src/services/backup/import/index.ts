@@ -6,8 +6,8 @@ import { notifyStoreReload } from "@/services/entries/EntryStore";
 import { mediaDirectory } from "@/services/media/storage";
 import { phoneSpaceProblem } from "@/utils/device";
 import { logDevWarning, reportError } from "@/utils/devLog";
+import { holdImportGate, releaseImportGate } from "../gates";
 import {
-  acquireImportGate,
   assertBackupCounts,
   assertBackupManifest,
   assertBackupMediaReferences,
@@ -15,9 +15,7 @@ import {
   BACKUP_LIMITS,
   BackupLimitError,
   extractMediaFilename,
-  releaseImportGate,
   restoreBytes,
-  waitForExportGate,
 } from "../utils";
 import {
   type BackupTimelineData,
@@ -165,8 +163,7 @@ export async function importBackupArchive(
     );
   }
 
-  await waitForExportGate();
-  acquireImportGate();
+  await holdImportGate();
 
   let stagingDir: Directory | null = null;
   let input: ReturnType<File["open"]> | null = null;

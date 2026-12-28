@@ -141,7 +141,7 @@ export async function openNotificationSettings(): Promise<void> {
 /** One ID, so the result of a run replaces the result of the run before it. */
 const BACKUP_RESULT_ID = "openlog-backup-result";
 
-async function notifyBackupEnd(title: string, body: string): Promise<void> {
+export async function notifyBackupEnd(title: string, body: string): Promise<void> {
   const Notifications = getNotifications();
   if (!Notifications) return;
 
@@ -171,11 +171,4 @@ export function notifyBackupExportComplete(entryCount: number, byteSize?: number
  */
 export function notifyBackupImportComplete(importedCount: number): Promise<void> {
   return notifyBackupEnd("Restore complete", `${formatEntryCount(importedCount)} restored.`);
-}
-
-/**
- * Notifies the user when an archive export or import operation fails.
- */
-export function notifyBackupError(title: string, body: string): Promise<void> {
-  return notifyBackupEnd(title, body);
 }

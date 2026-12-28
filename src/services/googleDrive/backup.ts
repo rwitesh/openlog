@@ -3,8 +3,8 @@ import { getNetworkStateAsync, type NetworkState, NetworkStateType } from "expo-
 
 import { analytics } from "@/config/analytics";
 import { collectBackupSnapshot, MissingBackupMediaError } from "@/services/backup/export";
+import { holdExportGate, releaseExportGate } from "@/services/backup/gates";
 import { hasTimelineEntries } from "@/services/backup/import";
-import { acquireExportGate, releaseExportGate, waitForImportGate } from "@/services/backup/utils";
 import { hasPlusAccess } from "@/services/purchases/purchases";
 import { reportError } from "@/utils/devLog";
 import { formatBytes } from "@/utils/format";
@@ -30,9 +30,9 @@ import {
   createSnapshot,
   type DriveSnapshot,
   deriveBackupKeys,
+  driveErrorMessage,
   fromBase64,
   HEADER_OBJECT,
-  KnownDriveError,
   mediaObjectName,
   planMediaRemoval,
   planMediaUploads,
@@ -219,7 +219,7 @@ async function runBackup({
     // An error without a cause is a state that the person can see, such as no Wi-Fi.
     const expected = error instanceof DriveBackupError && error.cause === undefined;
     if (!expected) reportError("driveBackup:run", error, { trigger });
-    const message = error instanceof KnownDriveError ? error.message : "Try again.";
+    const message = driveErrorMessage(error);
     updateDriveConfig({ lastError: { at: Date.now(), message } });
     throw error;
   }
@@ -256,15 +256,7 @@ async function backUp(input: {
   // The gate keeps media files in place while they are listed and hashed. It opens before the
   // uploads, which can take hours, so a delete or an import does not wait for them. A file that
   // goes away after this ends the run without a snapshot.
-  for (;;) {
-    await waitForImportGate();
-    try {
-      acquireExportGate();
-      break;
-    } catch {
-      // An import took the gate between the wait and the acquire. Wait for it again.
-    }
-  }
+  await holdExportGate();
   let media: SnapshotMedia[];
   const filesByObject = new Map<string, File>();
   try {
@@ -444,9 +436,7 @@ async function removeOldFiles(input: {
     let objects = cache.snapshotMedia[kept.name];
     if (!objects) {
       try {
-        const file = remote.find((item) => item.id === kept.id);
-        if (!file) return;
-        const snapshot = await readSnapshot({ session, file, keys });
+        const snapshot = await readSnapshot({ session, file: kept, keys });
         objects = snapshot.media.map((item) => item.object);
         cache.snapshotMedia[kept.name] = objects;
       } catch (error) {
