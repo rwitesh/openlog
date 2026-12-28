@@ -2,7 +2,7 @@ import { requireOptionalNativeModule } from "expo";
 import { File, FileMode, Paths, UploadTask, UploadType } from "expo-file-system";
 import { Platform } from "react-native";
 
-import { phoneSpaceProblem } from "@/shared/utils/device";
+import { phoneSpaceProblem } from "@/utils/device";
 import { hashFile } from "./crypto";
 import { DRIVE_BACKUP_SCOPE, KnownDriveError } from "./format";
 

@@ -12,13 +12,13 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Waveform } from "@/modules/audio";
-import { ComposeAttachments, DateTimeBadges } from "@/modules/compose";
-import { EntryRow, TagChip } from "@/modules/entry";
-import { TimelineRail } from "@/modules/timeline";
-import { ThemedText } from "@/shared/components/ThemedText";
-import type { Entry, Tag } from "@/shared/types";
+import { Waveform } from "@/components/audio";
+import { ComposeAttachments, DateTimeBadges } from "@/components/compose";
+import { EntryRow, TagChip } from "@/components/entry";
+import { TimelineRail } from "@/components/timeline";
+import { ThemedText } from "@/components/ui/ThemedText";
 import { metrics, press, radius, space, typography, useTheme } from "@/theme";
+import type { Entry, Tag } from "@/types/entry";
 
 const SHOWCASE_SLIDES = [
   {

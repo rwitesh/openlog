@@ -1,4 +1,4 @@
-import type { Attachment } from "@/shared/types";
+import type { Attachment } from "@/types/entry";
 import type { BackupTimelineData } from "../utils/types";
 
 export interface ImportDatabase {

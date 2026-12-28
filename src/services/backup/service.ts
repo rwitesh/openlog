@@ -1,7 +1,7 @@
 import { type NativeModule, requireOptionalNativeModule } from "expo";
 import { AppRegistry, Platform } from "react-native";
 
-import { reportError } from "@/shared/utils/devLog";
+import { reportError } from "@/utils/devLog";
 
 export interface BackupProgress {
   text: string;

@@ -1,5 +1,5 @@
 import { randomUUID } from "react-native-quick-crypto";
-import { TAG_COLOR_IDS, type Tag, type TagColorId, type TagSummary } from "@/shared/types";
+import { TAG_COLOR_IDS, type Tag, type TagColorId, type TagSummary } from "@/types/entry";
 import { runDb } from "./database";
 
 export const MAX_TAG_NAME_LENGTH = 10;

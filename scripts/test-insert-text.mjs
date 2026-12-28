@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { insertAtSelection } from "../src/modules/compose/utils/insertText.ts";
+import { insertAtSelection } from "../src/components/compose/insertText.ts";
 
 const LIMIT = 2000;
 

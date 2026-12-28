@@ -4,9 +4,9 @@ import { strToU8, Zip, ZipDeflate, ZipPassThrough } from "fflate";
 import { runDb } from "@/services/db/database";
 import { parseAttachments, parseUris } from "@/services/db/uris";
 import { mediaDirectory } from "@/services/media/storage";
-import { APP_VERSION } from "@/shared/utils/appInfo";
-import { phoneSpaceProblem } from "@/shared/utils/device";
-import { reportError } from "@/shared/utils/devLog";
+import { APP_VERSION } from "@/utils/appInfo";
+import { phoneSpaceProblem } from "@/utils/device";
+import { reportError } from "@/utils/devLog";
 import {
   acquireExportGate,
   assertBackupArchiveSize,

@@ -1,7 +1,7 @@
 import * as BackgroundTask from "expo-background-task";
 import * as TaskManager from "expo-task-manager";
 
-import { reportError } from "@/shared/utils/devLog";
+import { reportError } from "@/utils/devLog";
 import { runDriveBackup } from "./backup";
 import { getDriveBackupAvailability } from "./drive";
 import { deleteLeftoverBackupFiles } from "./restore";

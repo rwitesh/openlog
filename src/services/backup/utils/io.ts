@@ -1,7 +1,7 @@
 import { getDocumentAsync } from "expo-document-picker";
 import { Directory, File } from "expo-file-system";
 
-import { logDevWarning } from "@/shared/utils/devLog";
+import { logDevWarning } from "@/utils/devLog";
 
 import { ARCHIVE_EXTENSION } from "./types";
 

@@ -6,12 +6,12 @@ import { PostHogErrorBoundary, PostHogProvider } from "posthog-react-native";
 import { type ReactNode, useEffect, useRef } from "react";
 import { StyleSheet, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { AudioProvider } from "@/components/audio";
+import { AppLockGate } from "@/components/auth";
+import { Layout, ThemedText } from "@/components/ui";
 import { analytics } from "@/config/analytics";
 import { posthog } from "@/config/posthog";
-import { AudioProvider } from "@/modules/audio";
-import { AppLockGate } from "@/modules/auth";
-import { sweepUnreferencedMedia } from "@/modules/entry";
-import { ProfileProvider } from "@/modules/profile";
+import { useAppBootstrap } from "@/hooks/useAppBootstrap";
 import type { RootStackParamList } from "@/navigation";
 import { Calendar } from "@/screens/calendar";
 import { Compose } from "@/screens/compose";
@@ -33,11 +33,11 @@ import { Tag } from "@/screens/tag";
 import { Timeline } from "@/screens/timeline";
 import { Welcome } from "@/screens/welcome";
 import { watchPermissions } from "@/services/analytics/permissions";
+import { sweepUnreferencedMedia } from "@/services/entries/EntryStore";
+import { ProfileProvider } from "@/services/profile/ProfileContext";
 import { configurePurchases } from "@/services/purchases/purchases";
-import { Layout, ThemedText } from "@/shared/components";
-import { useAppBootstrap } from "@/shared/hooks/useAppBootstrap";
-import { logDevWarning, reportError } from "@/shared/utils/devLog";
 import { AppProviders, space, useNavigationTheme, useTheme } from "@/theme";
+import { logDevWarning, reportError } from "@/utils/devLog";
 
 /** Holds the splash screen until local bootstrap (fonts + preferences) finishes. */
 function BootstrapGate({

@@ -3,16 +3,16 @@ import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useCallback, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useTimelineEntries } from "@/modules/entry";
-import { TimelineSearchLayer } from "@/modules/search";
-import { AddEntryFab, FAB_CLEARANCE, TimelineFeed, TimelineHeader } from "@/modules/timeline";
+import { TimelineSearchLayer } from "@/components/search";
+import { AddEntryFab, FAB_CLEARANCE, TimelineFeed, TimelineHeader } from "@/components/timeline";
 import type { RootStackParamList } from "@/navigation/types";
 import { useAppLocked } from "@/services/auth";
+import { useTimelineEntries } from "@/services/entries/EntryStore";
 import { remindAboutNotifications } from "@/services/notifications";
 import { openPaywall } from "@/services/purchases/plusActions";
 import { usePlusStatus } from "@/services/purchases/purchases";
-import { startOfDay } from "@/shared/utils/dates";
 import { useTheme } from "@/theme";
+import { startOfDay } from "@/utils/dates";
 
 type Nav = NativeStackNavigationProp<RootStackParamList, "Timeline">;
 

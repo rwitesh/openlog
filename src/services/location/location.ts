@@ -1,6 +1,6 @@
 import * as Location from "expo-location";
 
-import type { EntryLocation } from "@/shared/types";
+import type { EntryLocation } from "@/types/entry";
 
 const MAX_ATTEMPTS = 2;
 const RETRY_DELAY_MS = 1000;

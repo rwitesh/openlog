@@ -2,8 +2,8 @@ import { applicationId } from "expo-application";
 import { File, Paths } from "expo-file-system";
 import { Linking, Platform } from "react-native";
 import { analytics } from "@/config/analytics";
-import { logDevWarning } from "@/shared/utils/devLog";
-import { formatBytes, formatEntryCount } from "@/shared/utils/format";
+import { logDevWarning } from "@/utils/devLog";
+import { formatBytes, formatEntryCount } from "@/utils/format";
 
 type NotificationsModule = typeof import("expo-notifications");
 let cachedModule: NotificationsModule | null = null;

@@ -1,15 +1,14 @@
 import { useEffect, useState } from "react";
 import { StyleSheet, Switch, View } from "react-native";
-
+import { SettingsGroup, SettingsScreenScroll } from "@/components/settings";
+import { ThemedText } from "@/components/ui/ThemedText";
 import { analytics } from "@/config/analytics";
-import { SettingsGroup, SettingsScreenScroll } from "@/modules/settings";
 import {
   authenticate,
   type EnrolledAuthLevel,
   getEnrolledAuthLevel,
   useBiometricLock,
 } from "@/services/auth";
-import { ThemedText } from "@/shared/components/ThemedText";
 import { space, typography, useTheme } from "@/theme";
 
 /** Privacy category screen: the biometric app lock. Backups live on the Data & backup screen. */

@@ -3,7 +3,6 @@ import { usePreventRemove } from "@react-navigation/native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useEffect, useRef, useState } from "react";
 import { Alert, Pressable, ScrollView, StyleSheet, type TextInput, View } from "react-native";
-import { analytics } from "@/config/analytics";
 import {
   ComposeAttachments,
   ComposeEditor,
@@ -18,19 +17,21 @@ import {
   useDictation,
   useMediaAttachments,
   useVoiceTranscription,
-} from "@/modules/compose";
-import { EntryDetailsModal, TagChip, useEntries, useEntry } from "@/modules/entry";
+} from "@/components/compose";
+import { EntryDetailsModal, TagChip } from "@/components/entry";
+import { CalendarPicker, TimePicker } from "@/components/pickers";
+import { ScreenHeader, ThemedText } from "@/components/ui";
+import { Layout, useKeepFocus } from "@/components/ui/Layout";
+import { analytics } from "@/config/analytics";
 import type { RootStackParamList } from "@/navigation/types";
 import type { DraftSnapshot } from "@/services/drafts/snapshot";
 import { loadDraft, NEW_ENTRY_DRAFT } from "@/services/drafts/store";
+import { useEntries, useEntry } from "@/services/entries/EntryStore";
 import { usePlusStatus } from "@/services/purchases/purchases";
-import { ScreenHeader, ThemedText } from "@/shared/components";
-import { Layout, useKeepFocus } from "@/shared/components/Layout";
-import { CalendarPicker, TimePicker } from "@/shared/pickers";
-import type { Entry } from "@/shared/types";
-import { withTimeOfDay } from "@/shared/utils/dates";
-import { reportError } from "@/shared/utils/devLog";
 import { metrics, press, space, useTheme } from "@/theme";
+import type { Entry } from "@/types/entry";
+import { withTimeOfDay } from "@/utils/dates";
+import { reportError } from "@/utils/devLog";
 
 type Props = NativeStackScreenProps<RootStackParamList, "Compose">;
 

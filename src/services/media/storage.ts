@@ -6,7 +6,7 @@ import {
   waitForBackupGates,
   waitForImportGate,
 } from "@/services/backup/utils";
-import { reportError } from "@/shared/utils/devLog";
+import { reportError } from "@/utils/devLog";
 
 /** The app's single durable media directory; the database stores bare filenames relative to it. */
 export function mediaDirectory(): Directory {

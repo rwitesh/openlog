@@ -8,7 +8,7 @@ OpenLog is one quiet place for everything on your mind. A place to keep the pass
 
 Your attention is the scarcest thing you own, so OpenLog spends it carefully. There are no streaks, no badges, no notification guilt, and no algorithmic feed. Writing about your life should feel like thinking, not performing.
 
-Your timeline belongs to you. Your content stays on your device, never uploaded to us or sold. It is yours to keep, revisit, and carry with you.
+Your timeline belongs to you. Your content stays on your device unless you back it up to your own Google Drive. It is never uploaded to us or sold. It is yours to keep, revisit, and carry with you.
 
 [Get OpenLog on Google Play](https://play.google.com/store/apps/details?id=share.openlog.mobile)
 

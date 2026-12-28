@@ -1,0 +1,45 @@
+import { createContext, type ReactNode, useCallback, useContext, useMemo, useState } from "react";
+import { useDebouncedCallback } from "@/hooks/useDebouncedCallback";
+import { setUserName as persistUserName } from "@/services/db/settings";
+import { reportError } from "@/utils/devLog";
+
+interface ProfileContextValue {
+  name: string | null;
+  setName: (name: string) => void;
+}
+
+const ProfileContext = createContext<ProfileContextValue>({
+  name: null,
+  setName: () => {},
+});
+
+interface ProfileProviderProps {
+  children: ReactNode;
+  initialName: string | null;
+}
+
+export function ProfileProvider({ children, initialName }: ProfileProviderProps) {
+  const [name, setNameState] = useState<string | null>(initialName);
+
+  const debouncedPersist = useDebouncedCallback((next: string) => {
+    void persistUserName(next).catch((error) => {
+      reportError("profile:persistName", error);
+    });
+  }, 400);
+
+  const setName = useCallback(
+    (next: string) => {
+      setNameState(next || null);
+      debouncedPersist(next);
+    },
+    [debouncedPersist]
+  );
+
+  const value = useMemo(() => ({ name, setName }), [name, setName]);
+
+  return <ProfileContext.Provider value={value}>{children}</ProfileContext.Provider>;
+}
+
+export function useProfile() {
+  return useContext(ProfileContext);
+}

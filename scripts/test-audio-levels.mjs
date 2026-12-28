@@ -5,7 +5,7 @@ import {
   encodeLevelsBox,
   levelsFromMetering,
   resampleLevels,
-} from "../src/modules/audio/levels.ts";
+} from "../src/components/audio/levels.ts";
 
 test("levelsFromMetering draws silence low, quiet parts lower, and loud parts tall", () => {
   const metering = [-160, -160, -52.04, -52.04, -40, -40];

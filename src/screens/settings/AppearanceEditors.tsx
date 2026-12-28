@@ -9,12 +9,10 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { LiveThemePreview, SettingsEditorScreen, ToggleRow } from "@/modules/settings";
+import { LiveThemePreview, SettingsEditorScreen, ToggleRow } from "@/components/settings";
+import { SegmentedRow } from "@/components/ui";
+import { ThemedText } from "@/components/ui/ThemedText";
 import { FONTS, fontManager } from "@/services/fonts";
-import { SegmentedRow } from "@/shared/components";
-import { ThemedText } from "@/shared/components/ThemedText";
-import { confirmDestructive } from "@/shared/utils/confirm";
-import { reportError } from "@/shared/utils/devLog";
 import {
   ACCENT_OPTIONS,
   DEFAULT_DARK_THEME,
@@ -30,6 +28,8 @@ import {
   usePreferences,
   useTheme,
 } from "@/theme";
+import { confirmDestructive } from "@/utils/confirm";
+import { reportError } from "@/utils/devLog";
 
 interface ThemeOptionItem {
   id: ThemeMode;

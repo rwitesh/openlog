@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { rowItemWidth } from "../src/modules/entry/utils/rowItemWidth.ts";
+import { rowItemWidth } from "../src/components/entry/rowItemWidth.ts";
 
 const timeline = { edgeInset: 0, gap: 8, preferred: 150 };
 

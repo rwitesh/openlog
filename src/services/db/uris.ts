@@ -1,4 +1,4 @@
-import type { Attachment } from "@/shared/types";
+import type { Attachment } from "@/types/entry";
 
 export function parseUris(json: string | null | undefined): string[] {
   if (!json) return [];

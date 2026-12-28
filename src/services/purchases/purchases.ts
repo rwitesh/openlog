@@ -3,8 +3,8 @@ import { Platform } from "react-native";
 import Purchases, { type CustomerInfo, LOG_LEVEL } from "react-native-purchases";
 import RevenueCatUI from "react-native-purchases-ui";
 import { analytics } from "@/config/analytics";
-import { APPLICATION_ID } from "@/shared/utils/appInfo";
-import { reportError } from "@/shared/utils/devLog";
+import { APPLICATION_ID } from "@/utils/appInfo";
+import { reportError } from "@/utils/devLog";
 
 /** The RevenueCat entitlement that OpenLog+ grants. It must match the dashboard identifier. */
 export const PLUS_ENTITLEMENT = "openlog_plus";

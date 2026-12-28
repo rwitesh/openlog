@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from "react";
 import { analytics } from "@/config/analytics";
-import type { EntryLocation } from "@/shared/types";
+import type { EntryLocation } from "@/types/entry";
 import { fetchPlace } from "./location";
 
 /**

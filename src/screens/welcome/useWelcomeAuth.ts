@@ -1,12 +1,12 @@
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useRef, useState } from "react";
 import { analytics } from "@/config/analytics";
-import { useProfile } from "@/modules/profile";
 import type { RootStackParamList } from "@/navigation/types";
 import { setSetting } from "@/services/db/settings";
 import { askForNotifications } from "@/services/notifications";
-import { reportError } from "@/shared/utils/devLog";
+import { useProfile } from "@/services/profile/ProfileContext";
 import { ONBOARDING_COMPLETED_KEY } from "@/theme/preferences";
+import { reportError } from "@/utils/devLog";
 
 type Navigation = NativeStackNavigationProp<RootStackParamList, "Welcome">;
 

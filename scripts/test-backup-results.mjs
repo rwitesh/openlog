@@ -15,7 +15,7 @@ const fakes = {
       write(text) { stored.text = text; }
     }`,
   react: "export const useSyncExternalStore = () => {};",
-  "@/shared/utils/devLog": "export function logDevWarning() {} export function reportError() {}",
+  "@/utils/devLog": "export function logDevWarning() {} export function reportError() {}",
 };
 const hooks = `
 const fakes = ${JSON.stringify(fakes)};

@@ -1,6 +1,6 @@
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 
-import { reportError } from "@/shared/utils/devLog";
+import { reportError } from "@/utils/devLog";
 
 /** Longest allowed edge for stored photos — raw camera resolution would bloat storage. */
 export const IMAGE_MAX_DIMENSION = 1920;

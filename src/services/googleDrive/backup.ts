@@ -6,8 +6,8 @@ import { collectBackupSnapshot, MissingBackupMediaError } from "@/services/backu
 import { hasTimelineEntries } from "@/services/backup/import";
 import { acquireExportGate, releaseExportGate, waitForImportGate } from "@/services/backup/utils";
 import { hasPlusAccess } from "@/services/purchases/purchases";
-import { reportError } from "@/shared/utils/devLog";
-import { formatBytes } from "@/shared/utils/format";
+import { reportError } from "@/utils/devLog";
+import { formatBytes } from "@/utils/format";
 import { backupCrypto, hashFile, sealFile } from "./crypto";
 import {
   assertPhoneSpace,
