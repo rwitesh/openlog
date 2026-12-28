@@ -72,6 +72,8 @@ export function useDriveBackupFlow(isWatching: () => boolean) {
   };
 
   const whileSheetBusy = async (work: () => Promise<void>) => {
+    // An app lock removes the form, and a new one does not know that the work still runs.
+    if (sheetBusy.current) return;
     sheetBusy.current = true;
     try {
       await work();
