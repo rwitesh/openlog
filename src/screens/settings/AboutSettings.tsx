@@ -112,7 +112,7 @@ export function AboutSettingsScreen() {
         <SettingsRow
           icon="shield"
           title="Privacy Policy"
-          subtitle="Stays on your phone unless you back it up"
+          subtitle="How your data is handled"
           onPress={() => openUrl(PRIVACY_POLICY_URL)}
         />
 
