@@ -26,11 +26,11 @@ Do not present OpenLog as only a journal, task manager, social network, producti
 
 ## Skills
 
-Only the project's own skills are in Git. Before Expo, EAS, or PostHog work, look for a matching skill in `.agents/skills/`. If it is not there, read `.agents/skills/find-project-skills/SKILL.md`. That file gives the approved sources and the commands to list, install, and update skills. Do not commit an installed skill.
+No skills are in Git. Each machine installs them in `.agents/skills/`, with links in `.claude/skills/`. If a skill that you need is not there, read [docs/agent-skills.md](docs/agent-skills.md). That file gives the approved sources and the commands to list, install, and update skills. Never commit a skill.
 
 ## Writing
 
-Two writing skills are in `.agents/skills/` (linked into `.claude/skills/`). Read the `SKILL.md` before you write, and follow it.
+This project uses two writing skills. If they are not installed, install them from [docs/agent-skills.md](docs/agent-skills.md). Read the `SKILL.md` before you write, and follow it.
 
 - `simple-english` (pragmatic mode): code comments, READMEs, `docs/`, error messages, UI body text, and agent instructions.
 - `plain-english`: the website, store listings, onboarding screens, and the changelog.

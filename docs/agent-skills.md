@@ -1,11 +1,6 @@
----
-name: find-project-skills
-description: Find, install, and update the agent skills for this repository. Use before Expo, EAS, or PostHog work when no installed skill covers the task, or when the user asks which skills are available, how to install one, or how to update them.
----
+# Agent Skills
 
-# Find Project Skills
-
-This repository contains only its own skills. Skills from other publishers stay on each machine, and Git ignores them. Install one only when the task needs it.
+This repository contains no skills. Each machine installs them, and Git ignores them. Install a skill only when the task needs it.
 
 ## Sources
 
@@ -13,11 +8,20 @@ Use only these sources. If you need a different source, ask the owner first.
 
 | Work | Source | Method |
 |---|---|---|
+| Writing: `plain-english` and `simple-english` | [b1rdmania/claude-plain-english-skill](https://github.com/b1rdmania/claude-plain-english-skill) | Skills CLI |
 | Expo: screens, navigation, animation, native modules, SDK upgrades | [expo/skills](https://github.com/expo/skills) | Skills CLI |
 | EAS: builds, store releases, updates, workflows | [expo/skills](https://github.com/expo/skills) | Skills CLI |
 | PostHog: analytics data and product events | [PostHog/ai-plugin](https://github.com/PostHog/ai-plugin) | Plugin |
 
 Do not install from `PostHog/posthog-for-claude`. PostHog deprecated that repository.
+
+## Install the writing skills
+
+`AGENTS.md` requires these two skills. If one is not in `.agents/skills/`, install both:
+
+```bash
+npx -y skills add b1rdmania/claude-plain-english-skill --full-depth --skill plain-english simple-english -a claude-code -a codex -y
+```
 
 ## Install an Expo or EAS skill
 
@@ -65,5 +69,5 @@ npx -y skills remove expo-router -y
 ## Rules
 
 - `AGENTS.md` has priority over an installed skill.
-- Do not commit an installed skill or `skills-lock.json`.
-- Do not use the CLI to update or remove the skills that Git tracks.
+- Never commit a skill or `skills-lock.json`.
+- Do not run `npx skills install` without a skill name. It restores every skill in the local `skills-lock.json`.
