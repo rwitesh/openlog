@@ -58,7 +58,9 @@ Write code that the owner can read once and change later without help. Read the 
 - Keep small UI for one screen next to that screen, until a second screen uses it.
 - Services do not import from `components` or `screens`.
 - Ask what the code is about, not who calls it first. A battery check is about the phone, not about voice models. Search these places before you write a helper.
-- Keep code that changes together in one file of 100–300 lines. Do not add a file for one small function, or an `index.ts` that only exports other files. The `index.ts` in each `src/components` folder is the exception.
+- Give each file one job. Most files have 100–300 lines. Split a file when it has two jobs, not because it is long.
+- Do not add a file for one small function. The exception is logic that has its own test.
+- An `index.ts` that only exports other files belongs only at the top of a feature folder, such as `src/components/entry` or `src/services/fonts`.
 
 **Names and comments**
 
@@ -78,12 +80,14 @@ Write code that the owner can read once and change later without help. Read the 
 
 ## How to review code
 
+For a large review or a refactor, use the `clean-code` skill. If the skill and this file disagree, obey this file.
+
 Review your own diff before you commit:
 
 1. **Is it correct?** Think about a second tap, a half-finished task, a missing value, and a failed call.
 2. **Can it be less?** Remove each function, option, comment, and file that the change works without.
 3. **Is it in the right place?** Look for copies of the same logic, and for names and comments that are now wrong.
-4. **Did behavior change?** A refactor keeps the same text, order, and errors.
+4. **Did behavior change?** A refactor keeps the same text, order, and errors. Put a bug fix in its own commit. If a script can test the bug, add a test that fails before the fix.
 5. **Is it proven?** Run it. Measure instead of estimating.
 
 Report only a problem with a real case. Give the file, the line, and the smallest fix. "No findings" is a good answer.
