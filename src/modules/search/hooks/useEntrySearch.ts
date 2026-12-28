@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { searchEntries } from "@/services/db/search";
-import { useDebouncedCallback } from "@/shared/hooks";
+import { useDebouncedCallback } from "@/shared/hooks/useDebouncedCallback";
 import type { EntrySearchResult } from "@/shared/types";
 
 const DEBOUNCE_MS = 180;

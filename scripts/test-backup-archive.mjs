@@ -89,7 +89,10 @@ const fakes = {
   "@/services/db/database": ${JSON.stringify(fakeDatabase)},
   "@/modules/entry/store/EntryStore": "export function notifyStoreReload() {}",
   "@/services/drafts/store": "export async function discardAllDrafts() {}",
-  "@/shared/utils/appInfo": "export const APP_VERSION = '1.0.0'; export const formatBytes = (bytes) => bytes + ' B';",
+  "@/shared/utils/appInfo": "export const APP_VERSION = '1.0.0';",
+  "@/shared/utils/format": "export const formatBytes = (bytes) => bytes + ' B';",
+  "expo-battery": "export {};",
+  "expo-device": "export {};",
   "@/shared/utils/devLog": "export function reportError() {} export function logDevWarning() {}",
 };
 function moduleUrl(base) {

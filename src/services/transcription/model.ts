@@ -16,11 +16,9 @@ import {
   getExistingDownloadTasks,
   setConfig,
 } from "@kesha-antonov/react-native-background-downloader";
-import * as Battery from "expo-battery";
-import * as Device from "expo-device";
 import { Paths } from "expo-file-system";
 import { useSyncExternalStore } from "react";
-import { phoneSpaceProblem } from "@/services/backup/utils/storage";
+import { phoneSpaceProblem } from "@/shared/utils/device";
 import { reportError } from "@/shared/utils/devLog";
 import {
   findTranscriptionModel,
@@ -240,32 +238,11 @@ async function removeUnfinished(model: TranscriptionModel, keepChecked: boolean)
   if (await exists(modelDir(model))) await unlink(modelDir(model));
 }
 
-/**
- * Whether the phone has enough memory to run the model. A phone reports less memory than it is
- * sold with, because the system keeps a part of it, so 80% is enough. Unknown memory passes.
- */
-export function hasMemoryForModel(model: TranscriptionModel): boolean {
-  return Device.totalMemory === null || Device.totalMemory >= model.minMemoryGB * 0.8e9;
-}
-
 /** What to tell the person when the phone has no space for the rest of the model, or null. */
 export async function modelSpaceProblem(model: TranscriptionModel): Promise<string | null> {
   // A stopped download can still be removing its files.
   await cleanup;
   return phoneSpaceProblem(await missingBytes(model));
-}
-
-/** Whether the battery is below 20% and does not charge. An unknown battery is not low. */
-export async function isBatteryLow(): Promise<boolean> {
-  try {
-    const { batteryLevel, batteryState } = await Battery.getPowerStateAsync();
-    return (
-      batteryState === Battery.BatteryState.UNPLUGGED && batteryLevel >= 0 && batteryLevel < 0.2
-    );
-  } catch (error) {
-    reportError("transcription:battery", error);
-    return false;
-  }
 }
 
 /**

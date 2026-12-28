@@ -5,6 +5,7 @@ import { runDb } from "@/services/db/database";
 import { parseAttachments, parseUris } from "@/services/db/uris";
 import { mediaDirectory } from "@/services/media/storage";
 import { APP_VERSION } from "@/shared/utils/appInfo";
+import { phoneSpaceProblem } from "@/shared/utils/device";
 import { reportError } from "@/shared/utils/devLog";
 import {
   acquireExportGate,
@@ -14,8 +15,8 @@ import {
   BackupLimitError,
   releaseExportGate,
   waitForImportGate,
+  yieldToUi,
 } from "../utils";
-import { phoneSpaceProblem } from "../utils/storage";
 import {
   ARCHIVE_EXTENSION,
   ARCHIVE_FORMAT,
@@ -109,7 +110,7 @@ async function addFileToArchive({
       progress.bytesSinceYield += chunk.length;
       if (progress.bytesSinceYield >= BACKUP_YIELD_BYTES) {
         progress.bytesSinceYield = 0;
-        await new Promise((resolve) => setTimeout(resolve, 0));
+        await yieldToUi();
       }
     }
     if (size === 0) archiveFile.push(new Uint8Array(0), true);

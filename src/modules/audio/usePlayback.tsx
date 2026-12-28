@@ -16,7 +16,7 @@ import {
   useState,
 } from "react";
 
-import { clampRatio, formatDurationMs } from "@/shared/utils/duration";
+import { clampRatio, formatDurationMs } from "@/shared/utils/format";
 import { PLAYBACK_POLL_MS } from "./constants";
 
 export interface AudioCoordinator {

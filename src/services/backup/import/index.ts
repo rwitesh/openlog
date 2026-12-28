@@ -5,6 +5,7 @@ import { runDb } from "@/services/db/database";
 import { mediaNameKey } from "@/services/db/validation";
 import { discardAllDrafts } from "@/services/drafts/store";
 import { mediaDirectory } from "@/services/media/storage";
+import { phoneSpaceProblem } from "@/shared/utils/device";
 import { logDevWarning, reportError } from "@/shared/utils/devLog";
 import {
   acquireImportGate,
@@ -19,7 +20,6 @@ import {
   restoreBytes,
   waitForExportGate,
 } from "../utils";
-import { phoneSpaceProblem } from "../utils/storage";
 import {
   type BackupTimelineData,
   type ImportBackupOptions,

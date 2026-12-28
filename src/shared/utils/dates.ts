@@ -84,11 +84,6 @@ export function formatBadgeDate(ts: number): string {
   return `${MONTHS_LONG[d.getMonth()]} ${d.getDate()}`;
 }
 
-/** "7:20 PM" — time chip on the write screen. */
-export function formatBadgeTime(ts: number): string {
-  return formatClock(new Date(ts));
-}
-
 /** Keep the clock from `timeTs` on the calendar day from `dayTs`. */
 export function withTimeOfDay(dayTs: number, timeTs: number): number {
   const day = new Date(startOfDay(dayTs));

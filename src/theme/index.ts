@@ -8,4 +8,5 @@
 
 export * from "./context";
 export * from "./preferences";
+export * from "./tagColors";
 export * from "./tokens";

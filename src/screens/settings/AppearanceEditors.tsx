@@ -13,6 +13,7 @@ import { LiveThemePreview, SettingsEditorScreen, ToggleRow } from "@/modules/set
 import { fontManager, getFonts } from "@/services/fonts";
 import { SegmentedRow } from "@/shared/components";
 import { ThemedText } from "@/shared/components/ThemedText";
+import { confirmDestructive } from "@/shared/utils/confirm";
 import { reportError } from "@/shared/utils/devLog";
 import {
   ACCENT_OPTIONS,
@@ -421,20 +422,18 @@ export function TypographySettingsScreen() {
 
   const handleDelete = useCallback(
     (fontName: FontName) => {
-      Alert.alert("Delete Cached Font?", `Remove "${fontName}" from your device storage?`, [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Delete",
-          style: "destructive",
-          onPress: async () => {
-            await fontManager.remove(fontName);
-            setCacheVersion((v) => v + 1);
-            if (fontName === selectedFont) {
-              setAppearance({ fontFamily: DEFAULT_FONT_FAMILY });
-            }
-          },
+      confirmDestructive({
+        title: "Delete Cached Font?",
+        message: `Remove "${fontName}" from your device storage?`,
+        confirmLabel: "Delete",
+        onConfirm: async () => {
+          await fontManager.remove(fontName);
+          setCacheVersion((v) => v + 1);
+          if (fontName === selectedFont) {
+            setAppearance({ fontFamily: DEFAULT_FONT_FAMILY });
+          }
         },
-      ]);
+      });
     },
     [selectedFont, setAppearance]
   );

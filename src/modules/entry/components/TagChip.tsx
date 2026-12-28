@@ -2,8 +2,7 @@ import Feather from "@expo/vector-icons/Feather";
 import { Pressable, type StyleProp, StyleSheet, View, type ViewStyle } from "react-native";
 import { ThemedText } from "@/shared/components";
 import type { Tag } from "@/shared/types";
-import { metrics, press, radius, space, useTheme } from "@/theme";
-import { tagColors } from "../utils/TagColors";
+import { metrics, press, radius, space, tagColors, useTheme } from "@/theme";
 
 interface TagChipProps {
   tag: Tag;

@@ -7,6 +7,3 @@ export * from "./core/SettingsGroup";
 export * from "./core/SettingsRow";
 export * from "./core/SettingsScreenScroll";
 export * from "./core/ToggleRow";
-
-/* Shared behavior. */
-export * from "./utils/confirm";

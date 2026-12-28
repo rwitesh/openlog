@@ -1,6 +1,6 @@
 import { memo, useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
-import { clampRatio } from "@/shared/utils/duration";
+import { clampRatio } from "@/shared/utils/format";
 import { useTheme } from "@/theme";
 import { LIVE_WAVEFORM_BAR_COUNT, WAVEFORM_BAR_COUNT } from "./constants";
 import { resampleLevels } from "./levels";

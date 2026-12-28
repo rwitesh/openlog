@@ -56,7 +56,7 @@ function isNonNegativeInteger(value: unknown): boolean {
 }
 
 /** A restorable media reference: a non-empty bare filename with no path or traversal. */
-function isBareFilename(value: unknown): value is string {
+export function isBareFilename(value: unknown): value is string {
   return (
     typeof value === "string" &&
     value.length > 0 &&
@@ -222,6 +222,9 @@ export const BACKUP_LIMITS = {
 /** Archive reads pause for the UI after this many bytes so progress renders and Cancel can land. */
 export const BACKUP_YIELD_BYTES = 2 * 1024 * 1024;
 
+/** Lets the UI render and a cancel land between chunks of a long file. */
+export const yieldToUi = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+
 /** A backup or restore that cannot run. The message is written for the person. */
 export class BackupLimitError extends Error {
   constructor(message: string) {
@@ -280,14 +283,7 @@ export function validateArchivePath(name: string, seenPaths?: Set<string>): void
     return;
   }
   if (name.startsWith("media/")) {
-    const filename = name.slice("media/".length);
-    if (
-      filename.length === 0 ||
-      filename.includes("/") ||
-      filename === "." ||
-      filename === ".." ||
-      filename.includes("\\")
-    ) {
+    if (!isBareFilename(name.slice("media/".length))) {
       throw new Error("Invalid backup file: unexpected archive path.");
     }
     return;

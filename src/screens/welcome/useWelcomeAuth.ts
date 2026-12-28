@@ -3,8 +3,9 @@ import { useState } from "react";
 import { analytics } from "@/config/analytics";
 import { useProfile } from "@/modules/profile";
 import type { RootStackParamList } from "@/navigation/types";
-import { ONBOARDING_COMPLETED_KEY, setSetting } from "@/services/db/settings";
-import { reportError } from "@/shared/utils";
+import { setSetting } from "@/services/db/settings";
+import { reportError } from "@/shared/utils/devLog";
+import { ONBOARDING_COMPLETED_KEY } from "@/theme/preferences";
 
 type Navigation = NativeStackNavigationProp<RootStackParamList, "Welcome">;
 

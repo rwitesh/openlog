@@ -10,6 +10,7 @@ import {
   randomBytes,
 } from "react-native-quick-crypto";
 
+import { yieldToUi } from "@/services/backup/utils";
 import {
   type BackupCrypto,
   BackupIntegrityError,
@@ -74,9 +75,6 @@ export const backupCrypto: BackupCrypto = {
 };
 
 const CHUNK_BYTES = 1024 * 1024;
-
-/** Lets the UI render and a cancel land between chunks of a long file. */
-const yieldToUi = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 /** Streams the file through SHA-256, or MD5 to compare it with the checksum that Drive stores. */
 export async function hashFile(

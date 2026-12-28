@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { Animated, StyleSheet, View } from "react-native";
 import { Waveform } from "@/modules/audio";
 import { ThemedText } from "@/shared/components/ThemedText";
-import { formatDurationMs } from "@/shared/utils/duration";
+import { formatDurationMs } from "@/shared/utils/format";
 import { radius, space, typography, useTheme } from "@/theme";
 
 export type RecordingBarStatus =

@@ -1,14 +1,10 @@
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { StyleSheet, View } from "react-native";
-import {
-  confirmDestructive,
-  SettingsGroup,
-  SettingsRow,
-  SettingsScreenScroll,
-} from "@/modules/settings";
+import { SettingsGroup, SettingsRow, SettingsScreenScroll } from "@/modules/settings";
 import type { RootStackParamList } from "@/navigation/types";
 import { ThemedText } from "@/shared/components/ThemedText";
 import { APP_NAME } from "@/shared/constants";
+import { confirmDestructive } from "@/shared/utils/confirm";
 import { ACCENT_OPTIONS, DEFAULT_FONT_FAMILY, usePreferences, useTheme } from "@/theme";
 
 type Props = NativeStackScreenProps<RootStackParamList, "SettingsAppearance">;
@@ -38,12 +34,12 @@ export function AppearanceSettingsScreen({ navigation }: Props) {
   } · ${entry.timelineDensity === "comfortable" ? "Comfortable" : "Compact"}`;
 
   const handleReset = () =>
-    confirmDestructive(
-      "Reset Appearance?",
-      `This will restore ${APP_NAME}'s default theme, accent, and typography.`,
-      "Reset to Defaults",
-      async () => resetAppearanceDefaults()
-    );
+    confirmDestructive({
+      title: "Reset Appearance?",
+      message: `This will restore ${APP_NAME}'s default theme, accent, and typography.`,
+      confirmLabel: "Reset to Defaults",
+      onConfirm: resetAppearanceDefaults,
+    });
 
   return (
     <SettingsScreenScroll>

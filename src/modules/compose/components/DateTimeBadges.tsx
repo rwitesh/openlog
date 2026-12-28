@@ -2,7 +2,7 @@ import Feather from "@expo/vector-icons/Feather";
 import { Pressable, StyleSheet, View } from "react-native";
 import { ThemedText } from "@/shared/components/ThemedText";
 import type { EntryLocation } from "@/shared/types";
-import { formatBadgeDate, formatBadgeTime } from "@/shared/utils/dates";
+import { formatBadgeDate, formatTime } from "@/shared/utils/dates";
 import { metrics, press, space, typography, useTheme } from "@/theme";
 
 import { chip } from "../styles/ChipStyles";
@@ -62,7 +62,7 @@ export function DateTimeBadges({
       >
         <Feather name="clock" size={metrics.iconSm} color={color} />
         <ThemedText weight="medium" style={[typography.caption, { color }]}>
-          {formatBadgeTime(when)}
+          {formatTime(when)}
         </ThemedText>
       </Pressable>
 

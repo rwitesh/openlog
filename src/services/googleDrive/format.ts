@@ -3,6 +3,7 @@ import {
   assertBackupManifest,
   assertBackupMediaReferences,
   assertBackupTimelineData,
+  isBareFilename,
 } from "../backup/utils/index.ts";
 import type { BackupManifest, BackupTimelineData } from "../backup/utils/types.ts";
 import { mediaNameKey } from "../db/validation.ts";
@@ -621,11 +622,7 @@ export function parseSnapshot(input: {
   for (const item of data.media as unknown[]) {
     if (
       !isRecord(item) ||
-      typeof item.name !== "string" ||
-      item.name.length === 0 ||
-      /[/\\]/.test(item.name) ||
-      item.name === "." ||
-      item.name === ".." ||
+      !isBareFilename(item.name) ||
       typeof item.sha256 !== "string" ||
       !/^[0-9a-f]{64}$/.test(item.sha256) ||
       !Number.isSafeInteger(item.size) ||

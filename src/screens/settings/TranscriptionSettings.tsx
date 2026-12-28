@@ -3,12 +3,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useState } from "react";
 import { ActivityIndicator, Alert, Pressable, StyleSheet, View } from "react-native";
 import { analytics } from "@/config/analytics";
-import {
-  confirmDestructive,
-  SettingsGroup,
-  SettingsRow,
-  SettingsScreenScroll,
-} from "@/modules/settings";
+import { SettingsGroup, SettingsRow, SettingsScreenScroll } from "@/modules/settings";
 import { openPaywall } from "@/services/purchases/plusActions";
 import { usePlusStatus } from "@/services/purchases/purchases";
 import {
@@ -18,8 +13,6 @@ import {
 } from "@/services/transcription/catalog";
 import {
   downloadTranscriptionModel,
-  hasMemoryForModel,
-  isBatteryLow,
   type ModelStatus,
   modelSpaceProblem,
   removeTranscriptionModel,
@@ -29,6 +22,8 @@ import {
 } from "@/services/transcription/model";
 import { Sheet, SheetActions, SheetTitle, ThemedText } from "@/shared/components";
 import { PlusTag } from "@/shared/components/PlusTag";
+import { confirmDestructive } from "@/shared/utils/confirm";
+import { hasPhoneMemory, isBatteryLow } from "@/shared/utils/device";
 import { reportError } from "@/shared/utils/devLog";
 import { metrics, press, space, typography, useTheme } from "@/theme";
 
@@ -67,19 +62,19 @@ export function TranscriptionSettingsScreen() {
 
   const confirmRemove = (model: TranscriptionModel) => {
     setDetailsId(null);
-    confirmDestructive(
-      `Remove ${model.name}?`,
-      `This frees ${formatModelSize(model)}. You can download it again later.`,
-      "Remove",
-      async () => {
+    confirmDestructive({
+      title: `Remove ${model.name}?`,
+      message: `This frees ${formatModelSize(model)}. You can download it again later.`,
+      confirmLabel: "Remove",
+      onConfirm: async () => {
         try {
           await removeTranscriptionModel(model.id);
         } catch (error) {
           reportError("transcription:removeModel", error);
           Alert.alert("Couldn’t remove", "Try again.");
         }
-      }
-    );
+      },
+    });
   };
 
   const activateModel = (model: TranscriptionModel) => {
@@ -104,7 +99,7 @@ export function TranscriptionSettingsScreen() {
       return;
     }
     // Before the paywall, so nobody pays for a model that their phone cannot run.
-    if (status !== "ready" && !hasMemoryForModel(model)) {
+    if (status !== "ready" && !hasPhoneMemory(model.minMemoryGB)) {
       Alert.alert(
         "Not enough memory",
         `${model.name} needs a phone with ${model.minMemoryGB} GB of memory or more.`

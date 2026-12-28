@@ -10,10 +10,10 @@ import {
 } from "@/services/db/tags";
 import { ThemedText } from "@/shared/components";
 import { TAG_COLOR_IDS, type Tag, type TagColorId } from "@/shared/types";
+import { confirmDestructive } from "@/shared/utils/confirm";
 import { reportError } from "@/shared/utils/devLog";
-import { fontFamily, metrics, press, radius, space, useTheme } from "@/theme";
+import { fontFamily, metrics, press, radius, space, tagColors, useTheme } from "@/theme";
 import { notifyStoreReload } from "../store/EntryStore";
-import { tagColors } from "../utils/TagColors";
 
 interface TagColorSwatchesProps {
   value: TagColorId;
@@ -102,28 +102,25 @@ export function TagEditor({ tag, onSaved, onDeleted, onCancel }: TagEditorProps)
     }
   };
 
-  const confirmDelete = () => {
-    Alert.alert(`Delete “${tag.name}”?`, "It will be removed from every entry.", [
-      { text: "Cancel", style: "cancel" },
-      {
-        text: "Delete",
-        style: "destructive",
-        onPress: () => {
-          setBusy(true);
-          deleteTag(tag.id)
-            .then(() => {
-              notifyStoreReload();
-              onDeleted(tag.id);
-            })
-            .catch((error) => {
-              reportError("tags:delete", error);
-              Alert.alert("Couldn't delete tag", "Try again.");
-            })
-            .finally(() => setBusy(false));
-        },
+  const confirmDelete = () =>
+    confirmDestructive({
+      title: `Delete “${tag.name}”?`,
+      message: "It will be removed from every entry.",
+      confirmLabel: "Delete",
+      onConfirm: () => {
+        setBusy(true);
+        deleteTag(tag.id)
+          .then(() => {
+            notifyStoreReload();
+            onDeleted(tag.id);
+          })
+          .catch((error) => {
+            reportError("tags:delete", error);
+            Alert.alert("Couldn't delete tag", "Try again.");
+          })
+          .finally(() => setBusy(false));
       },
-    ]);
-  };
+    });
 
   return (
     <View style={styles.editor}>

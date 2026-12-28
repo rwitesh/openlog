@@ -10,7 +10,6 @@ import {
   View,
 } from "react-native";
 import { TagColorSwatches, TagEditor } from "@/modules/entry";
-import { tagColors } from "@/modules/entry/utils/TagColors";
 import {
   createTag,
   getTags,
@@ -21,7 +20,7 @@ import {
 import { Sheet, ThemedText, useKeyboardInset } from "@/shared/components";
 import { TAG_COLOR_IDS, type Tag, type TagColorId } from "@/shared/types";
 import { reportError } from "@/shared/utils/devLog";
-import { fontFamily, metrics, press, radius, space, useTheme } from "@/theme";
+import { fontFamily, metrics, press, radius, space, tagColors, useTheme } from "@/theme";
 
 /** The palette color fewest tags use (palette order breaks ties), so new tags spread across hues. */
 function leastUsedColor(tags: Tag[]): TagColorId {
