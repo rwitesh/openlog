@@ -9,12 +9,7 @@ import {
   TextInput,
   View,
 } from "react-native";
-import {
-  confirmDestructive,
-  SettingsGroup,
-  SettingsRow,
-  SettingsScreenScroll,
-} from "@/modules/settings";
+import { SettingsGroup, SettingsRow, SettingsScreenScroll } from "@/modules/settings";
 import {
   redeemAccessCode,
   removeAccessCode,
@@ -30,7 +25,8 @@ import {
   TERMS_URL,
   WEBSITE_URL,
 } from "@/shared/constants";
-import { APP_VERSION } from "@/shared/utils";
+import { APP_VERSION } from "@/shared/utils/appInfo";
+import { confirmDestructive } from "@/shared/utils/confirm";
 import { reportError } from "@/shared/utils/devLog";
 import { FONT_SIZE, fontFamily, metrics, radius, space, typography, useTheme } from "@/theme";
 
@@ -142,19 +138,20 @@ export function AboutSettingsScreen() {
 }
 
 function confirmRemoveCode() {
-  confirmDestructive(
-    "Remove access code?",
-    "OpenLog+ turns off on this phone. Your entries stay. You can use the code again later.",
-    "Remove",
-    async () => {
+  confirmDestructive({
+    title: "Remove access code?",
+    message:
+      "OpenLog+ turns off on this phone. Your entries stay. You can use the code again later.",
+    confirmLabel: "Remove",
+    onConfirm: async () => {
       try {
         await removeAccessCode();
       } catch (error) {
         reportError("purchases:removeAccessCode", error);
         Alert.alert("Can’t remove the code", "Try again.");
       }
-    }
-  );
+    },
+  });
 }
 
 function AccessCodeForm({ onClose }: { onClose: () => void }) {

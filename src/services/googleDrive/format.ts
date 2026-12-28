@@ -3,6 +3,7 @@ import {
   assertBackupManifest,
   assertBackupMediaReferences,
   assertBackupTimelineData,
+  isBareFilename,
 } from "../backup/utils/index.ts";
 import type { BackupManifest, BackupTimelineData } from "../backup/utils/types.ts";
 import { mediaNameKey } from "../db/validation.ts";
@@ -99,14 +100,17 @@ export interface BackupKeys {
   nameKey: Uint8Array;
 }
 
-export class WrongBackupSecretError extends Error {
+/** The message is written for the person. Do not show other errors: they can hold file paths. */
+export class KnownDriveError extends Error {}
+
+export class WrongBackupSecretError extends KnownDriveError {
   constructor() {
     super("The password or recovery code is not correct.");
     this.name = "WrongBackupSecretError";
   }
 }
 
-export class BackupIntegrityError extends Error {
+export class BackupIntegrityError extends KnownDriveError {
   constructor(message = "Choose another backup.", cause?: unknown) {
     super(message, { cause });
     this.name = "BackupIntegrityError";
@@ -621,11 +625,7 @@ export function parseSnapshot(input: {
   for (const item of data.media as unknown[]) {
     if (
       !isRecord(item) ||
-      typeof item.name !== "string" ||
-      item.name.length === 0 ||
-      /[/\\]/.test(item.name) ||
-      item.name === "." ||
-      item.name === ".." ||
+      !isBareFilename(item.name) ||
       typeof item.sha256 !== "string" ||
       !/^[0-9a-f]{64}$/.test(item.sha256) ||
       !Number.isSafeInteger(item.size) ||

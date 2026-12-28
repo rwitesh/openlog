@@ -31,6 +31,7 @@ import {
   deriveBackupKeys,
   fromUtf8,
   HEADER_OBJECT,
+  KnownDriveError,
   openBytes,
   parseBackupHeader,
   parseSnapshot,
@@ -365,9 +366,6 @@ export async function restoreFromDrive(input: {
         code: error instanceof DriveBackupError ? error.code : "unknown",
       });
     }
-    const known = error instanceof DriveBackupError || error instanceof BackupIntegrityError;
-    // Only messages written for people are stored and shown. Others can hold file paths.
-    const message = known ? error.message : "Try again.";
     setBackupResult(
       "driveRestore",
       stopped
@@ -375,7 +373,7 @@ export async function restoreFromDrive(input: {
         : {
             state: "failed",
             at: Date.now(),
-            message,
+            message: error instanceof KnownDriveError ? error.message : "Try again.",
           }
     );
     throw stopped ? cancelledError() : error;

@@ -22,10 +22,6 @@ type BiometricLockListener = (enabled: boolean) => void;
 let cachedEnabled: boolean | null = null;
 const listeners = new Set<BiometricLockListener>();
 
-function publish(enabled: boolean): void {
-  for (const listener of listeners) listener(enabled);
-}
-
 export async function getBiometricLockEnabled(): Promise<boolean> {
   if (cachedEnabled !== null) return cachedEnabled;
   if (Platform.OS === "web") return false;
@@ -40,7 +36,7 @@ export async function getBiometricLockEnabled(): Promise<boolean> {
 
 export async function setBiometricLockEnabled(value: boolean): Promise<void> {
   cachedEnabled = value;
-  publish(value);
+  for (const listener of listeners) listener(value);
   if (Platform.OS === "web") return;
   try {
     if (value) {

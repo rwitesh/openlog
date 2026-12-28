@@ -1,79 +1,67 @@
 # Developing OpenLog
 
-OpenLog uses Expo with an installed Android development build. Use that build for local work; Expo Go does not include the app’s native modules.
+OpenLog is an Expo app. It uses native modules, so it does not run in Expo Go. You install a development build, called OpenLog Dev, on an Android phone or emulator.
 
-## Setup
+## Set up
 
-Install Node.js, the pnpm version specified in `package.json`, Android Studio, and JDK 17. Start an Android emulator or connect a device with USB debugging enabled. Make sure that `adb` is on your `PATH`.
+1. Install Node.js, Android Studio, JDK 17, and the pnpm version in `package.json`. Make sure that `adb` is on your `PATH`.
+2. Start an emulator, or connect a phone with USB debugging on.
+3. Build and open the app:
+
+   ```bash
+   pnpm install
+   cp .env.example .env
+   pnpm android
+   ```
+
+## Work each day
 
 ```bash
-pnpm install
-cp .env.example .env
-pnpm android
+pnpm adb:reverse   # only for a phone on USB
+pnpm start
 ```
 
-The last command builds, installs, and launches the development app, then starts Metro. When several devices are connected, use `pnpm android:device` to select one.
+TypeScript changes show immediately. After a change to a native dependency, a config plugin, a permission, or `app.json`, run `pnpm android` again.
 
-`EXPO_PUBLIC_APP_ENV` selects the app. Only `production` builds the store app from `app.json`. Any other value, or none, builds OpenLog Dev: the store app's package with `.dev` added, so it installs beside the store app and keeps its own data. Your `.env` sets `development`, and the EAS profiles set their own value.
+Before you commit, run the checks in [AGENTS.md](AGENTS.md#verification).
 
-| Variable | `.env` and EAS `development` | EAS `production` |
+## Commands
+
+| Command | Use it to |
+| --- | --- |
+| `pnpm android:device` | Build for one phone when several are connected |
+| `pnpm android:release` | Install OpenLog Dev that runs without Metro (deletes and generates `android/` again) |
+| `pnpm adb:logs` | Show the app logs |
+| `pnpm lint:fix` | Correct lint and format problems |
+| `npx expo install <package>` | Add a package that matches the Expo SDK |
+
+`package.json` lists all commands.
+
+## If something fails
+
+| Problem | Fix |
+| --- | --- |
+| The app shows old code | `pnpm start:clear` |
+| The native build is out of date | `pnpm android:clean` |
+| `INSTALL_FAILED_VERSION_DOWNGRADE` | `android/` has an old version. Set `versionCode` and `versionName` in `android/app/build.gradle` to the values in `app.json` |
+| Expo packages do not match the SDK | `pnpm expo:fix` |
+
+## Dev app and store app
+
+`EXPO_PUBLIC_APP_ENV` selects the app. Only `production` builds the store app. Any other value builds OpenLog Dev, which has its own package name and data, so both apps can be on one phone.
+
+| Variable | Development | Production |
 | --- | --- | --- |
 | `EXPO_PUBLIC_APP_ENV` | `development` | `production` |
 | `EXPO_PUBLIC_REVENUECAT_ANDROID_KEY` | Test Store key (`test_`) | Google Play key (`goog_`) |
 | `EXPO_PUBLIC_POSTHOG_PROJECT_TOKEN` | Project token, or empty to send nothing | Project token |
 
-The store app ignores a `test_` key. The `android` folder is generated. If you change `EXPO_PUBLIC_APP_ENV` or `app.config.js`, run `pnpm exec expo prebuild --platform android --clean` before the next local build. `pnpm android:release` does this for you. Values that start with `EXPO_PUBLIC_` are included in the app, so do not put secrets there.
-
-## Daily work
-
-Once the development app is installed:
-
-```bash
-pnpm start
-```
-
-For a USB-connected device, run `pnpm adb:reverse` first to connect port 8081 to Metro. JavaScript and TypeScript changes use Fast Refresh. After you change native dependencies, config plugins, permissions, `app.json`, or native code, rebuild with `pnpm android`.
-
-## Commands
-
-| Command | Purpose |
-| --- | --- |
-| `pnpm start` | Start Metro for the installed development client |
-| `pnpm start:clear` | Restart Metro with a cleared cache |
-| `pnpm android` | Build, install, and launch locally |
-| `pnpm android:device` | Select a connected device, then build and launch |
-| `pnpm android:clean` | Rebuild without native build caches |
-| `pnpm android:metro` | Start Metro and open the installed app on Android |
-| `pnpm android:release` | Build and install OpenLog Dev that runs without Metro (arm64) |
-| `pnpm adb:devices` | List connected devices |
-| `pnpm adb:reverse` | Connect device port 8081 to local Metro over USB |
-| `pnpm adb:logs` | Show React Native and Expo logs |
-| `pnpm expo:doctor` | Check Expo project health |
-| `pnpm expo:fix` | Align dependencies with the installed Expo SDK |
-| `pnpm lint:fix` | Apply automatic lint fixes |
-| `pnpm format` | Format app source |
-| `pnpm format:check` | Check app source formatting |
-| `pnpm eas:dev` | Build an Android development APK with EAS |
-| `pnpm eas:prod` | Build a production Android App Bundle with EAS |
-| `pnpm bump patch` | Start the next release (`minor` or `major` also work) |
-
-Use `start:clear` for stale Metro code and `android:clean` for stale native builds. For package changes, use `npx expo install` to match the project’s Expo SDK.
-
-## Verification
-
-```bash
-pnpm test
-pnpm typecheck
-pnpm exec biome check src scripts
-pnpm expo:doctor
-```
-
-Check UI changes in light and dark themes. Validate native behavior on an Android device or emulator. Report anything that you cannot test.
+- Your `.env` holds the development values. The EAS profiles set their own.
+- The app contains every `EXPO_PUBLIC_` value, so never put a secret there.
+- `android/` is generated and is not in Git. After you change `EXPO_PUBLIC_APP_ENV` or `app.config.js`, generate it again: `pnpm exec expo prebuild --platform android --clean`. This deletes the folder first.
 
 ## Android backups
 
-Android Auto Backup stays on, but it carries only shared preferences, without `SecureStore`. The database, `media/`, and `drafts/` never leave the device. `plugins/withAndroidBackupRules.js` owns these rules; read its comment before you change them.
+Android Auto Backup saves only shared preferences, without `SecureStore`. The database, `media/`, and `drafts/` never leave the phone. Before you change this, read the comment in `plugins/withAndroidBackupRules.js`.
 
-## Releases
-
-[RELEASE.md](RELEASE.md) explains each release step.
+To publish a version, see [RELEASE.md](RELEASE.md).

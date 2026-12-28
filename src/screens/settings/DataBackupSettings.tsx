@@ -2,17 +2,11 @@ import { useFocusEffect } from "@react-navigation/native";
 import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
 import { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Alert, AppState, Pressable, StyleSheet, View } from "react-native";
+import { Alert, AppState, Pressable, StyleSheet, View } from "react-native";
 
 import { analytics } from "@/config/analytics";
 import { measureTimelineStorage, type TimelineStorage, useEntries } from "@/modules/entry";
-import { tagColors } from "@/modules/entry/utils/TagColors";
-import {
-  confirmDestructive,
-  SettingsGroup,
-  SettingsRow,
-  SettingsScreenScroll,
-} from "@/modules/settings";
+import { SettingsGroup, SettingsRow, SettingsScreenScroll } from "@/modules/settings";
 import {
   type ArchiveCounts,
   BackupLimitError,
@@ -44,14 +38,16 @@ import {
   notifyBackupImportComplete,
 } from "@/services/notifications";
 import { ThemedText } from "@/shared/components/ThemedText";
-import { logDevWarning, reportError } from "@/shared/utils";
-import { formatBytes } from "@/shared/utils/appInfo";
-import { press, radius, space, typography, useTheme } from "@/theme";
+import { confirmDestructive } from "@/shared/utils/confirm";
+import { logDevWarning, reportError } from "@/shared/utils/devLog";
+import { formatBytes, formatEntryCount } from "@/shared/utils/format";
+import { press, radius, space, tagColors, typography, useTheme } from "@/theme";
 import {
   DriveBackupSection,
   formatDate,
   restoreSubtitle,
   restoreWarning,
+  StopBadge,
 } from "./DriveBackupSection";
 
 const IMPORT_FAILURE_MESSAGE = "Check the file, then try again.";
@@ -344,7 +340,6 @@ export function DataBackupSettingsScreen() {
     const dateStr = new Date(preview.createdAt).toLocaleDateString(undefined, {
       dateStyle: "medium",
     });
-    const entryLabel = `${preview.counts.entry.toLocaleString()} ${preview.counts.entry === 1 ? "entry" : "entries"}`;
     const startImport = () => void executeImport(fileUri, preview.counts, preview.archiveBytes);
     const cancelImport = () => {
       try {
@@ -356,7 +351,7 @@ export function DataBackupSettingsScreen() {
     const alreadyHasContent = await hasLocalContentForImport();
     Alert.alert(
       "Restore this backup?",
-      `${entryLabel} from ${dateStr}. ${restoreWarning(alreadyHasContent)}`,
+      `${formatEntryCount(preview.counts.entry)} from ${dateStr}. ${restoreWarning(alreadyHasContent)}`,
       [
         { text: "Cancel", style: "cancel", onPress: cancelImport },
         {
@@ -369,19 +364,19 @@ export function DataBackupSettingsScreen() {
   };
 
   const confirmDeleteTimeline = () =>
-    confirmDestructive(
-      "Delete timeline data?",
-      `This deletes your whole timeline on this phone. You can’t undo this.\n\n${
+    confirmDestructive({
+      title: "Delete timeline data?",
+      message: `This deletes your whole timeline on this phone. You can’t undo this.\n\n${
         getDriveConfig().enabled
           ? `Your backups stay, but OpenLog keeps only the last ${SNAPSHOTS_TO_KEEP} on Google Drive. New backups replace the old ones.`
           : "Your backups stay."
       }`,
-      "Delete",
-      async () => {
+      confirmLabel: "Delete",
+      onConfirm: async () => {
         await clearAll();
         storage.refresh();
-      }
-    );
+      },
+    });
 
   return (
     <SettingsScreenScroll>
@@ -402,24 +397,7 @@ export function DataBackupSettingsScreen() {
           }
           subtitleIsError={!isExporting && backupResult?.state === "failed"}
           badge={
-            isExporting ? (
-              <View style={styles.inFlightRow}>
-                <ActivityIndicator size="small" color={colors.marker} />
-                <Pressable
-                  onPress={cancelActiveBackup}
-                  hitSlop={8}
-                  style={({ pressed }) => [styles.cancelBtn, pressed && press]}
-                  accessibilityRole="button"
-                  accessibilityLabel="Stop backup"
-                >
-                  <ThemedText
-                    style={[typography.caption, { color: colors.destructive, fontWeight: "600" }]}
-                  >
-                    Stop
-                  </ThemedText>
-                </Pressable>
-              </View>
-            ) : undefined
+            isExporting ? <StopBadge label="Stop backup" onStop={cancelActiveBackup} /> : undefined
           }
           showChevron={!isExporting}
           onPress={() => {
@@ -437,24 +415,7 @@ export function DataBackupSettingsScreen() {
           }
           subtitleIsError={!isImporting && restoreResult?.state === "failed"}
           badge={
-            isImporting ? (
-              <View style={styles.inFlightRow}>
-                <ActivityIndicator size="small" color={colors.marker} />
-                <Pressable
-                  onPress={cancelActiveImport}
-                  hitSlop={8}
-                  style={({ pressed }) => [styles.cancelBtn, pressed && press]}
-                  accessibilityRole="button"
-                  accessibilityLabel="Stop restore"
-                >
-                  <ThemedText
-                    style={[typography.caption, { color: colors.destructive, fontWeight: "600" }]}
-                  >
-                    Stop
-                  </ThemedText>
-                </Pressable>
-              </View>
-            ) : undefined
+            isImporting ? <StopBadge label="Stop restore" onStop={cancelActiveImport} /> : undefined
           }
           showChevron={!isImporting && !driveRestoring}
           onPress={() => {
@@ -579,14 +540,5 @@ const styles = StyleSheet.create({
   },
   deleteBtn: {
     paddingBottom: space.sm,
-  },
-  inFlightRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.sm,
-  },
-  cancelBtn: {
-    paddingHorizontal: space.xs,
-    paddingVertical: 2,
   },
 });

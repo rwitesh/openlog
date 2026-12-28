@@ -1,9 +1,10 @@
 import Feather from "@expo/vector-icons/Feather";
 import type { ComponentProps } from "react";
-import { Alert, Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { Sheet } from "@/shared/components/Sheet";
 import { ThemedText } from "@/shared/components/ThemedText";
 import type { Entry } from "@/shared/types";
+import { confirmDestructive } from "@/shared/utils/confirm";
 import { formatDateTime } from "@/shared/utils/dates";
 import { FONT_SIZE, metrics, press, radius, space, useTheme } from "@/theme";
 import { entryContentTypeLabel } from "../utils/EntryLabels";
@@ -55,19 +56,16 @@ export function EntryDetailsModal({ entry, visible, onClose, onEdit, onDelete }:
   const { theme } = useTheme();
   const { colors } = theme;
 
-  const confirmDelete = () => {
-    Alert.alert("Delete this entry?", "This cannot be undone.", [
-      { text: "Cancel", style: "cancel" },
-      {
-        text: "Delete",
-        style: "destructive",
-        onPress: () => {
-          onClose();
-          onDelete();
-        },
+  const confirmDelete = () =>
+    confirmDestructive({
+      title: "Delete this entry?",
+      message: "This cannot be undone.",
+      confirmLabel: "Delete",
+      onConfirm: () => {
+        onClose();
+        onDelete();
       },
-    ]);
-  };
+    });
 
   const handleEdit = () => {
     onClose();

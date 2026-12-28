@@ -10,9 +10,10 @@ import {
   View,
 } from "react-native";
 import { LiveThemePreview, SettingsEditorScreen, ToggleRow } from "@/modules/settings";
-import { fontManager, getFonts } from "@/services/fonts";
+import { FONTS, fontManager } from "@/services/fonts";
 import { SegmentedRow } from "@/shared/components";
 import { ThemedText } from "@/shared/components/ThemedText";
+import { confirmDestructive } from "@/shared/utils/confirm";
 import { reportError } from "@/shared/utils/devLog";
 import {
   ACCENT_OPTIONS,
@@ -369,13 +370,11 @@ export function TypographySettingsScreen() {
   const [loadingFont, setLoadingFont] = useState<string | null>(null);
   const [cacheVersion, setCacheVersion] = useState(0);
 
-  const allFonts = useMemo(() => getFonts(), []);
-
   const filteredFonts = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return allFonts;
-    return allFonts.filter((f) => f.toLowerCase().includes(q));
-  }, [allFonts, searchQuery]);
+    if (!q) return FONTS;
+    return FONTS.filter((f) => f.toLowerCase().includes(q));
+  }, [searchQuery]);
 
   const { downloadedFonts, availableFonts } = useMemo(() => {
     void cacheVersion;
@@ -421,20 +420,18 @@ export function TypographySettingsScreen() {
 
   const handleDelete = useCallback(
     (fontName: FontName) => {
-      Alert.alert("Delete Cached Font?", `Remove "${fontName}" from your device storage?`, [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Delete",
-          style: "destructive",
-          onPress: async () => {
-            await fontManager.remove(fontName);
-            setCacheVersion((v) => v + 1);
-            if (fontName === selectedFont) {
-              setAppearance({ fontFamily: DEFAULT_FONT_FAMILY });
-            }
-          },
+      confirmDestructive({
+        title: "Delete Cached Font?",
+        message: `Remove "${fontName}" from your device storage?`,
+        confirmLabel: "Delete",
+        onConfirm: async () => {
+          await fontManager.remove(fontName);
+          setCacheVersion((v) => v + 1);
+          if (fontName === selectedFont) {
+            setAppearance({ fontFamily: DEFAULT_FONT_FAMILY });
+          }
         },
-      ]);
+      });
     },
     [selectedFont, setAppearance]
   );

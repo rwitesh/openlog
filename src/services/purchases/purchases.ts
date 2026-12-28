@@ -95,11 +95,9 @@ function subscribe(listener: () => void) {
   };
 }
 
-const getStatus = () => status;
-
 /** Live OpenLog+ status, shared by every screen. */
 export function usePlusStatus(): PlusStatus {
-  return useSyncExternalStore(subscribe, getStatus);
+  return useSyncExternalStore(subscribe, () => status);
 }
 
 /**

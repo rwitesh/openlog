@@ -36,7 +36,7 @@ function loadEngine(model: TranscriptionModel): Promise<Engine> {
 }
 
 /*
- * A model takes about 1 GB of memory, so a voice note loads it for one request and releases it
+ * A model can take 2 GB of memory, so a voice note loads it for one request and releases it
  * after. Dictation keeps it "warm" between clips instead, so a clip does not wait for the model
  * to load. It stays loaded while a clip is recorded and is released a minute after the last use,
  * or when the app goes to the background.

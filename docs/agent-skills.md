@@ -17,7 +17,7 @@ Do not install from `PostHog/posthog-for-claude`. PostHog deprecated that reposi
 
 ## Install the writing skills
 
-`AGENTS.md` requires these two skills. If one is not in `.agents/skills/`, install both:
+[AGENTS.md](../AGENTS.md) requires these two skills. If one is not in `.agents/skills/`, install both:
 
 ```bash
 npx -y skills add b1rdmania/claude-plain-english-skill --full-depth --skill plain-english simple-english -a claude-code -a codex -y

@@ -6,8 +6,8 @@ import { collectBackupSnapshot, MissingBackupMediaError } from "@/services/backu
 import { hasTimelineEntries } from "@/services/backup/import";
 import { acquireExportGate, releaseExportGate, waitForImportGate } from "@/services/backup/utils";
 import { hasPlusAccess } from "@/services/purchases/purchases";
-import { formatBytes } from "@/shared/utils/appInfo";
 import { reportError } from "@/shared/utils/devLog";
+import { formatBytes } from "@/shared/utils/format";
 import { backupCrypto, hashFile, sealFile } from "./crypto";
 import {
   assertPhoneSpace,
@@ -25,7 +25,6 @@ import {
   uploadAppFile,
 } from "./drive";
 import {
-  BackupIntegrityError,
   type BackupKeys,
   createBackupHeader,
   createSnapshot,
@@ -33,6 +32,7 @@ import {
   deriveBackupKeys,
   fromBase64,
   HEADER_OBJECT,
+  KnownDriveError,
   mediaObjectName,
   planMediaRemoval,
   planMediaUploads,
@@ -46,7 +46,6 @@ import {
   toBase64,
   toHex,
   utf8,
-  WrongBackupSecretError,
 } from "./format";
 import { showDriveRun } from "./progress";
 import {
@@ -213,15 +212,10 @@ async function runBackup({
       analytics.capture("drive_backup_failed", { trigger, code });
     }
     if (controller.signal.aborted) throw cancelledError();
-    const known =
-      error instanceof DriveBackupError ||
-      error instanceof WrongBackupSecretError ||
-      error instanceof BackupIntegrityError;
     // An error without a cause is a state that the person can see, such as no Wi-Fi.
     const expected = error instanceof DriveBackupError && error.cause === undefined;
     if (!expected) reportError("driveBackup:run", error, { trigger });
-    // Only messages written for people are stored and shown. Others can hold file paths.
-    const message = known ? error.message : "Try again.";
+    const message = error instanceof KnownDriveError ? error.message : "Try again.";
     updateDriveConfig({ lastError: { at: Date.now(), message } });
     throw error;
   }

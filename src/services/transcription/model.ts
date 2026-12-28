@@ -18,6 +18,7 @@ import {
 } from "@kesha-antonov/react-native-background-downloader";
 import { Paths } from "expo-file-system";
 import { useSyncExternalStore } from "react";
+import { phoneSpaceProblem } from "@/shared/utils/device";
 import { reportError } from "@/shared/utils/devLog";
 import {
   findTranscriptionModel,
@@ -212,22 +213,40 @@ async function stopDownload(current: ModelDownload): Promise<void> {
   await Promise.all([...current.stopFiles].map((stop) => stop()));
 }
 
+/** The space that the rest of the model needs. A partial file already takes some of it. */
+async function missingBytes(model: TranscriptionModel): Promise<number> {
+  let bytes = 0;
+  for (const file of model.files) {
+    const targetPath = `${modelDir(model)}/${file.name}`;
+    if (await exists(targetPath)) continue;
+    const partPath = `${targetPath}.part`;
+    const partBytes = (await exists(partPath)) ? (await stat(partPath)).size : 0;
+    bytes += Math.max(0, file.bytes - partBytes);
+  }
+  return bytes;
+}
+
 /**
  * Frees the space of a download that did not finish. With `keepChecked`, the files that matched
  * their checksum stay for the next try, but only if the phone has space for the other files.
  */
 async function removeUnfinished(model: TranscriptionModel, keepChecked: boolean): Promise<void> {
   if (keepChecked) {
-    let missingBytes = 0;
     for (const file of model.files) {
-      const targetPath = `${modelDir(model)}/${file.name}`;
+      const partPath = `${modelDir(model)}/${file.name}.part`;
       // The downloader always starts a new task at byte 0, so a partial file has no use.
-      if (await exists(`${targetPath}.part`)) await unlink(`${targetPath}.part`);
-      if (!(await exists(targetPath))) missingBytes += file.bytes;
+      if (await exists(partPath)) await unlink(partPath);
     }
-    if (missingBytes <= Paths.availableDiskSpace) return;
+    if ((await missingBytes(model)) <= Paths.availableDiskSpace) return;
   }
   if (await exists(modelDir(model))) await unlink(modelDir(model));
+}
+
+/** What to tell the person when the phone has no space for the rest of the model, or null. */
+export async function modelSpaceProblem(model: TranscriptionModel): Promise<string | null> {
+  // A stopped download can still be removing its files.
+  await cleanup;
+  return phoneSpaceProblem(await missingBytes(model));
 }
 
 /**

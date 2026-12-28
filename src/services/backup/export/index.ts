@@ -5,6 +5,7 @@ import { runDb } from "@/services/db/database";
 import { parseAttachments, parseUris } from "@/services/db/uris";
 import { mediaDirectory } from "@/services/media/storage";
 import { APP_VERSION } from "@/shared/utils/appInfo";
+import { phoneSpaceProblem } from "@/shared/utils/device";
 import { reportError } from "@/shared/utils/devLog";
 import {
   acquireExportGate,
@@ -15,7 +16,6 @@ import {
   releaseExportGate,
   waitForImportGate,
 } from "../utils";
-import { phoneSpaceProblem } from "../utils/storage";
 import {
   ARCHIVE_EXTENSION,
   ARCHIVE_FORMAT,

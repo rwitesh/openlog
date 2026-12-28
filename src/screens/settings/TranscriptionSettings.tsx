@@ -1,14 +1,9 @@
 import Feather from "@expo/vector-icons/Feather";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ActivityIndicator, Alert, Pressable, StyleSheet, View } from "react-native";
 import { analytics } from "@/config/analytics";
-import {
-  confirmDestructive,
-  SettingsGroup,
-  SettingsRow,
-  SettingsScreenScroll,
-} from "@/modules/settings";
+import { SettingsGroup, SettingsRow, SettingsScreenScroll } from "@/modules/settings";
 import { openPaywall } from "@/services/purchases/plusActions";
 import { usePlusStatus } from "@/services/purchases/purchases";
 import {
@@ -19,6 +14,7 @@ import {
 import {
   downloadTranscriptionModel,
   type ModelStatus,
+  modelSpaceProblem,
   removeTranscriptionModel,
   setActiveTranscriptionModel,
   stopTranscriptionModelDownload,
@@ -26,6 +22,8 @@ import {
 } from "@/services/transcription/model";
 import { Sheet, SheetActions, SheetTitle, ThemedText } from "@/shared/components";
 import { PlusTag } from "@/shared/components/PlusTag";
+import { confirmDestructive } from "@/shared/utils/confirm";
+import { hasPhoneMemory, isBatteryLow } from "@/shared/utils/device";
 import { reportError } from "@/shared/utils/devLog";
 import { metrics, press, space, typography, useTheme } from "@/theme";
 
@@ -47,7 +45,7 @@ function modelSubtitle(model: TranscriptionModel, state: ModelStatus): string {
 }
 
 /**
- * Voice transcription category. Without OpenLog+, a tap on a model opens the paywall first.
+ * Voice transcription category. Without OpenLog+, a tap on a model opens the paywall.
  * Downloaded models stay on the phone after OpenLog+ ends, and people can still remove them.
  */
 export function TranscriptionSettingsScreen() {
@@ -64,19 +62,19 @@ export function TranscriptionSettingsScreen() {
 
   const confirmRemove = (model: TranscriptionModel) => {
     setDetailsId(null);
-    confirmDestructive(
-      `Remove ${model.name}?`,
-      `This frees ${formatModelSize(model)}. You can download it again later.`,
-      "Remove",
-      async () => {
+    confirmDestructive({
+      title: `Remove ${model.name}?`,
+      message: `This frees ${formatModelSize(model)}. You can download it again later.`,
+      confirmLabel: "Remove",
+      onConfirm: async () => {
         try {
           await removeTranscriptionModel(model.id);
         } catch (error) {
           reportError("transcription:removeModel", error);
-          Alert.alert("Couldn’t remove", "Try again.");
+          Alert.alert("Couldn’t remove the model", "Try again.");
         }
-      }
-    );
+      },
+    });
   };
 
   const activateModel = (model: TranscriptionModel) => {
@@ -88,23 +86,70 @@ export function TranscriptionSettingsScreen() {
   // Without OpenLog+, no model is in use: every model row shows the OpenLog+ diamond.
   const inUseId = hasPlus ? activeId : null;
 
+  // The row does not change during the checks, so a second tap must not start them again.
+  const checking = useRef(false);
+
+  const startDownload = (model: TranscriptionModel) => {
+    analytics.capture("voice_model_download_started", { model: model.id });
+    void downloadTranscriptionModel(model.id);
+  };
+
+  const prepareDownload = async (model: TranscriptionModel) => {
+    if (!hasPlus && !(await openPaywall("settings"))) return;
+    if (checking.current) return;
+    checking.current = true;
+    try {
+      const spaceProblem = await modelSpaceProblem(model);
+      if (spaceProblem) {
+        Alert.alert("Not enough space", spaceProblem);
+      } else if (await isBatteryLow()) {
+        Alert.alert(
+          "Battery is low",
+          "This is a large download. Charge your phone first, or download it now.",
+          [
+            { text: "Cancel", style: "cancel" },
+            { text: "Download anyway", onPress: () => startDownload(model) },
+          ]
+        );
+      } else {
+        startDownload(model);
+      }
+    } finally {
+      checking.current = false;
+    }
+  };
+
   const handleModelPress = async (model: TranscriptionModel) => {
     const { status } = statuses[model.id];
     if (status === "downloading" || status === "verifying") return;
-    if (status !== "ready" && downloadingId) {
-      Alert.alert("One download at a time", "Wait for the other model to finish, or stop it.");
-      return;
-    }
-    if (!hasPlus && !(await openPaywall("settings"))) return;
     if (status === "ready") {
+      if (!hasPlus && !(await openPaywall("settings"))) return;
       // A tap switches to a downloaded model. Tapping the model in use shows its details.
       // After a purchase, the model that was active stays active, with no sheet.
       if (model.id === inUseId) setDetailsId(model.id);
       else if (model.id !== activeId) activateModel(model);
       return;
     }
-    analytics.capture("voice_model_download_started", { model: model.id });
-    await downloadTranscriptionModel(model.id);
+    if (downloadingId) {
+      Alert.alert(
+        "One download at a time",
+        "Another model is downloading. Wait for it to finish, or stop it first."
+      );
+      return;
+    }
+    // Before the paywall, so people know about the limit before they pay.
+    if (!hasPhoneMemory(model.recommendedMemoryGB)) {
+      Alert.alert(
+        "This model may not work well",
+        `${model.name} works best on phones with ${model.recommendedMemoryGB} GB of memory or more. On this phone, it may be slow or not work properly.`,
+        [
+          { text: "Cancel", style: "cancel" },
+          { text: "Download anyway", onPress: () => void prepareDownload(model) },
+        ]
+      );
+      return;
+    }
+    await prepareDownload(model);
   };
 
   const modelBadge = (model: TranscriptionModel) => {

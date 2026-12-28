@@ -32,7 +32,3 @@ const FONT_SET = new Set<string>(FONTS);
 export function hasFont(fontName: string): boolean {
   return FONT_SET.has(fontName);
 }
-
-export function getFonts(): readonly FontName[] {
-  return FONTS;
-}

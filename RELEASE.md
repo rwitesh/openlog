@@ -24,7 +24,7 @@ Play Console → Test and release → Testing → Internal testing → Testers. 
 
    The bump sets the next version and build numbers. It also adds an empty section for the new version to `webpage/changelog.html`. Use `minor` or `major` instead of `patch` for a larger change.
 
-2. **Write the changelog.** In `webpage/changelog.html`, write two or three items in the new section. You can do this at any time before the tag. To see the Play "What's new" text, run:
+2. **Write the changelog.** Fill in the new section in `webpage/changelog.html`, as [Changelog](#changelog) explains. Put comment marks around the section, so that the website does not show it before the release. To see the Play "What's new" text, run:
 
    ```bash
    node scripts/play-release-notes.mjs 1.3.15 /tmp/play-notes
@@ -55,6 +55,37 @@ Play Console → Test and release → Testing → Internal testing → Testers. 
 | You find a bug in the internal build | Do not move the tag. Fix it on `main`, and start again at step 1 with a new version |
 | Play rejects the upload because the versionCode is used | Run `pnpm bump patch` again. A versionCode can be used only once |
 
+## Changelog
+
+The newest section is also the Google Play "What's new" text. Use the `plain-english` skill.
+
+```html
+<!-- Not public yet. When Google Play production has this version, remove the comment marks.
+<h2>1.3.15</h2>
+
+<ul>
+  <li>
+    <span class="changelog-tag changelog-improved">Improved</span> You can stop a backup or
+    restore while it runs, and the app shows what it is doing.
+  </li>
+</ul>
+-->
+```
+
+- Write two or three items of one or two short sentences each.
+- Start with what the reader gets: "You can stop a backup while it runs", not "Aligned the backup packages". Leave out a change that a reader cannot notice.
+- Do not repeat an earlier item. Do not name files, functions, libraries, or store mechanics.
+- Use one tag class: `changelog-added`, `changelog-improved`, `changelog-changed`, `changelog-fixed`, or `changelog-removed`.
+- Keep lines within 100 columns. Google Play shows at most 500 characters in total.
+
 ## OpenLog Dev builds
 
 To get a development APK without a local build: GitHub → Actions → Dev Build → Run workflow. The run summary has the download link. Install the APK on the phone. This build never goes to Google Play.
+
+## Rules for agents
+
+- Push a tag only when the owner asks. The owner does steps 6 to 8.
+- Take version numbers only from `app.json`. Never query the stores, and never decrease a version.
+- Before the pull request, run the checks in [AGENTS.md](AGENTS.md#verification) and `pnpm expo:doctor`.
+- Keep credentials out of the repository. GitHub holds `EXPO_TOKEN` and the Google Workload Identity Federation variables.
+- For iOS or a manual Android build (`pnpm eas:prod`), commit the versions first. Then run `EXPO_PUBLIC_APP_ENV=production pnpm exec expo config --type public --json`, and tell the owner the `version`, `ios.buildNumber`, and `android.versionCode` before you build.

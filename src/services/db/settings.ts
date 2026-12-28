@@ -1,29 +1,17 @@
 import {
-  ACCENT_KEY,
-  EDITOR_TEXT_SIZE_KEY,
-  FONT_KEY,
-  MOTION_LEVEL_KEY,
   ONBOARDING_COMPLETED_KEY,
   parseUserPreferences,
-  SHOW_LOCATION_KEY,
-  SHOW_TIMESTAMP_KEY,
-  TEXT_SIZE_KEY,
-  THEME_KEY,
-  TIMELINE_DENSITY_KEY,
-  TIMELINE_STYLE_KEY,
   USER_NAME_KEY,
   type UserPreferences,
 } from "@/theme/preferences";
 import { runDb } from "./database";
 
+const UPSERT_SETTING = `INSERT INTO settings (key, value) VALUES (?, ?)
+  ON CONFLICT(key) DO UPDATE SET value = excluded.value`;
+
 export async function setSetting(key: string, value: string): Promise<void> {
   await runDb(async (db) => {
-    await db.runAsync(
-      `INSERT INTO settings (key, value) VALUES (?, ?)
-       ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
-      key,
-      value
-    );
+    await db.runAsync(UPSERT_SETTING, key, value);
   });
 }
 
@@ -34,12 +22,7 @@ export async function setSettingsBatch(entries: Record<string, string>): Promise
   await runDb(async (db) => {
     await db.withTransactionAsync(async () => {
       for (const [key, value] of records) {
-        await db.runAsync(
-          `INSERT INTO settings (key, value) VALUES (?, ?)
-           ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
-          key,
-          value
-        );
+        await db.runAsync(UPSERT_SETTING, key, value);
       }
     });
   });
@@ -76,26 +59,6 @@ export async function setUserName(name: string): Promise<void> {
       return;
     }
 
-    await db.runAsync(
-      `INSERT INTO settings (key, value) VALUES (?, ?)
-       ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
-      USER_NAME_KEY,
-      trimmed
-    );
+    await db.runAsync(UPSERT_SETTING, USER_NAME_KEY, trimmed);
   });
 }
-
-export {
-  ACCENT_KEY,
-  EDITOR_TEXT_SIZE_KEY,
-  FONT_KEY,
-  MOTION_LEVEL_KEY,
-  ONBOARDING_COMPLETED_KEY,
-  SHOW_LOCATION_KEY,
-  SHOW_TIMESTAMP_KEY,
-  TEXT_SIZE_KEY,
-  THEME_KEY,
-  TIMELINE_DENSITY_KEY,
-  TIMELINE_STYLE_KEY,
-  USER_NAME_KEY,
-};

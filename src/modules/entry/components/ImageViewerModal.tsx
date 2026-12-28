@@ -2,7 +2,6 @@ import Feather from "@expo/vector-icons/Feather";
 import { Image } from "expo-image";
 import { useEffect, useRef, useState } from "react";
 import {
-  Alert,
   FlatList,
   Modal,
   type NativeScrollEvent,
@@ -17,6 +16,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAppLocked } from "@/services/auth";
 import { shareImage } from "@/services/media/share";
 import { ThemedText } from "@/shared/components/ThemedText";
+import { confirmDestructive } from "@/shared/utils/confirm";
 import { metrics, space } from "@/theme";
 
 interface ImageViewerModalProps {
@@ -91,14 +91,12 @@ export function ImageViewerModal({
 
   const handleDelete = () => {
     if (!onDelete) return;
-    Alert.alert("Delete this photo?", "This cannot be undone.", [
-      { text: "Cancel", style: "cancel" },
-      {
-        text: "Delete",
-        style: "destructive",
-        onPress: () => onDelete(index),
-      },
-    ]);
+    confirmDestructive({
+      title: "Delete this photo?",
+      message: "This cannot be undone.",
+      confirmLabel: "Delete",
+      onConfirm: () => onDelete(index),
+    });
   };
 
   return (

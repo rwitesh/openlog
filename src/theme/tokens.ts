@@ -357,6 +357,4 @@ export function createMotion(level: MotionLevel = "subtle") {
   };
 }
 
-export const motion = createMotion("subtle");
-
 export type MotionTokens = ReturnType<typeof createMotion>;

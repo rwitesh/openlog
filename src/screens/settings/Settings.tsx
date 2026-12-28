@@ -6,7 +6,7 @@ import type { RootStackParamList } from "@/navigation/types";
 import { useBiometricLock } from "@/services/auth";
 import { openPaywall } from "@/services/purchases/plusActions";
 import { managePlus, type PlusStatus, usePlusStatus } from "@/services/purchases/purchases";
-import { APP_VERSION } from "@/shared/utils";
+import { APP_VERSION } from "@/shared/utils/appInfo";
 import { reportError } from "@/shared/utils/devLog";
 import { ACCENT_OPTIONS, type ThemeMode, usePreferences, useTheme } from "@/theme";
 

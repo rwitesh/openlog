@@ -1,7 +1,7 @@
 import { Platform } from "react-native";
 import { analytics } from "@/config/analytics";
-import { formatBytes } from "@/shared/utils/appInfo";
 import { logDevWarning } from "@/shared/utils/devLog";
+import { formatBytes, formatEntryCount } from "@/shared/utils/format";
 
 type NotificationsModule = typeof import("expo-notifications");
 let cachedModule: NotificationsModule | null = null;
@@ -114,20 +114,14 @@ async function notifyBackupEnd(title: string, body: string): Promise<void> {
  */
 export function notifyBackupExportComplete(entryCount: number, byteSize?: number): Promise<void> {
   const sizeText = byteSize ? ` (${formatBytes(byteSize)})` : "";
-  return notifyBackupEnd(
-    "Backup saved",
-    `${entryCount.toLocaleString()} ${entryCount === 1 ? "entry" : "entries"}${sizeText}.`
-  );
+  return notifyBackupEnd("Backup saved", `${formatEntryCount(entryCount)}${sizeText}.`);
 }
 
 /**
  * Notifies the user when an archive import has completed.
  */
 export function notifyBackupImportComplete(importedCount: number): Promise<void> {
-  return notifyBackupEnd(
-    "Restore complete",
-    `${importedCount.toLocaleString()} ${importedCount === 1 ? "entry" : "entries"} restored.`
-  );
+  return notifyBackupEnd("Restore complete", `${formatEntryCount(importedCount)} restored.`);
 }
 
 /**

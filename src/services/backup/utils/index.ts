@@ -56,7 +56,7 @@ function isNonNegativeInteger(value: unknown): boolean {
 }
 
 /** A restorable media reference: a non-empty bare filename with no path or traversal. */
-function isBareFilename(value: unknown): value is string {
+export function isBareFilename(value: unknown): value is string {
   return (
     typeof value === "string" &&
     value.length > 0 &&
@@ -280,14 +280,7 @@ export function validateArchivePath(name: string, seenPaths?: Set<string>): void
     return;
   }
   if (name.startsWith("media/")) {
-    const filename = name.slice("media/".length);
-    if (
-      filename.length === 0 ||
-      filename.includes("/") ||
-      filename === "." ||
-      filename === ".." ||
-      filename.includes("\\")
-    ) {
+    if (!isBareFilename(name.slice("media/".length))) {
       throw new Error("Invalid backup file: unexpected archive path.");
     }
     return;

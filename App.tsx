@@ -34,8 +34,8 @@ import { Timeline } from "@/screens/timeline";
 import { Welcome } from "@/screens/welcome";
 import { configurePurchases } from "@/services/purchases/purchases";
 import { Layout, ThemedText } from "@/shared/components";
-import { useAppBootstrap } from "@/shared/hooks";
-import { logDevWarning, reportError } from "@/shared/utils";
+import { useAppBootstrap } from "@/shared/hooks/useAppBootstrap";
+import { logDevWarning, reportError } from "@/shared/utils/devLog";
 import { AppProviders, space, useNavigationTheme, useTheme } from "@/theme";
 
 /** Holds the splash screen until local bootstrap (fonts + preferences) finishes. */
