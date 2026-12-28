@@ -1,83 +1,49 @@
-# OpenLog database migrations
+# Database migrations
 
-> **Plain rule:** the database begins at v1 today. When its shape changes in the future, add one small forward step—v2, then v3, and so on. Do not rewrite history.
+A migration changes the database on the phone from one version to the next. Each version has one file: `v1.ts` creates the full database for a new install, `v2.ts` changes v1 to v2, and so on. `../schema.ts` runs the missing files in order when the app starts.
 
-## The map
+## When you need one
 
-```text
-db/
-├── schema.ts                 ← runs migrations in order; owns the current version
-└── migrations/
-    ├── README.md             ← you are here
-    ├── v1.ts                 ← the complete fresh-install baseline
-    ├── v2.ts                 ← the next database-shape change
-    └── v3.ts                 ← the change after that
-```
+Add a migration when you change what SQLite stores:
 
-`v1.ts` describes a new OpenLog database exactly as it exists now. It is the starting line, not a record of older experiments. Leave it unchanged after it ships.
+- add, remove, or rename a table or column,
+- add an index, a constraint, a trigger, or a search table,
+- move or convert stored values.
 
-## What counts as a migration?
+You do not need one for a change to TypeScript, UI text, or a query.
 
-When you change the **database shape**, make a migration:
+## Add a migration
 
-- adding, removing, or renaming a table or column;
-- adding an index, constraint, trigger, or FTS structure;
-- moving or converting values already stored in SQLite.
+This example adds an optional `archived_at` column.
 
-Changing TypeScript code, UI text, or a query without changing stored data does **not** need a migration.
+1. Create `v2.ts` with only the step from v1 to v2. Use the `schema` argument. Do not write `main`.
 
-## The next time the schema changes
+   ```ts
+   import type { SchemaDatabase } from "../schema.ts";
 
-Imagine entries need an optional `archived_at` timestamp.
+   export async function migrateToV2(db: SchemaDatabase, schema: string): Promise<void> {
+     await db.execAsync(`ALTER TABLE ${schema}.entries ADD COLUMN archived_at INTEGER`);
+   }
+   ```
 
-### 1. Add one new file
+2. Register it in `../schema.ts`. The database version comes from the last item in this list.
 
-Create `v2.ts`. It only explains how to move **v1 → v2**.
+   ```ts
+   const MIGRATIONS: readonly DatabaseMigration[] = [
+     { version: 1, up: migrateToV1 },
+     { version: 2, up: migrateToV2 },
+   ];
+   ```
 
-```ts
-import type { SchemaDatabase } from "../schema.ts";
+3. Update the row types and the code that reads and writes the data.
+4. If people must keep the new data after a restore, add it to the backup export, import, and types, and to the Google Drive backup. Restore writes a fixed list of columns, so it drops a new column without an error. Backups have their own version, `ARCHIVE_SCHEMA_VERSION`. Increase it when an older app must not open the new backups.
+5. Test a new install, and test an upgrade from v1 with data in it.
 
-export async function migrateToV2(db: SchemaDatabase, schema: string): Promise<void> {
-  await db.execAsync(`ALTER TABLE ${schema}.entries ADD COLUMN archived_at INTEGER`);
-}
-```
+## Rules
 
-The `schema` argument is normally `main` when OpenLog starts. Use it rather than assuming `main`, so migrations remain reusable and testable.
+- Never edit, delete, or renumber a released file.
+- Put unrelated changes in separate migrations.
+- Use only the database in a migration. Do not use app state or the network.
+- Do not change `PRAGMA foreign_keys` in a migration. The runner turns it off before the migrations and on after them.
 
-### 2. Register it once
-
-In `../schema.ts`, add it after v1:
-
-```ts
-import { migrateToV2 } from "./migrations/v2.ts";
-
-const MIGRATIONS: readonly DatabaseMigration[] = [
-  { version: 1, up: migrateToV1 },
-  { version: 2, up: migrateToV2 },
-];
-```
-
-That is the only version number you add. `DATABASE_SCHEMA_VERSION` automatically becomes `2` because it is derived from the last registered migration.
-
-### 3. Update the rest of the contract
-
-Update the row type, reads/writes, and `validation.ts` for the new final schema. Add a test that begins with a v1 database and proves it becomes v2 with its data intact.
-
-## What OpenLog does for you
-
-1. It reads SQLite’s `PRAGMA user_version`.
-2. It runs each missing migration in order inside a transaction, with foreign keys off so that table rebuilds stay possible. A migration must never toggle that pragma, because SQLite ignores it inside a transaction.
-3. It writes the new version number only when that migration succeeds.
-4. It re-enables `PRAGMA foreign_keys = ON` after the last migration.
-5. Restore validates its archive before replacing local rows.
-
-So if v2 fails, the database stays at its prior schema version. A backup made by a newer future version is rejected; OpenLog never tries to downgrade it.
-
-## Safety rules
-
-- **Never edit, delete, or renumber** a released `vN.ts` file.
-- If two unrelated schema changes can be reviewed separately, **never put them into the same migration**.
-- **Never make a migration depend on app state or the network.** It must work from the database alone.
-- **Always test upgrade paths**: fresh install → current and v1 → current.
-
-This keeps the folder boring on purpose: one file per irreversible step, a visible order, and no hidden version number to synchronize.
+Each migration runs in a transaction. If it fails, the database keeps its old version and data.
