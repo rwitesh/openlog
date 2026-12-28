@@ -29,9 +29,13 @@ Use the `clean-code` skill to write, review, and refactor code. If `clean-code` 
 npx -y skills add rwitesh/clean-code-skill --skill clean-code -a claude-code -a codex -y
 ```
 
-If the skill and this file disagree, obey this file. The skill does not know these project rules:
+Do not follow the skill literally. Simple code that is easy to read comes first. If the skill and this file disagree, obey this file:
 
-- Never use `any`.
+- Write simple code where you use it. Add a function only when it holds a rule, hides real steps, or replaces a repeated block. Do not wrap one clear line.
+- Keep code that changes together in one file. Split a file when it does more than one job, not because it is long.
+- Name a thing for what it is or does: `isBatteryLow`, not `handleData`.
+- Comment only a reason, a limit, or a trade-off that the code does not show.
+- If many callers repeat the same type checks, change the types. Never use `any`.
 - Put a bug fix in its own commit. If a script can test the bug, add a test that fails before the fix.
 - In a review, report only a problem with a real case. "No findings" is a good answer.
 
