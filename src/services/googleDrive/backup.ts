@@ -81,6 +81,10 @@ let activeController: AbortController | null = null;
 let replacing = false;
 let activeRun: Promise<unknown> | null = null;
 
+function busyError(): DriveBackupError {
+  return new DriveBackupError("busy", "A backup or restore is already running.");
+}
+
 export function cancelDriveBackup(): void {
   activeController?.abort();
 }
@@ -128,10 +132,6 @@ export async function loadBackupKeys(encrypted: boolean): Promise<BackupKeys | n
 export async function runDriveBackup({ trigger }: { trigger: BackupTrigger }): Promise<boolean> {
   const config = getDriveConfig();
   if (!config.enabled || getDriveBackupAvailability() !== "available") return false;
-  if (replacing || getDriveActivity().kind !== "idle") {
-    if (trigger === "automatic") return false;
-    throw new DriveBackupError("busy", "A backup or restore is already running.");
-  }
   if (trigger === "automatic") {
     if (config.automatic === "off") return false;
     const interval = AUTOMATIC_INTERVAL_MS[config.automatic];
@@ -143,7 +143,11 @@ export async function runDriveBackup({ trigger }: { trigger: BackupTrigger }): P
     if (!(await hasTimelineEntries())) return false;
   }
 
-  // The activity is set before the first await, so a second run cannot start in between.
+  // Nothing awaits between this check and the activity below, so a second run cannot start.
+  if (replacing || getDriveActivity().kind !== "idle") {
+    if (trigger === "automatic") return false;
+    throw busyError();
+  }
   const controller = new AbortController();
   activeController = controller;
   setDriveActivity({ kind: "backup", phase: "preparing", done: 0, total: 0 });
@@ -496,6 +500,7 @@ export async function startNewDriveBackup(input: {
   if (getDriveActivity().kind === "restore") {
     throw new DriveBackupError("server", "Wait for the restore to finish.");
   }
+  if (replacing) throw busyError();
   replacing = true;
   try {
     cancelDriveBackup();

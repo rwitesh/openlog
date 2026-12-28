@@ -20,7 +20,7 @@ interface SettingsRowProps {
   icon: SettingsRowIcon;
   title: string;
   subtitle: string;
-  /** Shows the subtitle in the error color. */
+  /** Shows the subtitle in the error color, and all of it, so the advice is not cut off. */
   subtitleIsError?: boolean;
   /** The most lines the subtitle can use. 0 shows all of it. */
   subtitleLines?: number;
@@ -59,7 +59,7 @@ export function SettingsRow({
   title,
   subtitle,
   subtitleIsError = false,
-  subtitleLines = 1,
+  subtitleLines = subtitleIsError ? 0 : 1,
   badge,
   onPress,
   showChevron = true,

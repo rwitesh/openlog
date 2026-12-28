@@ -170,6 +170,9 @@ export function DriveBackupSection({
   const [connecting, setConnecting] = useState<"setup" | "restore" | "encryption" | null>(null);
   // Stops a double tap from opening the account list or the system chooser twice.
   const choosing = useRef(false);
+  // While a sheet deletes, creates, or opens a backup, closing it would hide the result, and the
+  // result can be a recovery code that OpenLog shows only once.
+  const sheetBusy = useRef(false);
   const plusStatus = usePlusStatus();
   // The account and the key stay saved, so backup continues when OpenLog+ is active again.
   const lapsed = config.enabled && plusStatus === "inactive";
@@ -194,6 +197,19 @@ export function DriveBackupSection({
 
   /** Shows the paywall when it must. Resolves true when OpenLog+ is active. */
   const ensurePlus = async () => plusStatus === "active" || (await openPaywall("settings"));
+
+  const closeForm = () => {
+    if (!sheetBusy.current) setFlow({ step: "idle" });
+  };
+
+  const whileSheetBusy = async (work: () => Promise<void>) => {
+    sheetBusy.current = true;
+    try {
+      await work();
+    } finally {
+      sheetBusy.current = false;
+    }
+  };
 
   const backUpNow = async () => {
     if (!(await ensurePlus())) return;
@@ -537,7 +553,7 @@ export function DriveBackupSection({
     };
     Alert.alert(
       `Switch to ${chosen}?`,
-      `Backups to ${previous} stop. That backup stays on Google Drive.`,
+      `Backups to ${previous} stop. That backup stays on Google Drive. Backup stays off until you finish the setup.`,
       [
         { text: "Cancel", style: "cancel" },
         { text: "Switch", onPress: () => void run() },
@@ -724,16 +740,12 @@ export function DriveBackupSection({
         ) : null}
       </Sheet>
 
-      <Sheet
-        visible={flow.step === "setup"}
-        onClose={() => setFlow({ step: "idle" })}
-        keyboardBehavior="dock"
-      >
+      <Sheet visible={flow.step === "setup"} onClose={closeForm} keyboardBehavior="dock">
         {flow.step === "setup" ? (
           <SetupForm
             change={flow.change}
             onCancel={() => setFlow({ step: "idle" })}
-            onSubmit={(password) => finishSetup(flow.session, password)}
+            onSubmit={(password) => whileSheetBusy(() => finishSetup(flow.session, password))}
           />
         ) : null}
       </Sheet>
@@ -789,22 +801,20 @@ export function DriveBackupSection({
         ) : null}
       </Sheet>
 
-      <Sheet
-        visible={flow.step === "unlock"}
-        onClose={() => setFlow({ step: "idle" })}
-        keyboardBehavior="dock"
-      >
+      <Sheet visible={flow.step === "unlock"} onClose={closeForm} keyboardBehavior="dock">
         {flow.step === "unlock" ? (
           <UnlockForm
             onStartNew={flow.snapshot ? undefined : () => confirmStartNew(flow.session)}
             onCancel={() => setFlow({ step: "idle" })}
-            onSubmit={async (secret) => {
-              const { session, listing, snapshot } = flow;
-              const dataKey = await unlockDriveBackup(listing.header, secret);
-              setFlow({ step: "idle" });
-              if (snapshot) await confirmRestore({ session, listing, snapshot, dataKey });
-              else await resumeBackup({ session, listing, dataKey });
-            }}
+            onSubmit={(secret) =>
+              whileSheetBusy(async () => {
+                const { session, listing, snapshot } = flow;
+                const dataKey = await unlockDriveBackup(listing.header, secret);
+                setFlow({ step: "idle" });
+                if (snapshot) await confirmRestore({ session, listing, snapshot, dataKey });
+                else await resumeBackup({ session, listing, dataKey });
+              })
+            }
           />
         ) : null}
       </Sheet>
@@ -870,6 +880,7 @@ function SetupForm({
   const [busy, setBusy] = useState(false);
 
   const submit = async () => {
+    if (busy) return;
     if (encrypt) {
       if (password.length < MIN_PASSWORD_LENGTH) {
         Alert.alert("Password too short", `Use at least ${MIN_PASSWORD_LENGTH} characters.`);
