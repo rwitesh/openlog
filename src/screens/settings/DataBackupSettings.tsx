@@ -422,7 +422,7 @@ export function DataBackupSettingsScreen() {
       <SettingsGroup label="LOCAL BACKUP">
         <SettingsRow
           icon="upload"
-          title="Save a local backup"
+          title="Export"
           subtitle={
             isExporting
               ? "Saving the backup"
@@ -444,11 +444,11 @@ export function DataBackupSettingsScreen() {
 
         <SettingsRow
           icon="download"
-          title="Restore a local backup"
+          title="Import"
           subtitle={
             isImporting
               ? "Restoring the backup"
-              : restoreSubtitle(restoreResult, "Opens a backup file")
+              : restoreSubtitle(restoreResult, "Restores your timeline from a backup file")
           }
           subtitleIsError={!isImporting && restoreResult?.state === "failed"}
           badge={

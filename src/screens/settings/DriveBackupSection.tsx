@@ -88,7 +88,7 @@ const AUTOMATIC_LABELS: Record<AutomaticBackup, string> = {
 type AccountPurpose = "setup" | "restore" | "switch";
 
 const ACCOUNT_PURPOSE_TEXT: Record<AccountPurpose, string> = {
-  setup: "OpenLog saves the backup in the Google Drive of this account.",
+  setup: "OpenLog backs up to the Google Drive of this account, or restores a backup from it.",
   restore: "OpenLog looks for a backup in the Google Drive of this account.",
   switch: "OpenLog saves future backups in the Google Drive of this account.",
 };
@@ -96,6 +96,7 @@ const ACCOUNT_PURPOSE_TEXT: Record<AccountPurpose, string> = {
 type Flow =
   | { step: "idle" }
   | { step: "account"; purpose: AccountPurpose; accounts: string[]; selected: string | null }
+  | { step: "found"; session: DriveSession; listing: DriveBackupListing }
   | { step: "setup"; session: DriveSession; change: boolean }
   | { step: "recovery"; code: string }
   | { step: "automatic" }
@@ -170,7 +171,6 @@ export function DriveBackupSection({
   // Stops a double tap from opening the account list or the system chooser twice.
   const choosing = useRef(false);
   const plusStatus = usePlusStatus();
-  const hasPlus = plusStatus === "active";
   // The account and the key stay saved, so backup continues when OpenLog+ is active again.
   const lapsed = config.enabled && plusStatus === "inactive";
   const backupOn = config.enabled && !lapsed;
@@ -193,7 +193,7 @@ export function DriveBackupSection({
   }
 
   /** Shows the paywall when it must. Resolves true when OpenLog+ is active. */
-  const ensurePlus = async () => hasPlus || (await openPaywall("settings"));
+  const ensurePlus = async () => plusStatus === "active" || (await openPaywall("settings"));
 
   const backUpNow = async () => {
     if (!(await ensurePlus())) return;
@@ -234,50 +234,12 @@ export function DriveBackupSection({
         setFlow({ step: "setup", session, change: false });
         return true;
       }
-      const latest = existing.snapshots[0];
-      const continueBackup = async () => {
-        setConnecting("setup");
-        try {
-          // This device already holds the key of the backup that it wrote to.
-          const stored =
-            existing.header.encryption && config.backupId === existing.header.backupId
-              ? await loadDataKey()
-              : null;
-          if (existing.header.encryption && !stored) {
-            setFlow({ step: "unlock", session, listing: existing, snapshot: null });
-            return;
-          }
-          await resumeBackup({
-            session,
-            listing: existing,
-            dataKey: stored ? fromBase64(stored) : null,
-          });
-        } catch (error) {
-          reportError("driveBackup:continue", error);
-          Alert.alert("Can’t turn on backup", "Try again.");
-        } finally {
-          setConnecting(null);
-        }
-      };
-      const cancel = { text: "Cancel", style: "cancel" } as const;
-      const keep = { text: "Continue", onPress: () => void continueBackup() };
-      if (latest) {
-        Alert.alert(
-          "Backup found",
-          `This account has a backup from ${formatDate(latest.createdAt)}. If you continue, new backups replace the old ones. OpenLog keeps the last ${SNAPSHOTS_TO_KEEP}.`,
-          [
-            cancel,
-            {
-              text: "Restore",
-              onPress: () => setFlow({ step: "pick", session, listing: existing }),
-            },
-            keep,
-          ]
-        );
+      if (existing.snapshots.length > 0) {
+        setFlow({ step: "found", session, listing: existing });
       } else {
         Alert.alert("No backups yet", "This account has no OpenLog backups yet. Back up to it?", [
-          cancel,
-          keep,
+          { text: "Cancel", style: "cancel" },
+          { text: "Continue", onPress: () => void continueBackup(session, existing) },
         ]);
       }
       return true;
@@ -289,6 +251,28 @@ export function DriveBackupSection({
         error instanceof KnownDriveError ? error.message : "Check your connection, then try again."
       );
       return false;
+    } finally {
+      setConnecting(null);
+    }
+  };
+
+  /** Backs up to the backup that the account already has. */
+  const continueBackup = async (session: DriveSession, listing: DriveBackupListing) => {
+    setConnecting("setup");
+    try {
+      // This device already holds the key of the backup that it wrote to.
+      const stored =
+        listing.header.encryption && config.backupId === listing.header.backupId
+          ? await loadDataKey()
+          : null;
+      if (listing.header.encryption && !stored) {
+        setFlow({ step: "unlock", session, listing, snapshot: null });
+        return;
+      }
+      await resumeBackup({ session, listing, dataKey: stored ? fromBase64(stored) : null });
+    } catch (error) {
+      reportError("driveBackup:continue", error);
+      Alert.alert("Can’t turn on backup", "Try again.");
     } finally {
       setConnecting(null);
     }
@@ -456,6 +440,8 @@ export function DriveBackupSection({
     const createdAt =
       listing.snapshots.find((item) => item.file.id === snapshot.id)?.createdAt ?? 0;
     const run = async () => {
+      // An old failure must not hide the reason why this restore cannot start.
+      setBackupResult("driveRestore", undefined);
       try {
         const { entries } = await restoreFromDrive({ session, listing, snapshot, dataKey });
         await syncDriveBackupSchedule();
@@ -604,6 +590,16 @@ export function DriveBackupSection({
     return `Last backup ${formatDate(config.lastBackup.at)} · ${formatBytes(config.lastBackup.bytes)}`;
   })();
 
+  const turnOnAgain =
+    restoreResult?.state === "done" && restoreResult.driveBackupOff && !config.enabled;
+  // While backup is off, the row shows only a restore that runs or that needs the person.
+  const showRestore =
+    backupOn ||
+    activity.kind === "restore" ||
+    connecting === "restore" ||
+    restoreResult?.state === "failed" ||
+    turnOnAgain;
+
   const spinner = <ActivityIndicator size="small" color={colors.marker} />;
   const backupBadge =
     activity.kind === "backup" ? (
@@ -613,9 +609,7 @@ export function DriveBackupSection({
     activity.kind !== "restore" ? (
       connecting === "restore" ? (
         spinner
-      ) : hasPlus ? undefined : (
-        <PlusTag />
-      )
+      ) : undefined
     ) : activity.phase === "restoring" ? (
       spinner
     ) : (
@@ -626,7 +620,7 @@ export function DriveBackupSection({
     <>
       <SettingsGroup label="DRIVE">
         <ToggleRow
-          label="Back up to Google Drive"
+          label="Google Drive backup"
           subtitle={
             connecting === "setup"
               ? "Connecting to Google"
@@ -634,10 +628,11 @@ export function DriveBackupSection({
                 ? undefined
                 : lapsed
                   ? "Stopped. Get OpenLog+ to back up again."
-                  : "Saves a copy of your timeline to Google Drive"
+                  : "Back up this phone, or restore an earlier backup"
           }
           value={backupOn}
-          badge={hasPlus ? undefined : <PlusTag />}
+          // "unknown" hides the diamond, so it never flashes for people with OpenLog+.
+          badge={plusStatus === "inactive" ? <PlusTag /> : undefined}
           disabled={running || connecting !== null}
           onValueChange={(on) => (on ? void turnOn() : turnOff())}
         />
@@ -663,28 +658,28 @@ export function DriveBackupSection({
             />
           </>
         ) : null}
-        <SettingsRow
-          icon="rotate-ccw"
-          title="Restore from Google Drive"
-          subtitle={
-            activity.kind === "restore" && progress
-              ? progress
-              : connecting === "restore"
-                ? "Connecting to Google"
-                : restoreResult?.state === "done" && restoreResult.driveBackupOff && !config.enabled
-                  ? "Restored. Turn on Google Drive backup again."
-                  : restoreSubtitle(restoreResult, "Choose a backup")
-          }
-          subtitleIsError={restoreResult?.state === "failed" && connecting !== "restore"}
-          badge={restoreBadge}
-          showChevron={!running && !connecting}
-          onPress={() => {
-            if (running || connecting) return;
-            // The person saw the failure and tries again.
-            if (restoreResult?.state === "failed") setBackupResult("driveRestore", undefined);
-            void openRestore();
-          }}
-        />
+        {showRestore ? (
+          <SettingsRow
+            icon="rotate-ccw"
+            title="Restore"
+            subtitle={
+              activity.kind === "restore" && progress
+                ? progress
+                : connecting === "restore"
+                  ? "Connecting to Google"
+                  : turnOnAgain
+                    ? "Restored. Turn on Google Drive backup again."
+                    : restoreSubtitle(restoreResult, "Choose a backup")
+            }
+            subtitleIsError={restoreResult?.state === "failed" && connecting !== "restore"}
+            badge={restoreBadge}
+            showChevron={!running && !connecting}
+            onPress={() => {
+              if (running || connecting) return;
+              void openRestore();
+            }}
+          />
+        ) : null}
         {backupOn ? (
           <SettingsRow
             icon="clock"
@@ -711,6 +706,23 @@ export function DriveBackupSection({
           </>
         ) : null}
       </SettingsGroup>
+
+      <Sheet visible={flow.step === "found"} onClose={() => setFlow({ step: "idle" })}>
+        {flow.step === "found" ? (
+          <BackupFound
+            listing={flow.listing}
+            accountEmail={flow.session.accountEmail ?? ""}
+            onRestore={() =>
+              setFlow({ step: "pick", session: flow.session, listing: flow.listing })
+            }
+            onBackUp={() => {
+              setFlow({ step: "idle" });
+              void continueBackup(flow.session, flow.listing);
+            }}
+            onCancel={() => setFlow({ step: "idle" })}
+          />
+        ) : null}
+      </Sheet>
 
       <Sheet
         visible={flow.step === "setup"}
@@ -997,26 +1009,29 @@ function AutomaticPicker({
   return (
     <View style={styles.sheet}>
       <SheetTitle title="Automatic backup" />
-      {options.map((option) => (
-        <Pressable
-          key={option}
-          onPress={() => onPick(option)}
-          style={({ pressed }) => [
-            styles.listRow,
-            { borderColor: colors.separator },
-            pressed && press,
-          ]}
-          accessibilityRole="radio"
-          accessibilityState={{ checked: option === selected }}
-        >
-          <ThemedText style={[typography.settingLabel, { color: colors.text }]}>
-            {AUTOMATIC_LABELS[option]}
-          </ThemedText>
-          {option === selected ? (
-            <Feather name="check" size={metrics.iconSm} color={colors.accent} />
-          ) : null}
-        </Pressable>
-      ))}
+      <View>
+        {options.map((option, index) => (
+          <Pressable
+            key={option}
+            onPress={() => onPick(option)}
+            style={({ pressed }) => [
+              styles.listRow,
+              { borderColor: colors.separator },
+              index === options.length - 1 && styles.lastRow,
+              pressed && press,
+            ]}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: option === selected }}
+          >
+            <ThemedText style={[typography.settingLabel, { color: colors.text }]}>
+              {AUTOMATIC_LABELS[option]}
+            </ThemedText>
+            {option === selected ? (
+              <Feather name="check" size={metrics.iconSm} color={colors.accent} />
+            ) : null}
+          </Pressable>
+        ))}
+      </View>
     </View>
   );
 }
@@ -1092,6 +1107,47 @@ function AccountPicker({
   );
 }
 
+/** Asks what to do with the backup that the chosen account already has. */
+function BackupFound({
+  listing,
+  accountEmail,
+  onRestore,
+  onBackUp,
+  onCancel,
+}: {
+  listing: DriveBackupListing;
+  accountEmail: string;
+  onRestore: () => void;
+  onBackUp: () => void;
+  onCancel: () => void;
+}) {
+  return (
+    <View style={styles.sheet}>
+      <SheetTitle
+        title="Backup found"
+        body={`${accountEmail} has a backup from ${formatDate(listing.snapshots[0].createdAt)}.`}
+      />
+      {/* Restore comes first because it asks again before it changes anything. */}
+      <SettingsRow
+        icon="rotate-ccw"
+        title="Restore"
+        subtitle="Replaces the timeline on this phone. You choose the backup first."
+        subtitleLines={0}
+        onPress={onRestore}
+      />
+      <SettingsRow
+        icon="cloud"
+        title="Back up this phone"
+        subtitle={`Starts now. New backups replace the old ones. OpenLog keeps the last ${SNAPSHOTS_TO_KEEP}.`}
+        subtitleLines={0}
+        showChevron={false}
+        onPress={onBackUp}
+      />
+      <SheetActions secondary={{ label: "Cancel", onPress: onCancel }} />
+    </View>
+  );
+}
+
 function SnapshotPicker({
   listing,
   accountEmail,
@@ -1113,25 +1169,28 @@ function SnapshotPicker({
         title="Choose a backup"
         body={`Backups in ${accountEmail}. OpenLog keeps the last ${SNAPSHOTS_TO_KEEP}.`}
       />
-      {listing.snapshots.map(({ file, createdAt }, index) => (
-        <Pressable
-          key={file.id}
-          onPress={() => onPick(file)}
-          style={({ pressed }) => [
-            styles.listRow,
-            { borderColor: colors.separator },
-            pressed && press,
-          ]}
-          accessibilityRole="button"
-        >
-          <ThemedText style={[typography.settingLabel, { color: colors.text }]}>
-            {formatDate(createdAt)}
-          </ThemedText>
-          <ThemedText style={[styles.caption, { color: colors.textSecondary }]}>
-            {index === 0 ? "Latest" : ""}
-          </ThemedText>
-        </Pressable>
-      ))}
+      <View>
+        {listing.snapshots.map(({ file, createdAt }, index) => (
+          <Pressable
+            key={file.id}
+            onPress={() => onPick(file)}
+            style={({ pressed }) => [
+              styles.listRow,
+              { borderColor: colors.separator },
+              index === listing.snapshots.length - 1 && styles.lastRow,
+              pressed && press,
+            ]}
+            accessibilityRole="button"
+          >
+            <ThemedText style={[typography.settingLabel, { color: colors.text }]}>
+              {formatDate(createdAt)}
+            </ThemedText>
+            <ThemedText style={[styles.caption, { color: colors.textSecondary }]}>
+              {index === 0 ? "Latest" : ""}
+            </ThemedText>
+          </Pressable>
+        ))}
+      </View>
       <Pressable
         onPress={onChangeAccount}
         hitSlop={8}
