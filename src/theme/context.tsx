@@ -12,7 +12,6 @@ import {
   DEFAULT_PREFERENCES,
   ENTRY_KEYS,
   type EntryPreferences,
-  getAppearanceResetDbEntries,
   type ThemeMode,
   toDbEntries,
   type UserPreferences,
@@ -189,7 +188,10 @@ export function PreferencesProvider({
       appearance: { ...DEFAULT_PREFERENCES.appearance },
       entry: { ...DEFAULT_PREFERENCES.entry },
     }));
-    persist(getAppearanceResetDbEntries());
+    persist({
+      ...toDbEntries(DEFAULT_PREFERENCES.appearance, APPEARANCE_KEYS),
+      ...toDbEntries(DEFAULT_PREFERENCES.entry, ENTRY_KEYS),
+    });
   }, []);
 
   const value = useMemo<PreferencesContextValue>(

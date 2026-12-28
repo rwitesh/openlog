@@ -68,6 +68,11 @@ test("only files no entry stores are reported unreferenced", async () => {
   assert.deepEqual(unreferenced, ["gone.jpg"]);
 });
 
+test("a name that only ends another file name is not a reference to it", async () => {
+  insert.run("e1", JSON.stringify(["prefix_shared-photo.jpg"]), null, null);
+  assert.deepEqual(await filterUnreferencedMedia(["shared-photo.jpg"]), ["shared-photo.jpg"]);
+});
+
 test("a malformed or legacy row still protects the files it names", async () => {
   insert.run(
     "e1",

@@ -41,7 +41,7 @@ export function CalendarPicker({
   }, [visible, viewMonth]);
 
   return (
-    <Sheet visible={visible} onClose={onClose} placement="center" animationType="fade">
+    <Sheet visible={visible} onClose={onClose} placement="center">
       <MonthCalendar
         viewMonth={viewMonth}
         onChangeMonth={setViewMonth}

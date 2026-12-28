@@ -15,7 +15,7 @@ import {
   type UpdateEntryInput,
   updateEntry,
 } from "@/services/db/entries";
-import { extractMediaFilenameFromUri } from "@/services/db/validation";
+import { extractMediaFilenameFromUri } from "@/services/db/mediaNames";
 import { discardAllDrafts, discardDraft } from "@/services/drafts/store";
 import {
   assertMediaPresent,
@@ -438,6 +438,3 @@ export function useEntry(id?: string): Entry | null | undefined {
 }
 
 /** The entry store actions, grouped in one object. */
-export function useEntries() {
-  return { removeEntry, removeImage, clearAll };
-}

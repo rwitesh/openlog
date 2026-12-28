@@ -10,7 +10,7 @@ import {
   useBackupResult,
   useBackupStatus,
 } from "@/services/backup";
-import { useEntries } from "@/services/entries/EntryStore";
+import { clearAll } from "@/services/entries/EntryStore";
 import { SNAPSHOTS_TO_KEEP } from "@/services/googleDrive/format";
 import { getDriveConfig, useDriveActivity } from "@/services/googleDrive/state";
 import { areNotificationsOff, openNotificationSettings } from "@/services/notifications";
@@ -50,7 +50,6 @@ function isWatching(): boolean {
 export function DataBackupSettingsScreen() {
   const { theme } = useTheme();
   const { colors } = theme;
-  const { clearAll } = useEntries();
   const { isExporting, isImporting } = useBackupStatus();
   const driveRestoring = useDriveActivity().kind === "restore";
   const backupResult = useBackupResult("localBackup");

@@ -6,7 +6,7 @@ import {
   isBareFilename,
 } from "../backup/utils/index.ts";
 import type { BackupManifest, BackupTimelineData } from "../backup/utils/types.ts";
-import { mediaNameKey } from "../db/validation.ts";
+import { mediaNameKey } from "../db/mediaNames.ts";
 
 /**
  * The storage format of a Drive backup. Every file lives in the hidden app folder:

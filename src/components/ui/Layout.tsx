@@ -5,7 +5,6 @@ import {
   useCallback,
   useContext,
   useEffect,
-  useMemo,
   useState,
 } from "react";
 import {
@@ -88,10 +87,8 @@ function Root({ children }: { children: ReactNode }) {
 
   useEffect(() => attachKeyboard(setState), []);
 
-  const value = useMemo(() => state, [state]);
-
   return (
-    <KeyboardCtx.Provider value={value}>
+    <KeyboardCtx.Provider value={state}>
       <View style={styles.root}>{children}</View>
     </KeyboardCtx.Provider>
   );
@@ -115,7 +112,7 @@ function Footer({ children, style }: SlotProps) {
   const { visible } = useKeyboardInset();
 
   return (
-    <View style={[styles.footer, style, { paddingBottom: visible ? 0 : insets.bottom + space.md }]}>
+    <View style={[style, { paddingBottom: visible ? 0 : insets.bottom + space.md }]}>
       {children}
     </View>
   );
@@ -136,5 +133,4 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   body: { flex: 1, minHeight: 0 },
   main: { flex: 1, minHeight: 0 },
-  footer: {},
 });

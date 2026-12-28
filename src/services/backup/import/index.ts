@@ -1,6 +1,6 @@
 import { Directory, File, FileMode, Paths } from "expo-file-system";
 import { runDb } from "@/services/db/database";
-import { mediaNameKey } from "@/services/db/validation";
+import { mediaNameKey } from "@/services/db/mediaNames";
 import { discardAllDrafts } from "@/services/drafts/store";
 import { notifyStoreReload } from "@/services/entries/EntryStore";
 import { mediaDirectory } from "@/services/media/storage";

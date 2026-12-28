@@ -1,7 +1,6 @@
 import Feather from "@expo/vector-icons/Feather";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import { Image } from "expo-image";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import {
   Alert,
@@ -15,10 +14,10 @@ import {
 import { VoiceNotePlayer } from "@/components/audio";
 import { ThemedText } from "@/components/ui/ThemedText";
 import type { RootStackParamList } from "@/navigation/types";
-import { useEntries } from "@/services/entries/EntryStore";
+import { removeImage } from "@/services/entries/EntryStore";
 import { locationPlaceTitle } from "@/services/location/location";
 import { MissingMediaError } from "@/services/media";
-import { press, radius, space, typography, useEntryPreferences, useTheme } from "@/theme";
+import { press, space, typography, useEntryPreferences, useTheme } from "@/theme";
 import type { Entry } from "@/types/entry";
 import { formatTime } from "@/utils/dates";
 import { reportError } from "@/utils/devLog";
@@ -47,7 +46,6 @@ interface EntryRowProps {
 function EntryRowBase({ entry, animate, activeTagId }: EntryRowProps) {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { theme } = useTheme();
-  const { removeImage } = useEntries();
   const { colors, motion } = theme;
   const opacity = useRef(new Animated.Value(animate && motion.level !== "reduced" ? 0 : 1)).current;
   const translateY = useRef(
@@ -220,29 +218,7 @@ function EntryRowBase({ entry, animate, activeTagId }: EntryRowProps) {
         />
 
         {hasImages ? (
-          images.length === 1 ? (
-            <Pressable
-              onPress={() => openImage(0)}
-              style={({ pressed }) => [
-                styles.singleImageWrap,
-                { borderColor: colors.separator },
-                hasTextOrTags && gap,
-                pressed && press,
-              ]}
-              accessibilityRole="button"
-            >
-              <Image
-                source={{ uri: images[0] }}
-                style={[styles.singleImage, { backgroundColor: colors.surfaceMuted }]}
-                contentFit="cover"
-                transition={motion.normal}
-                recyclingKey={`${entry.id}-0`}
-                accessibilityLabel="Entry photo"
-              />
-            </Pressable>
-          ) : (
-            <PhotoStrip images={images} onOpen={openImage} style={hasTextOrTags && gap} />
-          )
+          <PhotoStrip images={images} onOpen={openImage} style={hasTextOrTags && gap} />
         ) : null}
 
         {hasAudio ? (
@@ -363,17 +339,6 @@ const styles = StyleSheet.create({
   },
   attachmentList: {
     gap: space.xs,
-  },
-  singleImageWrap: {
-    width: "100%",
-    borderRadius: radius.md,
-    overflow: "hidden",
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  singleImage: {
-    width: "100%",
-    aspectRatio: 16 / 10,
-    borderRadius: radius.md,
   },
   moreLink: {
     fontSize: 13,

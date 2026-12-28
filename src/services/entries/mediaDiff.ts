@@ -1,5 +1,5 @@
 import type { Entry, UpdateEntryInput } from "@/types/entry";
-import { extractMediaFilenameFromUri } from "../db/validation.ts";
+import { extractMediaFilenameFromUri } from "../db/mediaNames.ts";
 
 /** Comparison key for a media reference: the stored filename, independent of container path. */
 function mediaKey(uri: string): string {

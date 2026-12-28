@@ -19,10 +19,9 @@ interface WheelProps<T> {
   selected: T;
   label: (item: T) => string;
   onSelect: (item: T) => void;
-  keyExtractor?: (item: T) => string;
 }
 
-export function Wheel<T>({ items, selected, label, onSelect, keyExtractor }: WheelProps<T>) {
+export function Wheel<T>({ items, selected, label, onSelect }: WheelProps<T>) {
   const { colors } = useTheme().theme;
   const listRef = useRef<ScrollView>(null);
   const selectedIndex = Math.max(0, items.indexOf(selected));
@@ -59,7 +58,7 @@ export function Wheel<T>({ items, selected, label, onSelect, keyExtractor }: Whe
       >
         {items.map((item, index) => {
           const active = item === selected;
-          const key = keyExtractor ? keyExtractor(item) : label(item);
+          const key = label(item);
           return (
             <Pressable key={key} onPress={() => snapToIndex(index)} style={styles.item}>
               <ThemedText

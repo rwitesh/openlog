@@ -26,13 +26,13 @@ interface LocationBadgeProps {
 
 type BadgeState = "idle" | "loading" | "ready" | "failed";
 
-function getBadgeState(
-  on?: boolean,
-  loading?: boolean,
-  failed?: boolean,
-  location?: EntryLocation | null,
-  readOnly?: boolean
-): BadgeState {
+function getBadgeState({
+  on,
+  loading,
+  failed,
+  location,
+  readOnly,
+}: Pick<LocationBadgeProps, "on" | "loading" | "failed" | "location" | "readOnly">): BadgeState {
   if (readOnly) return location ? "ready" : "idle";
   if (loading) return "loading";
   if (on && location) return "ready";
@@ -53,7 +53,7 @@ export function LocationBadge({
   const { colors } = useTheme().theme;
   const [sheetOpen, setSheetOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  const state = getBadgeState(on, loading, failed, location, readOnly);
+  const state = getBadgeState({ on, loading, failed, location, readOnly });
 
   const accessibility =
     state === "ready" && location

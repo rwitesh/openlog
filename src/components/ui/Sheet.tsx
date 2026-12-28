@@ -20,20 +20,18 @@ interface SheetProps {
   visible: boolean;
   onClose: () => void;
   children: React.ReactNode;
-  /** "bottom" slides up like a drawer; "center" is a dialog card; "top" anchors top-left like a dropdown. */
-  placement?: "bottom" | "center" | "top";
-  animationType?: "slide" | "fade";
+  /** "bottom" slides up like a drawer; "center" is a dialog card. */
+  placement?: "bottom" | "center";
   /** Docks a bottom sheet directly above the keyboard. Use for sheets containing text inputs. */
   keyboardBehavior?: "none" | "dock";
 }
 
-/** Modal surface with a backdrop — a bottom drawer, dialog card, or dropdown. */
+/** Modal surface with a backdrop — a bottom drawer or a dialog card. */
 export function Sheet({
   visible,
   onClose,
   children,
   placement = "bottom",
-  animationType,
   keyboardBehavior = "none",
 }: SheetProps) {
   const { theme } = useTheme();
@@ -44,7 +42,6 @@ export function Sheet({
   const keyboard = useKeyboardInset();
   const appLocked = useAppLocked();
 
-  const resolvedAnimation = animationType ?? (isBottom ? "slide" : "fade");
   const docksToKeyboard = isBottom && keyboardBehavior === "dock" && keyboard.visible;
   const bottomPad = docksToKeyboard ? 0 : insets.bottom + space.lg;
   // A docked card must fit in the viewport above the keyboard, rather than retain a
@@ -57,24 +54,18 @@ export function Sheet({
     <Modal
       visible={visible && !appLocked}
       transparent
-      animationType={resolvedAnimation}
+      animationType={isBottom ? "slide" : "fade"}
       onRequestClose={onClose}
       presentationStyle="overFullScreen"
       statusBarTranslucent
       navigationBarTranslucent
     >
-      <View
-        style={[
-          styles.overlay,
-          placement === "center" && styles.overlayCenter,
-          placement === "top" && styles.overlayTop,
-        ]}
-      >
+      <View style={[styles.overlay, !isBottom && styles.overlayCenter]}>
         <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close" />
 
         <View
           style={[
-            isBottom ? styles.bottomCard : placement === "top" ? styles.topCard : styles.centerCard,
+            isBottom ? styles.bottomCard : styles.centerCard,
             { backgroundColor: colors.surface },
             docksToKeyboard && { marginBottom: keyboard.offset, maxHeight: dockedMaxHeight },
           ]}
@@ -175,10 +166,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     paddingHorizontal: space.xl,
   },
-  overlayTop: {
-    justifyContent: "flex-start",
-    alignItems: "flex-start",
-  },
   backdrop: {
     ...StyleSheet.absoluteFill,
     backgroundColor: "rgba(0,0,0,0.35)",
@@ -194,13 +181,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.lg,
     paddingTop: space.lg,
     paddingBottom: space.md,
-  },
-  topCard: {
-    borderRadius: radius.md,
-    borderTopLeftRadius: 0,
-    paddingHorizontal: space.lg,
-    paddingTop: space.xs,
-    paddingBottom: space.sm,
   },
   handle: {
     alignSelf: "center",

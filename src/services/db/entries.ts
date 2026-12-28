@@ -4,10 +4,10 @@ import { mediaFileUri } from "@/services/media/storage";
 import type { Entry, EntryLocation, NewEntryInput, Tag, UpdateEntryInput } from "@/types/entry";
 import { addMonths, startOfDay, startOfMonth } from "@/utils/dates";
 import { runDb } from "./database";
+import { extractMediaFilenameFromUri, mediaNameKey } from "./mediaNames";
 import { buildPagedEntryQuery, type EntryCursor, type PagedEntriesOptions } from "./pagination";
 import { MAX_TAGS_PER_ENTRY } from "./tags";
 import { parseAttachments, parseUris } from "./uris";
-import { extractMediaFilenameFromUri, mediaNameKey } from "./validation";
 
 export interface EntryRecord {
   id: string;
@@ -99,6 +99,11 @@ async function replaceEntryTags(db: SQLite.SQLiteDatabase, entryId: string, ids:
   }
 }
 
+/** An empty list is stored as NULL. */
+function toJsonList(items?: unknown[]): string | null {
+  return items?.length ? JSON.stringify(items) : null;
+}
+
 function locationParams(location?: EntryLocation | null) {
   return [location?.latitude ?? null, location?.longitude ?? null, location?.name ?? null] as const;
 }
@@ -178,8 +183,6 @@ export async function createEntry(input: NewEntryInput): Promise<Entry> {
     const createdAt = input.createdAt ?? Date.now();
     const updatedAt = createdAt;
     const [lat, lng, locationName] = locationParams(input.location);
-    const images = input.images?.length ? input.images : [];
-    const audios = input.audios?.length ? input.audios : [];
     const ids = tagIds(input.tagIds);
 
     await db.withTransactionAsync(async () => {
@@ -192,9 +195,9 @@ export async function createEntry(input: NewEntryInput): Promise<Entry> {
         createdAt,
         updatedAt,
         input.text || null,
-        images.length ? JSON.stringify(images) : null,
-        audios.length ? JSON.stringify(audios) : null,
-        input.attachments?.length ? JSON.stringify(input.attachments) : null,
+        toJsonList(input.images),
+        toJsonList(input.audios),
+        toJsonList(input.attachments),
         lat,
         lng,
         locationName
@@ -209,8 +212,8 @@ export async function createEntry(input: NewEntryInput): Promise<Entry> {
       createdAt,
       updatedAt,
       text: input.text || undefined,
-      images: images.map(mediaFileUri),
-      audios: audios.map(mediaFileUri),
+      images: (input.images ?? []).map(mediaFileUri),
+      audios: (input.audios ?? []).map(mediaFileUri),
       attachments: (input.attachments ?? []).map((attachment) => ({
         ...attachment,
         uri: mediaFileUri(attachment.uri),
@@ -241,26 +244,12 @@ export async function updateEntry(id: string, input: UpdateEntryInput): Promise<
         ? locationParams(input.location)
         : ([row.latitude, row.longitude, row.location] as const);
 
-    const imagesJson =
-      input.images !== undefined
-        ? input.images.length
-          ? JSON.stringify(input.images)
-          : null
-        : row.images;
+    const imagesJson = input.images !== undefined ? toJsonList(input.images) : row.images;
 
-    const audiosJson =
-      input.audios !== undefined
-        ? input.audios.length
-          ? JSON.stringify(input.audios)
-          : null
-        : row.audios;
+    const audiosJson = input.audios !== undefined ? toJsonList(input.audios) : row.audios;
 
     const filesJson =
-      input.attachments !== undefined
-        ? input.attachments.length
-          ? JSON.stringify(input.attachments)
-          : null
-        : row.attachments;
+      input.attachments !== undefined ? toJsonList(input.attachments) : row.attachments;
 
     await db.withTransactionAsync(async () => {
       await db.runAsync(

@@ -57,31 +57,12 @@ export function ComposeAttachments({
       <View style={[styles.wrap, readOnly && styles.readOnlyWrap]}>
         {hasImages ? (
           readOnly ? (
-            imageUris.length === 1 ? (
-              <Pressable
-                onPress={() => openImage(0)}
-                style={({ pressed }) => [
-                  styles.singleImageWrap,
-                  { borderColor: colors.separator },
-                  pressed && press,
-                ]}
-                accessibilityRole="button"
-              >
-                <Image
-                  source={{ uri: imageUris[0] }}
-                  style={[styles.singleImage, { backgroundColor: colors.surfaceMuted }]}
-                  contentFit="cover"
-                  accessibilityLabel="Entry photo"
-                />
-              </Pressable>
-            ) : (
-              <PhotoStrip
-                images={imageUris}
-                onOpen={openImage}
-                photoWidth={DETAIL_PHOTO_WIDTH}
-                edgeInset={space.xxl}
-              />
-            )
+            <PhotoStrip
+              images={imageUris}
+              onOpen={openImage}
+              photoWidth={DETAIL_PHOTO_WIDTH}
+              edgeInset={space.xxl}
+            />
           ) : (
             <ScrollTrackRow
               uris={imageUris}
@@ -188,17 +169,6 @@ const styles = StyleSheet.create({
     borderRadius: 11,
     alignItems: "center",
     justifyContent: "center",
-  },
-  singleImageWrap: {
-    width: "100%",
-    borderRadius: radius.md,
-    overflow: "hidden",
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  singleImage: {
-    width: "100%",
-    aspectRatio: 16 / 10,
-    borderRadius: radius.md,
   },
   audioList: {
     gap: space.sm,

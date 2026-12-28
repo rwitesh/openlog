@@ -196,16 +196,7 @@ export function useComposeDraft({
     [location.reset]
   );
 
-  const canSave =
-    canSaveDraft({
-      text,
-      images: media.images,
-      audios: media.audios,
-      attachments: media.attachments,
-    }) &&
-    !media.addingPhotos &&
-    !media.isRecording &&
-    !saving;
+  const canSave = canSaveDraft(snapshot) && !media.addingPhotos && !media.isRecording && !saving;
 
   const save = useCallback(async (): Promise<SaveOutcome> => {
     if (!canSave) return "aborted";
@@ -216,15 +207,7 @@ export function useComposeDraft({
       settle = resolve;
     });
     try {
-      const input = await fromDraft({
-        text,
-        images: media.images,
-        audios: media.audios,
-        attachments: media.attachments,
-        tags,
-        createdAt: when,
-        location: location.on && location.place ? location.place : null,
-      });
+      const input = await fromDraft(snapshot);
       if (!input) return "aborted";
 
       // The entry is committed before the draft and its file copies are removed.
@@ -252,21 +235,7 @@ export function useComposeDraft({
       settle();
       setSaving(false);
     }
-  }, [
-    canSave,
-    text,
-    media.images,
-    media.audios,
-    media.attachments,
-    tags,
-    when,
-    location.on,
-    location.place,
-    existing,
-    draftKey,
-    restoreFields,
-    media.reset,
-  ]);
+  }, [canSave, snapshot, existing, draftKey, restoreFields, media.reset]);
 
   /** Discard edits and restore the entry's stored draft fields. */
   const reset = useCallback(() => {

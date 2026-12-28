@@ -20,63 +20,34 @@ import { clampRatio, formatDurationMs } from "@/utils/format";
 import { PLAYBACK_POLL_MS } from "./constants";
 
 export interface AudioCoordinator {
-  activeUri: string | null;
-  playTrack: (uri: string, player: AudioPlayer) => void;
-  stopTrack: (uri: string, player: AudioPlayer) => void;
+  playTrack: (player: AudioPlayer) => void;
+  stopTrack: (player: AudioPlayer) => void;
   pauseAll: () => void;
 }
 
 const AudioContext = createContext<AudioCoordinator | null>(null);
-
-// Fallback coordinator for test or provider-less environments
-let fallbackPlayer: AudioPlayer | null = null;
-const fallbackCoordinator: AudioCoordinator = {
-  activeUri: null,
-  playTrack: (_uri: string, player: AudioPlayer) => {
-    if (fallbackPlayer && fallbackPlayer !== player) {
-      fallbackPlayer.pause();
-    }
-    fallbackPlayer = player;
-  },
-  stopTrack: (_uri: string, player: AudioPlayer) => {
-    if (fallbackPlayer === player) {
-      fallbackPlayer = null;
-    }
-  },
-  pauseAll: () => {
-    if (fallbackPlayer) {
-      try {
-        fallbackPlayer.pause();
-      } catch {}
-      fallbackPlayer = null;
-    }
-  },
-};
 
 /**
  * Global audio provider ensuring only a single audio track plays at any time.
  * When a new track starts, any currently playing track is paused immediately.
  */
 export function AudioProvider({ children }: { children: ReactNode }) {
-  const [activeUri, setActiveUri] = useState<string | null>(null);
   const activePlayerRef = useRef<AudioPlayer | null>(null);
 
   useEffect(() => {
     setAudioModeAsync({ playsInSilentMode: true, allowsRecording: false }).catch(() => {});
   }, []);
 
-  const playTrack = useCallback((uri: string, player: AudioPlayer) => {
+  const playTrack = useCallback((player: AudioPlayer) => {
     if (activePlayerRef.current && activePlayerRef.current !== player) {
       activePlayerRef.current.pause();
     }
     activePlayerRef.current = player;
-    setActiveUri(uri);
   }, []);
 
-  const stopTrack = useCallback((uri: string, player: AudioPlayer) => {
+  const stopTrack = useCallback((player: AudioPlayer) => {
     if (activePlayerRef.current === player) {
       activePlayerRef.current = null;
-      setActiveUri((current) => (current === uri ? null : current));
     }
   }, []);
 
@@ -87,17 +58,11 @@ export function AudioProvider({ children }: { children: ReactNode }) {
       } catch {}
       activePlayerRef.current = null;
     }
-    setActiveUri(null);
   }, []);
 
   const value = useMemo(
-    () => ({
-      activeUri,
-      playTrack,
-      stopTrack,
-      pauseAll,
-    }),
-    [activeUri, playTrack, stopTrack, pauseAll]
+    () => ({ playTrack, stopTrack, pauseAll }),
+    [playTrack, stopTrack, pauseAll]
   );
 
   return <AudioContext.Provider value={value}>{children}</AudioContext.Provider>;
@@ -106,7 +71,8 @@ export function AudioProvider({ children }: { children: ReactNode }) {
 /** Access the active audio coordinator context. */
 export function useAudioCoordinator(): AudioCoordinator {
   const context = useContext(AudioContext);
-  return context ?? fallbackCoordinator;
+  if (!context) throw new Error("useAudioCoordinator must be used within an AudioProvider");
+  return context;
 }
 
 /**
@@ -127,12 +93,12 @@ export function usePlayback(uri: string) {
     if (status.didJustFinish) {
       // A finished player still wants to play, so a later seek would start it again.
       player.pause();
-      coordinator.stopTrack(uri, player);
+      coordinator.stopTrack(player);
     }
-  }, [status.didJustFinish, uri, player, coordinator.stopTrack]);
+  }, [status.didJustFinish, player, coordinator.stopTrack]);
 
   // The player is already released here, so the coordinator must forget it without a call to it.
-  useEffect(() => () => coordinator.stopTrack(uri, player), [uri, player, coordinator.stopTrack]);
+  useEffect(() => () => coordinator.stopTrack(player), [player, coordinator.stopTrack]);
 
   const totalMs = Math.round((status.duration || 0) * 1000);
   // While a finger drags, and until the player reaches the new position, this position is shown.
@@ -175,9 +141,9 @@ export function usePlayback(uri: string) {
 
     if (isPlaying) {
       player.pause();
-      coordinator.stopTrack(uri, player);
+      coordinator.stopTrack(player);
     } else {
-      coordinator.playTrack(uri, player);
+      coordinator.playTrack(player);
       // If at or near the end, restart from beginning
       if (status.duration > 0 && status.currentTime >= status.duration - 0.05) {
         player.seekTo(0);

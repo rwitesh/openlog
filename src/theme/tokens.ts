@@ -1,4 +1,6 @@
 import { Easing } from "react-native";
+import { DEFAULT_FONT as DEFAULT_FONT_FAMILY } from "@/services/fonts/catalog";
+import type { FontName } from "@/services/fonts/types";
 
 export interface ThemeColors {
   background: string;
@@ -177,16 +179,15 @@ export const FONT = {
 } as const;
 
 export type FontWeight = keyof typeof FONT;
-export type FontName = string;
 export type TextSize = "compact" | "regular" | "generous";
 
-export const DEFAULT_FONT_FAMILY: FontName = "Source Sans 3";
+export { DEFAULT_FONT_FAMILY, type FontName };
 
 export function fontFamily(
   weight: FontWeight = "regular",
   fontName: FontName = DEFAULT_FONT_FAMILY
 ): string {
-  if (fontName === "Source Sans 3") {
+  if (fontName === DEFAULT_FONT_FAMILY) {
     return FONT[weight];
   }
   return fontName;

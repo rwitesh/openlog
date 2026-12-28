@@ -114,6 +114,7 @@ export function ScrollTrackRow({
   );
 }
 
+/** The photos of an entry: one large photo, or a row of them. */
 export function PhotoStrip({
   images,
   onOpen,
@@ -128,6 +129,30 @@ export function PhotoStrip({
   style?: StyleProp<ViewStyle>;
 }) {
   const { colors, motion } = useTheme().theme;
+
+  if (images.length === 1) {
+    return (
+      <Pressable
+        onPress={() => onOpen(0)}
+        style={({ pressed }) => [
+          styles.singleImageWrap,
+          { borderColor: colors.separator },
+          style,
+          pressed && press,
+        ]}
+        accessibilityRole="button"
+      >
+        <Image
+          source={{ uri: images[0] }}
+          style={[styles.singleImage, { backgroundColor: colors.surfaceMuted }]}
+          contentFit="cover"
+          transition={motion.normal}
+          recyclingKey={images[0]}
+          accessibilityLabel="Entry photo"
+        />
+      </Pressable>
+    );
+  }
 
   return (
     <ScrollTrackRow
@@ -159,6 +184,17 @@ export function PhotoStrip({
 }
 
 const styles = StyleSheet.create({
+  singleImageWrap: {
+    width: "100%",
+    borderRadius: radius.md,
+    overflow: "hidden",
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  singleImage: {
+    width: "100%",
+    aspectRatio: 16 / 10,
+    borderRadius: radius.md,
+  },
   thumbnailWrap: {
     borderRadius: radius.md,
     overflow: "hidden",
