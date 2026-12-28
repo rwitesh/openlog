@@ -112,7 +112,7 @@ export function AboutSettingsScreen() {
         <SettingsRow
           icon="shield"
           title="Privacy Policy"
-          subtitle="Everything stays on your device"
+          subtitle="Your timeline stays on your phone unless you back it up or share it"
           onPress={() => openUrl(PRIVACY_POLICY_URL)}
         />
 
