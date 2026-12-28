@@ -9,9 +9,8 @@ import {
   writeDraft,
 } from "@/services/drafts/store";
 import { addEntry, patchEntry } from "@/services/entries/EntryStore";
-import { useLocation } from "@/services/location";
 import { MissingMediaError } from "@/services/media";
-import type { Attachment, Entry, Tag } from "@/types/entry";
+import type { Attachment, Entry, EntryLocation, Tag } from "@/types/entry";
 import { getInitialWhen } from "@/utils/dates";
 import { reportError } from "@/utils/devLog";
 import { canSaveDraft, entrySnapshot, fromDraft, isDraftWorthKeeping } from "./DraftTransform";
@@ -60,7 +59,9 @@ export function useComposeDraft({
     () => restored?.createdAt ?? getInitialWhen(existing?.createdAt, initialDate)
   );
   const [saving, setSaving] = useState(false);
-  const location = useLocation(restored ? restored.location : existing?.location);
+  const [place, setPlace] = useState<EntryLocation | null>(
+    () => (restored ? restored.location : existing?.location) ?? null
+  );
 
   useEffect(() => {
     if (!existing && !restored) return;
@@ -109,9 +110,9 @@ export function useComposeDraft({
       attachments: media.attachments,
       tags,
       createdAt: when,
-      location: location.on ? location.place : null,
+      location: place,
     }),
-    [text, media.images, media.audios, media.attachments, tags, when, location.on, location.place]
+    [text, media.images, media.audios, media.attachments, tags, when, place]
   );
   const signature = useMemo(() => draftSignature(snapshot), [snapshot]);
   const latest = useRef({ snapshot, signature, existing, draftKey });
@@ -184,15 +185,12 @@ export function useComposeDraft({
     };
   }, [persistDraft, releaseFiles]);
 
-  const restoreFields = useCallback(
-    (entry: Entry) => {
-      setText(entry.text ?? "");
-      setTags(entry.tags);
-      setWhen(entry.createdAt);
-      location.reset(entry.location ?? null);
-    },
-    [location.reset]
-  );
+  const restoreFields = useCallback((entry: Entry) => {
+    setText(entry.text ?? "");
+    setTags(entry.tags);
+    setWhen(entry.createdAt);
+    setPlace(entry.location ?? null);
+  }, []);
 
   const canSave = canSaveDraft(snapshot) && !media.addingPhotos && !media.isRecording && !saving;
 
@@ -247,7 +245,8 @@ export function useComposeDraft({
     setTags,
     when,
     setWhen,
-    location,
+    place,
+    setPlace,
     canSave,
     save,
     hasChanges: () => isDraftWorthKeeping({ draft: snapshot, entry: existing }),

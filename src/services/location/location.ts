@@ -1,4 +1,5 @@
 import * as Location from "expo-location";
+import { Platform } from "react-native";
 
 import type { EntryLocation } from "@/types/entry";
 
@@ -102,31 +103,43 @@ async function readPosition(): Promise<Location.LocationObject | null> {
   }
 }
 
-/**
- * Resolves place label from GPS on explicit user action.
- *
- * Permission determines whether the app is allowed to access location.
- * Compose determines whether the app should actually use it.
- *
- * `prompt: true` requests OS permission if not yet granted.
- */
-export async function fetchPlace(
-  options: { prompt?: boolean } = {}
-): Promise<EntryLocation | null> {
-  const { prompt = false } = options;
+async function requestPermission(): Promise<boolean> {
+  const current = await Location.getForegroundPermissionsAsync();
+  if (current.granted || !current.canAskAgain) return current.granted;
+  return (await Location.requestForegroundPermissionsAsync()).granted;
+}
 
-  let permission = await Location.getForegroundPermissionsAsync();
+export type PlaceLookup =
+  | { status: "found"; place: EntryLocation; address?: string }
+  | { status: "denied" | "notFound" | "failed" };
 
-  if (permission.status !== "granted") {
-    if (!prompt) return null;
-    if (permission.canAskAgain) {
-      permission = await Location.requestForegroundPermissionsAsync();
-    }
-    if (permission.status !== "granted") return null;
-  }
-
+/** Reads the phone's position. Call it only when the person asks for the current location. */
+export async function findCurrentPlace(): Promise<PlaceLookup> {
+  if (!(await requestPermission())) return { status: "denied" };
   const position = await readPosition();
-  if (!position) return null;
+  if (!position) return { status: "failed" };
+  const { latitude, longitude } = position.coords;
+  return { status: "found", place: await coordsToPlace(latitude, longitude) };
+}
 
-  return coordsToPlace(position.coords.latitude, position.coords.longitude);
+/**
+ * Finds the best match for a typed place or address. The phone's geocoder returns coordinates
+ * without a name, so the place keeps the typed words unless its address already contains them.
+ */
+export async function searchPlace(query: string): Promise<PlaceLookup> {
+  // Android refuses to search by name without the location permission.
+  if (Platform.OS === "android" && !(await requestPermission())) return { status: "denied" };
+
+  let match: Location.LocationGeocodedLocation | undefined;
+  try {
+    [match] = await Location.geocodeAsync(query);
+  } catch {
+    return { status: "failed" };
+  }
+  if (!match) return { status: "notFound" };
+
+  const { latitude, longitude } = match;
+  const address = await reverseGeocode(latitude, longitude);
+  const name = address?.toLowerCase().includes(query.toLowerCase()) ? address : query;
+  return { status: "found", place: { latitude, longitude, name }, address };
 }
