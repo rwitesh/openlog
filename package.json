@@ -1,6 +1,6 @@
 {
   "name": "openlog",
-  "version": "1.4.5",
+  "version": "1.4.6",
   "author": "Rwitesh Bera",
   "main": "index.ts",
   "dependencies": {
