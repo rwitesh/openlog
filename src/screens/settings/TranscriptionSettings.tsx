@@ -1,6 +1,6 @@
 import Feather from "@expo/vector-icons/Feather";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ActivityIndicator, Alert, Pressable, StyleSheet, View } from "react-native";
 import { analytics } from "@/config/analytics";
 import { SettingsGroup, SettingsRow, SettingsScreenScroll } from "@/modules/settings";
@@ -45,7 +45,8 @@ function modelSubtitle(model: TranscriptionModel, state: ModelStatus): string {
 }
 
 /**
- * Voice transcription category. Without OpenLog+, a tap on a model opens the paywall first.
+ * Voice transcription category. Without OpenLog+, a tap on a model that the phone can run opens
+ * the paywall.
  * Downloaded models stay on the phone after OpenLog+ ends, and people can still remove them.
  */
 export function TranscriptionSettingsScreen() {
@@ -86,6 +87,9 @@ export function TranscriptionSettingsScreen() {
   // Without OpenLog+, no model is in use: every model row shows the OpenLog+ diamond.
   const inUseId = hasPlus ? activeId : null;
 
+  // The row does not change during the checks, so a second tap must not start them again.
+  const checking = useRef(false);
+
   const startDownload = (model: TranscriptionModel) => {
     analytics.capture("voice_model_download_started", { model: model.id });
     void downloadTranscriptionModel(model.id);
@@ -114,19 +118,23 @@ export function TranscriptionSettingsScreen() {
       else if (model.id !== activeId) activateModel(model);
       return;
     }
-    const spaceProblem = await modelSpaceProblem(model);
-    if (spaceProblem) {
-      Alert.alert("Not enough space", spaceProblem);
-      return;
+    if (checking.current) return;
+    checking.current = true;
+    try {
+      const spaceProblem = await modelSpaceProblem(model);
+      if (spaceProblem) {
+        Alert.alert("Not enough space", spaceProblem);
+      } else if (await isBatteryLow()) {
+        Alert.alert("Battery is low", "Charge your phone before you download this model.", [
+          { text: "Cancel", style: "cancel" },
+          { text: "Download anyway", onPress: () => startDownload(model) },
+        ]);
+      } else {
+        startDownload(model);
+      }
+    } finally {
+      checking.current = false;
     }
-    if (await isBatteryLow()) {
-      Alert.alert("Battery is low", "Charge your phone before you download this model.", [
-        { text: "Cancel", style: "cancel" },
-        { text: "Download anyway", onPress: () => startDownload(model) },
-      ]);
-      return;
-    }
-    startDownload(model);
   };
 
   const modelBadge = (model: TranscriptionModel) => {

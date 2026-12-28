@@ -2,6 +2,7 @@ import Feather from "@expo/vector-icons/Feather";
 import { Pressable, type StyleProp, StyleSheet, View, type ViewStyle } from "react-native";
 import { ThemedText } from "@/shared/components";
 import type { Tag } from "@/shared/types";
+import { formatEntryCount } from "@/shared/utils/format";
 import { metrics, press, radius, space, tagColors, useTheme } from "@/theme";
 
 interface TagChipProps {
@@ -75,7 +76,7 @@ export function TagChip({ tag, onPress, onRemove, count, size = "regular" }: Tag
       accessibilityLabel={
         count === undefined
           ? `Show entries tagged ${tag.name}`
-          : `Show ${count} ${count === 1 ? "entry" : "entries"} tagged ${tag.name}`
+          : `Show ${formatEntryCount(count)} tagged ${tag.name}`
       }
     >
       {content}

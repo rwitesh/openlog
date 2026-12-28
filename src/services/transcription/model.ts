@@ -213,11 +213,15 @@ async function stopDownload(current: ModelDownload): Promise<void> {
   await Promise.all([...current.stopFiles].map((stop) => stop()));
 }
 
-/** The size of the files that are not in place yet. */
+/** The space that the rest of the model needs. A partial file already takes some of it. */
 async function missingBytes(model: TranscriptionModel): Promise<number> {
   let bytes = 0;
   for (const file of model.files) {
-    if (!(await exists(`${modelDir(model)}/${file.name}`))) bytes += file.bytes;
+    const targetPath = `${modelDir(model)}/${file.name}`;
+    if (await exists(targetPath)) continue;
+    const partPath = `${targetPath}.part`;
+    const partBytes = (await exists(partPath)) ? (await stat(partPath)).size : 0;
+    bytes += Math.max(0, file.bytes - partBytes);
   }
   return bytes;
 }

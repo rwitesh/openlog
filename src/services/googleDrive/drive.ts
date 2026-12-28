@@ -49,7 +49,7 @@ export class DriveBackupError extends Error {
   }
 }
 
-/** Only messages written for people are shown. Others can hold file paths. */
+/** Only messages written for people are stored and shown. Others can hold file paths. */
 export function driveErrorMessage(error: unknown, fallback: string): string {
   const known =
     error instanceof DriveBackupError ||

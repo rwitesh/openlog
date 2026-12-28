@@ -8,6 +8,8 @@
  *    API gives both: https://huggingface.co/api/models/<repository>?blobs=true
  *    Files that are not in Git LFS (such as tokens.txt) show no SHA-256 there: download the file
  *    at that commit and hash it yourself.
+ * 3. Set `minMemoryGB` to at least four times the total size of the files. The model is loaded
+ *    into memory whole, and the system and other apps need memory too.
  *
  * The URLs are public and the files are open models, so nothing here is secret. The commit hash
  * and the checksums stop anyone from changing a file that a user downloads.
