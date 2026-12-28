@@ -9,7 +9,7 @@ import {
   writeDraft,
 } from "@/services/drafts/store";
 import { addEntry, patchEntry } from "@/services/entries/EntryStore";
-import { getCachedPlace, useLocation } from "@/services/location";
+import { useLocation } from "@/services/location";
 import { MissingMediaError } from "@/services/media";
 import type { Attachment, Entry, Tag } from "@/types/entry";
 import { getInitialWhen } from "@/utils/dates";
@@ -60,9 +60,7 @@ export function useComposeDraft({
     () => restored?.createdAt ?? getInitialWhen(existing?.createdAt, initialDate)
   );
   const [saving, setSaving] = useState(false);
-  const location = useLocation(
-    restored ? restored.location : existing ? existing.location : getCachedPlace()
-  );
+  const location = useLocation(restored ? restored.location : existing?.location);
 
   useEffect(() => {
     if (!existing && !restored) return;
