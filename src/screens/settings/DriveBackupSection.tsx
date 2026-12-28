@@ -96,12 +96,7 @@ const ACCOUNT_PURPOSE_TEXT: Record<AccountPurpose, string> = {
 type Flow =
   | { step: "idle" }
   | { step: "account"; purpose: AccountPurpose; accounts: string[]; selected: string | null }
-  | {
-      step: "found";
-      session: DriveSession;
-      listing: DriveBackupListing;
-      emptyTimeline: boolean;
-    }
+  | { step: "found"; session: DriveSession; listing: DriveBackupListing }
   | { step: "setup"; session: DriveSession; change: boolean }
   | { step: "recovery"; code: string }
   | { step: "automatic" }
@@ -240,8 +235,7 @@ export function DriveBackupSection({
         return true;
       }
       if (existing.snapshots.length > 0) {
-        const emptyTimeline = !(await hasTimelineEntries());
-        setFlow({ step: "found", session, listing: existing, emptyTimeline });
+        setFlow({ step: "found", session, listing: existing });
       } else {
         Alert.alert("No backups yet", "This account has no OpenLog backups yet. Back up to it?", [
           { text: "Cancel", style: "cancel" },
@@ -718,7 +712,6 @@ export function DriveBackupSection({
           <BackupFound
             listing={flow.listing}
             accountEmail={flow.session.accountEmail ?? ""}
-            emptyTimeline={flow.emptyTimeline}
             onRestore={() =>
               setFlow({ step: "pick", session: flow.session, listing: flow.listing })
             }
@@ -1115,53 +1108,38 @@ function AccountPicker({
 function BackupFound({
   listing,
   accountEmail,
-  emptyTimeline,
   onRestore,
   onBackUp,
   onCancel,
 }: {
   listing: DriveBackupListing;
   accountEmail: string;
-  emptyTimeline: boolean;
   onRestore: () => void;
   onBackUp: () => void;
   onCancel: () => void;
 }) {
-  const { colors } = useTheme().theme;
-  const restore = { label: "Restore a backup", onPress: onRestore };
-  const backUp = { label: "Back up this phone", onPress: onBackUp };
-  // A phone without entries is probably new, so restore comes first.
-  const choices = emptyTimeline ? [restore, backUp] : [backUp, restore];
   return (
     <View style={styles.sheet}>
       <SheetTitle
         title="Backup found"
         body={`${accountEmail} has a backup from ${formatDate(listing.snapshots[0].createdAt)}.`}
       />
-      {choices.map(({ label, onPress }, index) => (
-        <Pressable
-          key={label}
-          onPress={onPress}
-          style={({ pressed }) => [
-            styles.choice,
-            index === 0
-              ? { backgroundColor: colors.accent, borderColor: colors.accent }
-              : { borderColor: colors.line },
-            pressed && press,
-          ]}
-          accessibilityRole="button"
-        >
-          <ThemedText
-            weight="semibold"
-            style={[typography.settingLabel, { color: index === 0 ? "#FFFFFF" : colors.text }]}
-          >
-            {label}
-          </ThemedText>
-        </Pressable>
-      ))}
-      <ThemedText style={[typography.caption, { color: colors.textSecondary }]}>
-        {`If you back up this phone, new backups replace the old ones. OpenLog keeps the last ${SNAPSHOTS_TO_KEEP}.`}
-      </ThemedText>
+      {/* Restore comes first because it asks again before it changes anything. */}
+      <SettingsRow
+        icon="rotate-ccw"
+        title="Restore a backup"
+        subtitle="Replaces the timeline on this phone. You choose the backup first."
+        subtitleLines={0}
+        onPress={onRestore}
+      />
+      <SettingsRow
+        icon="cloud"
+        title="Back up this phone"
+        subtitle={`Starts now. New backups replace the old ones. OpenLog keeps the last ${SNAPSHOTS_TO_KEEP}.`}
+        subtitleLines={0}
+        showChevron={false}
+        onPress={onBackUp}
+      />
       <SheetActions secondary={{ label: "Cancel", onPress: onCancel }} />
     </View>
   );
@@ -1301,13 +1279,6 @@ const styles = StyleSheet.create({
   },
   sheet: {
     gap: space.md,
-  },
-  choice: {
-    minHeight: metrics.btnLg,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
   },
   switchRow: {
     flexDirection: "row",

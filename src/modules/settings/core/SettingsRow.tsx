@@ -22,6 +22,8 @@ interface SettingsRowProps {
   subtitle: string;
   /** Shows the subtitle in the error color. */
   subtitleIsError?: boolean;
+  /** The most lines the subtitle can use. 0 shows all of it. */
+  subtitleLines?: number;
   badge?: ReactNode;
   onPress: () => void;
   onLongPress?: () => void;
@@ -57,6 +59,7 @@ export function SettingsRow({
   title,
   subtitle,
   subtitleIsError = false,
+  subtitleLines = 1,
   badge,
   onPress,
   showChevron = true,
@@ -112,7 +115,7 @@ export function SettingsRow({
               styles.subtitle,
               { color: subtitleIsError ? colors.destructive : colors.textSecondary },
             ]}
-            numberOfLines={1}
+            numberOfLines={subtitleLines}
           >
             {subtitle}
           </ThemedText>
