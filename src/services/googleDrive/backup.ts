@@ -17,7 +17,6 @@ import {
   type DriveFile,
   type DriveSession,
   deleteAppFile,
-  driveErrorMessage,
   driveFreeBytes,
   getDriveBackupAvailability,
   listAppFiles,
@@ -33,6 +32,7 @@ import {
   deriveBackupKeys,
   fromBase64,
   HEADER_OBJECT,
+  KnownDriveError,
   mediaObjectName,
   planMediaRemoval,
   planMediaUploads,
@@ -215,7 +215,7 @@ async function runBackup({
     // An error without a cause is a state that the person can see, such as no Wi-Fi.
     const expected = error instanceof DriveBackupError && error.cause === undefined;
     if (!expected) reportError("driveBackup:run", error, { trigger });
-    const message = driveErrorMessage(error, "Try again.");
+    const message = error instanceof KnownDriveError ? error.message : "Try again.";
     updateDriveConfig({ lastError: { at: Date.now(), message } });
     throw error;
   }

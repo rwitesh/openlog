@@ -1,6 +1,6 @@
 import type { File } from "expo-file-system";
 import { Inflate, strFromU8 } from "fflate";
-import { BACKUP_LIMITS, BACKUP_YIELD_BYTES, validateArchivePath, yieldToUi } from "../utils";
+import { BACKUP_LIMITS, BACKUP_YIELD_BYTES, validateArchivePath } from "../utils";
 import { ARCHIVE_EXTENSION } from "../utils/types";
 
 type ReadHandle = ReturnType<File["open"]>;
@@ -175,7 +175,7 @@ export async function readArchiveMember({
     written = size;
     if (sinceYield >= BACKUP_YIELD_BYTES) {
       sinceYield = 0;
-      await yieldToUi();
+      await new Promise((resolve) => setTimeout(resolve, 0));
     }
   }
   if (size !== member.size || (crc ^ 0xffffffff) >>> 0 !== member.crc) {

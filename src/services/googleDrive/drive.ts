@@ -2,10 +2,9 @@ import { requireOptionalNativeModule } from "expo";
 import { File, FileMode, Paths, UploadTask, UploadType } from "expo-file-system";
 import { Platform } from "react-native";
 
-import { yieldToUi } from "@/services/backup/utils";
 import { phoneSpaceProblem } from "@/shared/utils/device";
 import { hashFile } from "./crypto";
-import { BackupIntegrityError, DRIVE_BACKUP_SCOPE, WrongBackupSecretError } from "./format";
+import { DRIVE_BACKUP_SCOPE, KnownDriveError } from "./format";
 
 interface DriveAuthorizationModule {
   authorizeAsync(options: {
@@ -40,22 +39,13 @@ export function timelineChangedError(): DriveBackupError {
  * A message that the Data & backup screen can show as it is, on one line: under 38 characters, and
  * only what the person can do. The cause is technical and goes only to error reports.
  */
-export class DriveBackupError extends Error {
+export class DriveBackupError extends KnownDriveError {
   readonly code: "auth" | "network" | "quota" | "space" | "server" | "cancelled" | "plus" | "busy";
   constructor(code: DriveBackupError["code"], message: string, cause?: unknown) {
     super(message, { cause });
     this.name = "DriveBackupError";
     this.code = code;
   }
-}
-
-/** Only messages written for people are stored and shown. Others can hold file paths. */
-export function driveErrorMessage(error: unknown, fallback: string): string {
-  const known =
-    error instanceof DriveBackupError ||
-    error instanceof WrongBackupSecretError ||
-    error instanceof BackupIntegrityError;
-  return known ? error.message : fallback;
 }
 
 export function cancelledError(): DriveBackupError {
@@ -383,7 +373,7 @@ async function copyTail(source: File, offset: number, signal?: AbortSignal): Pro
       const chunk = input.readBytes(RESUME_COPY_BYTES);
       if (chunk.length === 0) break;
       output.writeBytes(chunk);
-      await yieldToUi();
+      await new Promise((resolve) => setTimeout(resolve, 0));
     }
     done = true;
     return tail;

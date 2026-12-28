@@ -222,9 +222,6 @@ export const BACKUP_LIMITS = {
 /** Archive reads pause for the UI after this many bytes so progress renders and Cancel can land. */
 export const BACKUP_YIELD_BYTES = 2 * 1024 * 1024;
 
-/** Lets the UI render and a cancel land between chunks of a long file. */
-export const yieldToUi = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
-
 /** A backup or restore that cannot run. The message is written for the person. */
 export class BackupLimitError extends Error {
   constructor(message: string) {

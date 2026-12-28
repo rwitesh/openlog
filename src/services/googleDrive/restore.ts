@@ -21,7 +21,6 @@ import {
   type DriveFile,
   type DriveSession,
   downloadAppFile,
-  driveErrorMessage,
   listAppFiles,
 } from "./drive";
 import {
@@ -32,6 +31,7 @@ import {
   deriveBackupKeys,
   fromUtf8,
   HEADER_OBJECT,
+  KnownDriveError,
   openBytes,
   parseBackupHeader,
   parseSnapshot,
@@ -373,7 +373,7 @@ export async function restoreFromDrive(input: {
         : {
             state: "failed",
             at: Date.now(),
-            message: driveErrorMessage(error, "Try again."),
+            message: error instanceof KnownDriveError ? error.message : "Try again.",
           }
     );
     throw stopped ? cancelledError() : error;

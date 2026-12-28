@@ -100,14 +100,17 @@ export interface BackupKeys {
   nameKey: Uint8Array;
 }
 
-export class WrongBackupSecretError extends Error {
+/** The message is written for the person. Do not show other errors: they can hold file paths. */
+export class KnownDriveError extends Error {}
+
+export class WrongBackupSecretError extends KnownDriveError {
   constructor() {
     super("The password or recovery code is not correct.");
     this.name = "WrongBackupSecretError";
   }
 }
 
-export class BackupIntegrityError extends Error {
+export class BackupIntegrityError extends KnownDriveError {
   constructor(message = "Choose another backup.", cause?: unknown) {
     super(message, { cause });
     this.name = "BackupIntegrityError";

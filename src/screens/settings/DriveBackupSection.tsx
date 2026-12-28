@@ -34,12 +34,12 @@ import {
   DriveBackupError,
   type DriveFile,
   type DriveSession,
-  driveErrorMessage,
   getDriveBackupAvailability,
   listDriveAccounts,
 } from "@/services/googleDrive/drive";
 import {
   fromBase64,
+  KnownDriveError,
   SNAPSHOTS_TO_KEEP,
   WrongBackupSecretError,
 } from "@/services/googleDrive/format";
@@ -131,10 +131,6 @@ function isCancelled(error: unknown): boolean {
   return error instanceof DriveBackupError && error.code === "cancelled";
 }
 
-function isBusy(error: unknown): error is DriveBackupError {
-  return error instanceof DriveBackupError && error.code === "busy";
-}
-
 /** The badge of a row while its backup or restore runs. */
 export function StopBadge({ label, onStop }: { label: string; onStop: () => void }) {
   const { colors } = useTheme().theme;
@@ -206,9 +202,10 @@ export function DriveBackupSection({
         await runDriveBackup({ trigger: "manual" });
       } catch (error) {
         if (isCancelled(error)) return;
-        const message = driveErrorMessage(error, "Try again.");
+        const message = error instanceof KnownDriveError ? error.message : "Try again.";
         // A run that started stores its error, and the row shows it.
-        if (isBusy(error)) Alert.alert("Can’t back up", message);
+        if (error instanceof DriveBackupError && error.code === "busy")
+          Alert.alert("Can’t back up", message);
         else if (!isWatching()) void notifyBackupError("Can’t back up", message);
       }
     };
@@ -289,7 +286,7 @@ export function DriveBackupSection({
       reportError("driveBackup:connect", error, { purpose: "setup" });
       Alert.alert(
         "Can’t connect",
-        driveErrorMessage(error, "Check your connection, then try again.")
+        error instanceof KnownDriveError ? error.message : "Check your connection, then try again."
       );
       return false;
     } finally {
@@ -337,7 +334,10 @@ export function DriveBackupSection({
     } catch (error) {
       if (isCancelled(error)) return;
       reportError("driveBackup:chooseAccount", error);
-      Alert.alert("Can’t open your Google accounts", driveErrorMessage(error, "Try again."));
+      Alert.alert(
+        "Can’t open your Google accounts",
+        error instanceof KnownDriveError ? error.message : "Try again."
+      );
       return;
     }
     await continueWithAccount(purpose, chosen);
@@ -411,7 +411,7 @@ export function DriveBackupSection({
       reportError("driveBackup:connect", error, { purpose: "restore" });
       Alert.alert(
         "Can’t connect",
-        driveErrorMessage(error, "Check your connection, then try again.")
+        error instanceof KnownDriveError ? error.message : "Check your connection, then try again."
       );
     } finally {
       setConnecting(null);
@@ -468,7 +468,10 @@ export function DriveBackupSection({
         const result = getBackupResult("driveRestore");
         // A restore that started stores its error, and the row shows it.
         if (result?.state !== "failed") {
-          Alert.alert("Can’t restore", driveErrorMessage(error, "Try again."));
+          Alert.alert(
+            "Can’t restore",
+            error instanceof KnownDriveError ? error.message : "Try again."
+          );
         } else if (!isWatching()) {
           void notifyBackupError(
             "Can’t restore",
@@ -510,7 +513,10 @@ export function DriveBackupSection({
       } catch (error) {
         if (isCancelled(error)) return;
         reportError("driveBackup:decrypt", error);
-        Alert.alert("Can’t change encryption", driveErrorMessage(error, "Try again."));
+        Alert.alert(
+          "Can’t change encryption",
+          error instanceof KnownDriveError ? error.message : "Try again."
+        );
       } finally {
         setConnecting(null);
       }
@@ -533,7 +539,10 @@ export function DriveBackupSection({
         await syncDriveBackupSchedule();
       } catch (error) {
         reportError("driveBackup:switchAccount", error);
-        Alert.alert("Can’t switch account", driveErrorMessage(error, "Try again."));
+        Alert.alert(
+          "Can’t switch account",
+          error instanceof KnownDriveError ? error.message : "Try again."
+        );
         return;
       }
       if (!(await startSetup(chosen))) {
@@ -564,10 +573,11 @@ export function DriveBackupSection({
         reportError("driveBackup:turnOff", error);
         Alert.alert(
           deleteFromDrive ? "Can’t delete the backup" : "Can’t turn off Google Drive backup",
-          driveErrorMessage(
-            error,
-            deleteFromDrive ? "Try again when you are online." : "Try again."
-          )
+          error instanceof KnownDriveError
+            ? error.message
+            : deleteFromDrive
+              ? "Try again when you are online."
+              : "Try again."
         );
       }
     };
@@ -866,7 +876,7 @@ function SetupForm({
       reportError("driveBackup:setup", error);
       Alert.alert(
         change ? "Can’t change encryption" : "Can’t turn on backup",
-        driveErrorMessage(error, "Check your connection, then try again.")
+        error instanceof KnownDriveError ? error.message : "Check your connection, then try again."
       );
     } finally {
       setBusy(false);
@@ -1159,7 +1169,10 @@ function UnlockForm({
       await onSubmit(secret);
     } catch (error) {
       if (!(error instanceof WrongBackupSecretError)) reportError("driveBackup:unlock", error);
-      Alert.alert("Can’t open the backup", driveErrorMessage(error, "Try again."));
+      Alert.alert(
+        "Can’t open the backup",
+        error instanceof KnownDriveError ? error.message : "Try again."
+      );
     } finally {
       setBusy(false);
     }

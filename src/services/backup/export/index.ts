@@ -15,7 +15,6 @@ import {
   BackupLimitError,
   releaseExportGate,
   waitForImportGate,
-  yieldToUi,
 } from "../utils";
 import {
   ARCHIVE_EXTENSION,
@@ -110,7 +109,7 @@ async function addFileToArchive({
       progress.bytesSinceYield += chunk.length;
       if (progress.bytesSinceYield >= BACKUP_YIELD_BYTES) {
         progress.bytesSinceYield = 0;
-        await yieldToUi();
+        await new Promise((resolve) => setTimeout(resolve, 0));
       }
     }
     if (size === 0) archiveFile.push(new Uint8Array(0), true);

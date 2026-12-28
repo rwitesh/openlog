@@ -10,7 +10,6 @@ import {
   randomBytes,
 } from "react-native-quick-crypto";
 
-import { yieldToUi } from "@/services/backup/utils";
 import {
   type BackupCrypto,
   BackupIntegrityError,
@@ -74,6 +73,7 @@ export const backupCrypto: BackupCrypto = {
   },
 };
 
+/** After each chunk, a zero timeout lets the UI render and a cancel land. */
 const CHUNK_BYTES = 1024 * 1024;
 
 /** Streams the file through SHA-256, or MD5 to compare it with the checksum that Drive stores. */
@@ -90,7 +90,7 @@ export async function hashFile(
       const chunk = handle.readBytes(CHUNK_BYTES);
       if (chunk.length === 0) break;
       hash.update(chunk);
-      await yieldToUi();
+      await new Promise((resolve) => setTimeout(resolve, 0));
     }
   } finally {
     handle.close();
@@ -125,7 +125,7 @@ export async function sealFile(input: {
       const chunk = reader.readBytes(CHUNK_BYTES);
       if (chunk.length === 0) break;
       writer.writeBytes(sealer.update(chunk));
-      await yieldToUi();
+      await new Promise((resolve) => setTimeout(resolve, 0));
     }
     writer.writeBytes(sealer.finish());
     done = true;
@@ -183,7 +183,7 @@ export async function openSealedFile(input: {
       if (chunk.length === 0) throw new BackupIntegrityError();
       remaining -= chunk.length;
       write(opener ? opener.update(chunk) : chunk);
-      await yieldToUi();
+      await new Promise((resolve) => setTimeout(resolve, 0));
     }
     if (opener) write(opener.finish());
     return hash.hex();
