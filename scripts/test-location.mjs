@@ -48,11 +48,14 @@ test("the current location follows the phone after it moves", async () => {
   });
 });
 
-test("a searched place keeps the typed name unless its address contains it", async () => {
+test("a searched place keeps the typed name unless its address starts with it", async () => {
   phone.matches = [{ latitude: 27.036, longitude: 88.2627 }];
 
   const town = await searchPlace("darjeeling");
   assert.equal(town.place.name, "Darjeeling, West Bengal, India");
+
+  const state = await searchPlace("West Bengal");
+  assert.equal(state.place.name, "West Bengal");
 
   const cafe = await searchPlace("Glenary's");
   assert.equal(cafe.place.name, "Glenary's");

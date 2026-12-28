@@ -6,6 +6,7 @@ import {
   ScrollView,
   StyleSheet,
   TextInput,
+  type TextInputProps,
   useWindowDimensions,
   View,
 } from "react-native";
@@ -34,8 +35,8 @@ type LookupProblem = Exclude<PlaceLookup["status"], "found">;
 const PROBLEMS: Record<LookupKind, Record<LookupProblem, string>> = {
   current: {
     denied: "OpenLog cannot read your location. Allow location in the phone settings.",
-    notFound: "Your location was not found. Try again.",
-    failed: "Your location was not found. Make sure that location is on, then try again.",
+    notFound: "Your location was not found. Make sure that location is on, then try again.",
+    failed: "Your location was not found. Try again.",
   },
   search: {
     denied: "Search needs the location permission. Allow location in the phone settings.",
@@ -43,6 +44,32 @@ const PROBLEMS: Record<LookupKind, Record<LookupProblem, string>> = {
     failed: "Search did not work. Check your connection, then try again.",
   },
 };
+
+interface PlaceFieldProps extends TextInputProps {
+  icon: ComponentProps<typeof Feather>["name"];
+  placeholder: string;
+}
+
+function PlaceField({ icon, placeholder, ...inputProps }: PlaceFieldProps) {
+  const { theme } = useTheme();
+  const { colors } = theme;
+  return (
+    <View style={[styles.field, { backgroundColor: colors.surfaceMuted }]}>
+      <Feather name={icon} size={metrics.iconSm} color={colors.textSecondary} />
+      <TextInput
+        placeholder={placeholder}
+        placeholderTextColor={colors.textSecondary}
+        maxLength={MAX_PLACE_NAME_LENGTH}
+        style={[
+          styles.input,
+          { color: colors.text, fontFamily: fontFamily("regular", theme.fontFamily) },
+        ]}
+        accessibilityLabel={placeholder}
+        {...inputProps}
+      />
+    </View>
+  );
+}
 
 interface PlaceRowProps {
   icon: ComponentProps<typeof Feather>["name"];
@@ -93,8 +120,7 @@ interface ChoosePlaceProps {
 }
 
 function ChoosePlace({ onChoose, onChooseRecent }: ChoosePlaceProps) {
-  const { theme } = useTheme();
-  const { colors } = theme;
+  const { colors } = useTheme().theme;
   const window = useWindowDimensions();
   const [query, setQuery] = useState("");
   const [recent, setRecent] = useState<EntryLocation[]>([]);
@@ -150,28 +176,20 @@ function ChoosePlace({ onChoose, onChooseRecent }: ChoosePlaceProps) {
 
   const search = async () => {
     if (!typed) return;
-    setResult(await startLookup("search", () => searchPlace(typed)));
+    const found = await startLookup("search", () => searchPlace(typed));
+    if (found) setResult(found);
   };
 
   return (
     <>
-      <View style={[styles.field, { backgroundColor: colors.surfaceMuted }]}>
-        <Feather name="search" size={metrics.iconSm} color={colors.textSecondary} />
-        <TextInput
-          value={query}
-          onChangeText={changeQuery}
-          onSubmitEditing={() => void search()}
-          placeholder="Search a place or address"
-          placeholderTextColor={colors.textSecondary}
-          maxLength={MAX_PLACE_NAME_LENGTH}
-          returnKeyType="search"
-          style={[
-            styles.input,
-            { color: colors.text, fontFamily: fontFamily("regular", theme.fontFamily) },
-          ]}
-          accessibilityLabel="Search a place or address"
-        />
-      </View>
+      <PlaceField
+        icon="search"
+        placeholder="Search a place or address"
+        value={query}
+        onChangeText={changeQuery}
+        onSubmitEditing={() => void search()}
+        returnKeyType="search"
+      />
 
       <ScrollView
         style={[styles.list, { height: window.height * LIST_SHARE }]}
@@ -242,33 +260,24 @@ interface ChosenPlaceProps {
 }
 
 function ChosenPlace({ place, onRename, onChooseAnother, onRemove, onDone }: ChosenPlaceProps) {
-  const { theme } = useTheme();
-  const { colors } = theme;
+  const { colors } = useTheme().theme;
   // Holds the raw text, so a space at the end stays while the person types the next word.
   const [name, setName] = useState(place.name ?? "");
 
   return (
     <>
-      <View style={[styles.field, { backgroundColor: colors.surfaceMuted }]}>
-        <Feather name="map-pin" size={metrics.iconSm} color={colors.textSecondary} />
-        <TextInput
-          value={name}
-          onChangeText={(text) => {
-            setName(text);
-            onRename(text.trim() || undefined);
-          }}
-          placeholder="Name this place"
-          placeholderTextColor={colors.textSecondary}
-          maxLength={MAX_PLACE_NAME_LENGTH}
-          returnKeyType="done"
-          onSubmitEditing={onDone}
-          style={[
-            styles.input,
-            { color: colors.text, fontFamily: fontFamily("regular", theme.fontFamily) },
-          ]}
-          accessibilityLabel="Place name"
-        />
-      </View>
+      <PlaceField
+        icon="map-pin"
+        placeholder="Name this place"
+        accessibilityLabel="Place name"
+        value={name}
+        onChangeText={(text) => {
+          setName(text);
+          onRename(text.trim() || undefined);
+        }}
+        onSubmitEditing={onDone}
+        returnKeyType="done"
+      />
       <ThemedText style={[typography.caption, styles.coords, { color: colors.textSecondary }]}>
         {formatLocationCoordinates(place)}
       </ThemedText>
