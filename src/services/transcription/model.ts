@@ -16,8 +16,11 @@ import {
   getExistingDownloadTasks,
   setConfig,
 } from "@kesha-antonov/react-native-background-downloader";
+import * as Battery from "expo-battery";
+import * as Device from "expo-device";
 import { Paths } from "expo-file-system";
 import { useSyncExternalStore } from "react";
+import { phoneSpaceProblem } from "@/services/backup/utils/storage";
 import { reportError } from "@/shared/utils/devLog";
 import {
   findTranscriptionModel,
@@ -212,22 +215,57 @@ async function stopDownload(current: ModelDownload): Promise<void> {
   await Promise.all([...current.stopFiles].map((stop) => stop()));
 }
 
+/** The size of the files that are not in place yet. */
+async function missingBytes(model: TranscriptionModel): Promise<number> {
+  let bytes = 0;
+  for (const file of model.files) {
+    if (!(await exists(`${modelDir(model)}/${file.name}`))) bytes += file.bytes;
+  }
+  return bytes;
+}
+
 /**
  * Frees the space of a download that did not finish. With `keepChecked`, the files that matched
  * their checksum stay for the next try, but only if the phone has space for the other files.
  */
 async function removeUnfinished(model: TranscriptionModel, keepChecked: boolean): Promise<void> {
   if (keepChecked) {
-    let missingBytes = 0;
     for (const file of model.files) {
-      const targetPath = `${modelDir(model)}/${file.name}`;
+      const partPath = `${modelDir(model)}/${file.name}.part`;
       // The downloader always starts a new task at byte 0, so a partial file has no use.
-      if (await exists(`${targetPath}.part`)) await unlink(`${targetPath}.part`);
-      if (!(await exists(targetPath))) missingBytes += file.bytes;
+      if (await exists(partPath)) await unlink(partPath);
     }
-    if (missingBytes <= Paths.availableDiskSpace) return;
+    if ((await missingBytes(model)) <= Paths.availableDiskSpace) return;
   }
   if (await exists(modelDir(model))) await unlink(modelDir(model));
+}
+
+/**
+ * Whether the phone has enough memory to run the model. A phone reports less memory than it is
+ * sold with, because the system keeps a part of it, so 80% is enough. Unknown memory passes.
+ */
+export function hasMemoryForModel(model: TranscriptionModel): boolean {
+  return Device.totalMemory === null || Device.totalMemory >= model.minMemoryGB * 0.8e9;
+}
+
+/** What to tell the person when the phone has no space for the rest of the model, or null. */
+export async function modelSpaceProblem(model: TranscriptionModel): Promise<string | null> {
+  // A stopped download can still be removing its files.
+  await cleanup;
+  return phoneSpaceProblem(await missingBytes(model));
+}
+
+/** Whether the battery is below 20% and does not charge. An unknown battery is not low. */
+export async function isBatteryLow(): Promise<boolean> {
+  try {
+    const { batteryLevel, batteryState } = await Battery.getPowerStateAsync();
+    return (
+      batteryState === Battery.BatteryState.UNPLUGGED && batteryLevel >= 0 && batteryLevel < 0.2
+    );
+  } catch (error) {
+    reportError("transcription:battery", error);
+    return false;
+  }
 }
 
 /**

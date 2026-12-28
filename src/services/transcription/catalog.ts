@@ -33,6 +33,8 @@ export interface TranscriptionModel {
   readonly engine: "nemo_transducer" | "whisper";
   /** The longest piece of audio that the model reads at once. Whisper reads at most 30 seconds. */
   readonly maxSegmentSeconds: number;
+  /** The smallest phone that can run the model, in the memory size that phones are sold with. */
+  readonly minMemoryGB: number;
   readonly repository: string;
   /** A Hugging Face commit hash, so the files never change after a release. */
   readonly revision: string;
@@ -53,6 +55,7 @@ export const TRANSCRIPTION_MODELS: readonly TranscriptionModel[] = [
     license: "NVIDIA Open Model License",
     engine: "nemo_transducer",
     maxSegmentSeconds: 60,
+    minMemoryGB: 4,
     repository: "csukuangfj2/sherpa-onnx-nemo-parakeet-unified-en-0.6b-int8-non-streaming",
     revision: "8c3a10fb13408c7a7054f6898958bf1c64a8d6c7",
     files: [
@@ -91,6 +94,7 @@ export const TRANSCRIPTION_MODELS: readonly TranscriptionModel[] = [
     license: "CC BY 4.0",
     engine: "nemo_transducer",
     maxSegmentSeconds: 60,
+    minMemoryGB: 4,
     repository: "csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8",
     revision: "47ae16ffe8296c615b38407145d645adf5f9e8c0",
     files: [
@@ -129,6 +133,7 @@ export const TRANSCRIPTION_MODELS: readonly TranscriptionModel[] = [
     license: "MIT",
     engine: "whisper",
     maxSegmentSeconds: 28,
+    minMemoryGB: 6,
     repository: "csukuangfj/sherpa-onnx-whisper-turbo",
     revision: "2ca6ff69fc878651b770880507669577ac41c2ff",
     files: [

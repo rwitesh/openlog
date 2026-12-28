@@ -18,7 +18,10 @@ import {
 } from "@/services/transcription/catalog";
 import {
   downloadTranscriptionModel,
+  hasMemoryForModel,
+  isBatteryLow,
   type ModelStatus,
+  modelSpaceProblem,
   removeTranscriptionModel,
   setActiveTranscriptionModel,
   stopTranscriptionModelDownload,
@@ -88,11 +91,24 @@ export function TranscriptionSettingsScreen() {
   // Without OpenLog+, no model is in use: every model row shows the OpenLog+ diamond.
   const inUseId = hasPlus ? activeId : null;
 
+  const startDownload = (model: TranscriptionModel) => {
+    analytics.capture("voice_model_download_started", { model: model.id });
+    void downloadTranscriptionModel(model.id);
+  };
+
   const handleModelPress = async (model: TranscriptionModel) => {
     const { status } = statuses[model.id];
     if (status === "downloading" || status === "verifying") return;
     if (status !== "ready" && downloadingId) {
       Alert.alert("One download at a time", "Wait for the other model to finish, or stop it.");
+      return;
+    }
+    // Before the paywall, so nobody pays for a model that their phone cannot run.
+    if (status !== "ready" && !hasMemoryForModel(model)) {
+      Alert.alert(
+        "Not enough memory",
+        `${model.name} needs a phone with ${model.minMemoryGB} GB of memory or more.`
+      );
       return;
     }
     if (!hasPlus && !(await openPaywall("settings"))) return;
@@ -103,8 +119,19 @@ export function TranscriptionSettingsScreen() {
       else if (model.id !== activeId) activateModel(model);
       return;
     }
-    analytics.capture("voice_model_download_started", { model: model.id });
-    await downloadTranscriptionModel(model.id);
+    const spaceProblem = await modelSpaceProblem(model);
+    if (spaceProblem) {
+      Alert.alert("Not enough space", spaceProblem);
+      return;
+    }
+    if (await isBatteryLow()) {
+      Alert.alert("Battery is low", "Charge your phone before you download this model.", [
+        { text: "Cancel", style: "cancel" },
+        { text: "Download anyway", onPress: () => startDownload(model) },
+      ]);
+      return;
+    }
+    startDownload(model);
   };
 
   const modelBadge = (model: TranscriptionModel) => {

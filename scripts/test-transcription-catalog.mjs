@@ -34,6 +34,15 @@ test("every model has the files its engine needs", () => {
   }
 });
 
+test("every model says how much phone memory it needs", () => {
+  for (const model of TRANSCRIPTION_MODELS) {
+    // A model is loaded into memory whole, and the system and other apps need memory too.
+    const fileGB = model.files.reduce((total, file) => total + file.bytes, 0) / 1e9;
+    assert.ok(Number.isInteger(model.minMemoryGB), model.id);
+    assert.ok(model.minMemoryGB >= fileGB * 4, model.id);
+  }
+});
+
 test("file URLs point at the pinned commit", () => {
   const [model] = TRANSCRIPTION_MODELS;
   assert.equal(
