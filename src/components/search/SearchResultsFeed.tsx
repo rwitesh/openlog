@@ -1,12 +1,11 @@
 import { FlatList, ScrollView, StyleSheet, View } from "react-native";
 import { TagChip } from "@/components/entry";
 import { ThemedText } from "@/components/ui/ThemedText";
-import { normalizeTagName } from "@/services/db/tags";
+import { MIN_QUERY_LENGTH } from "@/services/db/search";
+import { tagMatchesQuery } from "@/services/db/tags";
 import { space, useTheme } from "@/theme";
 import type { EntrySearchResult, TagSummary } from "@/types/entry";
 import { SearchResultRow } from "./SearchResultRow";
-
-const MIN_QUERY_LENGTH = 2;
 
 interface SearchResultsFeedProps {
   results: EntrySearchResult[];
@@ -106,12 +105,7 @@ export function SearchResultsFeed({
     );
   }
 
-  // The same key-prefix rule searchEntries applies, so these are exactly the tags behind tag hits.
-  const queryKey = normalizeTagName(trimmed)?.key;
-  const matchingTags =
-    queryKey === undefined
-      ? []
-      : tags.filter((tag) => normalizeTagName(tag.name)?.key.startsWith(queryKey));
+  const matchingTags = tags.filter((tag) => tagMatchesQuery(tag.name, trimmed));
 
   if (!results.length && !searching && !matchingTags.length) {
     return (

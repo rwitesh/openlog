@@ -7,7 +7,7 @@ import { type EntryRecord, getTagsByEntryIds, toEntry } from "./entries";
 export const SNIPPET_MARK_START = "\u0001";
 export const SNIPPET_MARK_END = "\u0002";
 
-const MIN_QUERY_LENGTH = 2;
+export const MIN_QUERY_LENGTH = 2;
 const SNIPPET_WORDS = 14;
 const DEFAULT_LIMIT = 50;
 

@@ -12,7 +12,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ThemedText } from "@/components/ui/ThemedText";
 import type { RootStackParamList } from "@/navigation/types";
 import { metrics, press, radius, space, typography, useTheme } from "@/theme";
-import { useWelcomeAuth } from "./useWelcomeAuth";
+import { useWelcomeFlow } from "./useWelcomeFlow";
 import { WelcomeShowcase } from "./WelcomeShowcase";
 
 type Props = NativeStackScreenProps<RootStackParamList, "Welcome">;
@@ -22,7 +22,7 @@ export function WelcomeScreen({ navigation }: Props) {
   const { colors } = theme;
   const insets = useSafeAreaInsets();
 
-  const flow = useWelcomeAuth(navigation);
+  const flow = useWelcomeFlow(navigation);
   const { step, name, canContinue } = flow;
 
   if (step === "showcase") {

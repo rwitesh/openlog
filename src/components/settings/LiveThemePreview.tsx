@@ -15,10 +15,7 @@ const MOCK_DAY_TS = 1715767200000;
  * stable when density toggles change content height.
  */
 export function LiveThemePreview() {
-  const { theme } = useTheme();
-  const { showTimestamp, showLocation, timelineDensity } = useEntryPreferences();
-  const { colors, typography } = theme;
-  const isCompact = timelineDensity === "compact";
+  const { colors } = useTheme().theme;
 
   return (
     <View
@@ -31,71 +28,57 @@ export function LiveThemePreview() {
       <View style={styles.feedPreview}>
         {/* Entry 1: opens the day with the date marker. */}
         <TimelineRail dayTs={MOCK_DAY_TS} showDate isFirst={false} isLast={false}>
-          <View style={[styles.headerRow, isCompact && styles.headerRowCompact]}>
-            <View style={styles.meta}>
-              {showTimestamp ? (
-                <ThemedText
-                  weight="medium"
-                  style={[styles.metaText, { color: colors.textSecondary }]}
-                >
-                  10:42 AM
-                </ThemedText>
-              ) : null}
-              {showTimestamp && showLocation ? (
-                <ThemedText style={[styles.metaDot, { color: colors.textTertiary }]}>·</ThemedText>
-              ) : null}
-              {showLocation ? (
-                <ThemedText
-                  style={[styles.locationText, { color: colors.textSecondary }]}
-                  numberOfLines={1}
-                >
-                  Kyoto, Japan
-                </ThemedText>
-              ) : null}
-            </View>
-
-            <Feather name="more-vertical" size={16} color={colors.textTertiary} />
-          </View>
-
-          <ThemedText style={[typography.entryText, { color: colors.text }]}>
-            Morning light filters through paper screens. Quiet tea before writing.
-          </ThemedText>
+          <PreviewEntry
+            time="10:42 AM"
+            place="Kyoto, Japan"
+            text="Morning light filters through paper screens. Quiet tea before writing."
+          />
         </TimelineRail>
 
         {/* Entry 2: same day, connected by the sub-marker dot. */}
         <TimelineRail dayTs={MOCK_DAY_TS} showDate={false} isFirst={false} isLast>
-          <View style={[styles.headerRow, isCompact && styles.headerRowCompact]}>
-            <View style={styles.meta}>
-              {showTimestamp ? (
-                <ThemedText
-                  weight="medium"
-                  style={[styles.metaText, { color: colors.textSecondary }]}
-                >
-                  03:15 PM
-                </ThemedText>
-              ) : null}
-              {showTimestamp && showLocation ? (
-                <ThemedText style={[styles.metaDot, { color: colors.textTertiary }]}>·</ThemedText>
-              ) : null}
-              {showLocation ? (
-                <ThemedText
-                  style={[styles.locationText, { color: colors.textSecondary }]}
-                  numberOfLines={1}
-                >
-                  Kamo River
-                </ThemedText>
-              ) : null}
-            </View>
-
-            <Feather name="more-vertical" size={16} color={colors.textTertiary} />
-          </View>
-
-          <ThemedText style={[typography.entryText, { color: colors.text }]}>
-            Walking along the riverbank as blossoms drift across the water.
-          </ThemedText>
+          <PreviewEntry
+            time="03:15 PM"
+            place="Kamo River"
+            text="Walking along the riverbank as blossoms drift across the water."
+          />
         </TimelineRail>
       </View>
     </View>
+  );
+}
+
+function PreviewEntry({ time, place, text }: { time: string; place: string; text: string }) {
+  const { colors, typography } = useTheme().theme;
+  const { showTimestamp, showLocation, timelineDensity } = useEntryPreferences();
+  const isCompact = timelineDensity === "compact";
+  return (
+    <>
+      <View style={[styles.headerRow, isCompact && styles.headerRowCompact]}>
+        <View style={styles.meta}>
+          {showTimestamp ? (
+            <ThemedText weight="medium" style={[styles.metaText, { color: colors.textSecondary }]}>
+              {time}
+            </ThemedText>
+          ) : null}
+          {showTimestamp && showLocation ? (
+            <ThemedText style={[styles.metaDot, { color: colors.textTertiary }]}>·</ThemedText>
+          ) : null}
+          {showLocation ? (
+            <ThemedText
+              style={[styles.locationText, { color: colors.textSecondary }]}
+              numberOfLines={1}
+            >
+              {place}
+            </ThemedText>
+          ) : null}
+        </View>
+
+        <Feather name="more-vertical" size={16} color={colors.textTertiary} />
+      </View>
+
+      <ThemedText style={[typography.entryText, { color: colors.text }]}>{text}</ThemedText>
+    </>
   );
 }
 

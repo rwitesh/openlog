@@ -12,7 +12,7 @@ type Navigation = NativeStackNavigationProp<RootStackParamList, "Welcome">;
 
 type Step = "showcase" | "name";
 
-export function useWelcomeAuth(navigation: Navigation) {
+export function useWelcomeFlow(navigation: Navigation) {
   const { setName } = useProfile();
   const [step, setStep] = useState<Step>("showcase");
   const [name, setNameInput] = useState("");

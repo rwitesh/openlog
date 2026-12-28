@@ -6,7 +6,7 @@ import {
   isBareFilename,
 } from "../backup/utils/index.ts";
 import type { BackupManifest, BackupTimelineData } from "../backup/utils/types.ts";
-import { mediaNameKey } from "../db/validation.ts";
+import { mediaNameKey } from "../db/mediaNames.ts";
 
 /**
  * The storage format of a Drive backup. Every file lives in the hidden app folder:
@@ -103,6 +103,11 @@ export interface BackupKeys {
 /** The message is written for the person. Do not show other errors: they can hold file paths. */
 export class KnownDriveError extends Error {}
 
+/** The text to show for an error: its own when it is written for the person, or the fallback. */
+export function driveErrorMessage(error: unknown, fallback = "Try again."): string {
+  return error instanceof KnownDriveError ? error.message : fallback;
+}
+
 export class WrongBackupSecretError extends KnownDriveError {
   constructor() {
     super("The password or recovery code is not correct.");
@@ -145,12 +150,16 @@ export function toBase64(bytes: Uint8Array): string {
   return out;
 }
 
+function invalidHeaderError(): BackupIntegrityError {
+  return new BackupIntegrityError(
+    "OpenLog can’t open this backup.",
+    "The backup header is not valid."
+  );
+}
+
 export function fromBase64(text: string): Uint8Array {
   if (!/^[A-Za-z0-9+/]*={0,2}$/.test(text) || text.length % 4 !== 0) {
-    throw new BackupIntegrityError(
-      "OpenLog can’t open this backup.",
-      "The backup header is not valid."
-    );
+    throw invalidHeaderError();
   }
   const clean = text.replace(/=+$/, "");
   const out = new Uint8Array(Math.floor((clean.length * 3) / 4));
@@ -410,31 +419,19 @@ export function parseBackupHeader(text: string): DriveBackupHeader {
   try {
     data = JSON.parse(text);
   } catch {
-    throw new BackupIntegrityError(
-      "OpenLog can’t open this backup.",
-      "The backup header is not valid."
-    );
+    throw invalidHeaderError();
   }
   if (!isRecord(data) || data.format !== HEADER_FORMAT) {
-    throw new BackupIntegrityError(
-      "OpenLog can’t open this backup.",
-      "The backup header is not valid."
-    );
+    throw invalidHeaderError();
   }
   if (typeof data.version !== "number" || data.version > FORMAT_VERSION) {
     throw new BackupIntegrityError("Update OpenLog to open this backup.");
   }
   if (typeof data.backupId !== "string" || !/^[0-9a-f]{32}$/.test(data.backupId)) {
-    throw new BackupIntegrityError(
-      "OpenLog can’t open this backup.",
-      "The backup header is not valid."
-    );
+    throw invalidHeaderError();
   }
   if (typeof data.createdAt !== "number" || !Number.isFinite(data.createdAt)) {
-    throw new BackupIntegrityError(
-      "OpenLog can’t open this backup.",
-      "The backup header is not valid."
-    );
+    throw invalidHeaderError();
   }
   if (data.encryption === null) return data as unknown as DriveBackupHeader;
 
@@ -456,11 +453,7 @@ export function parseBackupHeader(text: string): DriveBackupHeader {
     kdf.parallelism === 1 &&
     isBase64Of(encryption.passwordKey, sealedKeyBytes) &&
     isBase64Of(encryption.recoveryKey, sealedKeyBytes);
-  if (!valid)
-    throw new BackupIntegrityError(
-      "OpenLog can’t open this backup.",
-      "The backup header is not valid."
-    );
+  if (!valid) throw invalidHeaderError();
   return data as unknown as DriveBackupHeader;
 }
 
@@ -703,19 +696,14 @@ function snapshotTime(object: RemoteObject): number {
   return Number.isNaN(created) ? (parseSnapshotCreatedAt(object.name) ?? 0) : created;
 }
 
-export interface RetentionPlan {
-  keep: RemoteObject[];
-  remove: RemoteObject[];
-}
-
 /**
  * Keeps the newest snapshots. Files with a snapshot prefix but a bad name are removed. The order
  * uses Drive's time, because a wrong phone clock could put a new snapshot behind the old ones.
  */
-export function planSnapshotRetention(
-  remote: readonly RemoteObject[],
+export function planSnapshotRetention<T extends RemoteObject>(
+  remote: readonly T[],
   keepCount: number = SNAPSHOTS_TO_KEEP
-): RetentionPlan {
+): { keep: T[]; remove: T[] } {
   const snapshots = remote.filter((object) => object.name.startsWith(SNAPSHOT_PREFIX));
   const valid = snapshots
     .filter((object) => parseSnapshotCreatedAt(object.name) !== null)

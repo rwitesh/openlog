@@ -111,7 +111,7 @@ export function EntryDetailsModal({ entry, visible, onClose, onEdit, onDeleted }
         {entry.location ? (
           <>
             <View style={[styles.divider, { backgroundColor: colors.separator }]} />
-            <LocationDetail location={entry.location} labeled />
+            <LocationDetail location={entry.location} />
           </>
         ) : null}
       </View>

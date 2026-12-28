@@ -25,6 +25,12 @@ export function normalizeTagName(value: string): { name: string; key: string } |
   return { name, key: name.toLocaleLowerCase("en-US") };
 }
 
+/** True when the tag key starts with the query. Keep it equal to the tag rule in searchEntries. */
+export function tagMatchesQuery(tagName: string, query: string): boolean {
+  const queryKey = normalizeTagName(query)?.key;
+  return queryKey !== undefined && (normalizeTagName(tagName)?.key.startsWith(queryKey) ?? false);
+}
+
 function toTag(row: TagRecord): Tag {
   return { id: row.id, name: row.name, colorId: row.color_id };
 }

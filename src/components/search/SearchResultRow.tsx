@@ -2,7 +2,7 @@ import { memo } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { entryContentTypeLabel, TagChipList } from "@/components/entry";
 import { ThemedText } from "@/components/ui/ThemedText";
-import { normalizeTagName } from "@/services/db/tags";
+import { tagMatchesQuery } from "@/services/db/tags";
 import { locationPlaceTitle } from "@/services/location/location";
 import { press, space, typography, useEntryPreferences, useTheme } from "@/theme";
 import type { EntrySearchResult } from "@/types/entry";
@@ -26,12 +26,8 @@ function SearchResultRowBase({ result, query, onOpen, onOpenTag }: SearchResultR
   const { showLocation: locationPref } = useEntryPreferences();
   const { colors } = theme;
   const { entry, snippet, locationSnippet } = result;
-  // Mirrors the prefix match searchEntries runs against tag keys.
-  const tagQuery = normalizeTagName(query)?.key;
-  const matchesQuery = (name: string) =>
-    tagQuery !== undefined && (normalizeTagName(name)?.key ?? "").startsWith(tagQuery);
   const tags = [...entry.tags].sort(
-    (a, b) => Number(matchesQuery(b.name)) - Number(matchesQuery(a.name))
+    (a, b) => Number(tagMatchesQuery(b.name, query)) - Number(tagMatchesQuery(a.name, query))
   );
 
   const hasText = Boolean(entry.text?.trim());

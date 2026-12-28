@@ -5,7 +5,7 @@ import {
   backupGateGeneration,
   waitForBackupGates,
   waitForImportGate,
-} from "@/services/backup/utils";
+} from "@/services/backup/gates";
 import { reportError } from "@/utils/devLog";
 
 /** The app's single durable media directory; the database stores bare filenames relative to it. */

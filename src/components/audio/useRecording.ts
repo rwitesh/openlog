@@ -179,7 +179,6 @@ export function useRecording({ trackAnalytics = true }: { trackAnalytics?: boole
     durationMs,
     liveLevels,
     recordedUri,
-    recordedDurationMs,
     start,
     stop,
     currentUri,

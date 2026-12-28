@@ -110,7 +110,7 @@ globalThis.__mediaTestDb = {
 const { initializeDatabaseSchema } = await import("../src/services/db/schema.ts");
 await initializeDatabaseSchema(globalThis.__mediaTestDb);
 
-const gates = await import("../src/services/backup/utils/index.ts");
+const gates = await import("../src/services/backup/gates.ts");
 const storage = await import("../src/services/media/storage.ts");
 const entries = await import("../src/services/db/entries.ts");
 const store = await import("../src/services/entries/EntryStore.ts");
@@ -156,7 +156,7 @@ test.beforeEach(() => {
 
 test("an import keeps waiting until every overlapping export releases the gate", async () => {
   gates.acquireExportGate();
-  const importWait = gates.waitForExportGate();
+  const importWait = gates.holdImportGate();
   gates.acquireExportGate();
 
   gates.releaseExportGate();
@@ -165,7 +165,7 @@ test("an import keeps waiting until every overlapping export releases the gate",
 
   gates.releaseExportGate();
   assert.equal(await isSettled(importWait), true);
-  gates.acquireImportGate();
+  assert.throws(() => gates.acquireExportGate(), /import is in progress/);
   gates.releaseImportGate();
 });
 

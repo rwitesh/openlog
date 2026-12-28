@@ -1,11 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { useDebouncedCallback } from "@/hooks/useDebouncedCallback";
-import { searchEntries } from "@/services/db/search";
+import { MIN_QUERY_LENGTH, searchEntries } from "@/services/db/search";
 import type { EntrySearchResult } from "@/types/entry";
 import { reportError } from "@/utils/devLog";
 
 const DEBOUNCE_MS = 180;
-const MIN_QUERY_LENGTH = 2;
 
 /**
  * Debounced full-text search over entries. Stale responses are ignored so
@@ -46,11 +45,6 @@ export function useEntrySearch() {
         if (requestId.current === id) setSearching(false);
       });
   }, DEBOUNCE_MS);
-
-  useEffect(() => {
-    requestId.current += 1;
-    setSearching(false);
-  }, []);
 
   const setQuery = useCallback(
     (nextQuery: string) => {

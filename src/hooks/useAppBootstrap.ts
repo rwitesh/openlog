@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { useColorScheme } from "react-native";
 import { getBiometricLockEnabled } from "@/services/auth";
 import { getAllUserPreferences } from "@/services/db/settings";
-import { FONT_LOAD_TIMEOUT_MS, fontManager } from "@/services/fonts";
+import { DEFAULT_FONT, FONT_LOAD_TIMEOUT_MS, fontManager } from "@/services/fonts";
 import { DEFAULT_PREFERENCES, resolveTheme, type UserPreferences } from "@/theme";
 import { logDevWarning, reportError } from "@/utils/devLog";
 
@@ -48,7 +48,7 @@ export function useAppBootstrap(): AppBootstrapState {
           setPreferences(data.preferences);
 
           const selectedFont = data.preferences.appearance.fontFamily;
-          if (selectedFont && selectedFont !== "Source Sans 3") {
+          if (selectedFont !== DEFAULT_FONT) {
             // Bounded load attempt on startup so app boots quickly even if offline or slow
             try {
               await Promise.race([

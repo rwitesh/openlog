@@ -1,42 +1,21 @@
 import { StyleSheet, View } from "react-native";
 import { ThemedText } from "@/components/ui/ThemedText";
-import {
-  formatLocationCoordinates,
-  LOCATION_UNAVAILABLE,
-  locationPlaceTitle,
-} from "@/services/location/location";
+import { formatLocationCoordinates, locationPlaceTitle } from "@/services/location/location";
 import { FONT_SIZE, space, useTheme } from "@/theme";
 import type { EntryLocation } from "@/types/entry";
 
-interface LocationDetailProps {
-  location?: EntryLocation | null;
-  /** Shows the "Location" field label above the value. */
-  labeled?: boolean;
-}
-
-export function LocationDetail({ location, labeled = false }: LocationDetailProps) {
+export function LocationDetail({ location }: { location: EntryLocation }) {
   const { colors } = useTheme().theme;
 
   return (
-    <View style={labeled ? styles.row : undefined}>
-      {labeled ? (
-        <ThemedText style={[styles.label, { color: colors.textSecondary }]}>Location</ThemedText>
-      ) : null}
-
-      {!location ? (
-        <ThemedText style={[styles.title, { color: colors.text }]}>
-          {LOCATION_UNAVAILABLE}
-        </ThemedText>
-      ) : (
-        <>
-          <ThemedText style={[styles.title, { color: colors.text }]}>
-            {locationPlaceTitle(location)}
-          </ThemedText>
-          <ThemedText style={[styles.coords, { color: colors.textSecondary }]}>
-            {formatLocationCoordinates(location)}
-          </ThemedText>
-        </>
-      )}
+    <View style={styles.row}>
+      <ThemedText style={[styles.label, { color: colors.textSecondary }]}>Location</ThemedText>
+      <ThemedText style={[styles.title, { color: colors.text }]}>
+        {locationPlaceTitle(location)}
+      </ThemedText>
+      <ThemedText style={[styles.coords, { color: colors.textSecondary }]}>
+        {formatLocationCoordinates(location)}
+      </ThemedText>
     </View>
   );
 }

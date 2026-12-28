@@ -9,15 +9,20 @@ Use only these sources. If you need a different source, ask the owner first.
 | Work | Source | Method |
 |---|---|---|
 | Writing: `plain-english` and `simple-english` | [b1rdmania/claude-plain-english-skill](https://github.com/b1rdmania/claude-plain-english-skill) | Skills CLI |
+| Code: `clean-code` | [rwitesh/clean-code-skill](https://github.com/rwitesh/clean-code-skill) | Skills CLI |
 | Expo: screens, navigation, animation, native modules, SDK upgrades | [expo/skills](https://github.com/expo/skills) | Skills CLI |
 | EAS: builds, store releases, updates, workflows | [expo/skills](https://github.com/expo/skills) | Skills CLI |
 | PostHog: analytics data and product events | [PostHog/ai-plugin](https://github.com/PostHog/ai-plugin) | Plugin |
 
 Do not install from `PostHog/posthog-for-claude`. PostHog deprecated that repository.
 
-## Install the writing skills
+## Install the code and writing skills
 
-[AGENTS.md](../AGENTS.md) requires these two skills. If one is not in `.agents/skills/`, install both:
+[AGENTS.md](../AGENTS.md) requires these three skills. If one is not in `.agents/skills/`, install it:
+
+```bash
+npx -y skills add rwitesh/clean-code-skill --skill clean-code -a claude-code -a codex -y
+```
 
 ```bash
 npx -y skills add b1rdmania/claude-plain-english-skill --full-depth --skill plain-english simple-english -a claude-code -a codex -y

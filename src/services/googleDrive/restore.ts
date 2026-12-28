@@ -1,14 +1,9 @@
 import { Directory, File, Paths } from "expo-file-system";
 
 import { analytics } from "@/config/analytics";
+import { holdImportGate, releaseImportGate } from "@/services/backup/gates";
 import { commitStagedRestore } from "@/services/backup/import";
-import {
-  acquireImportGate,
-  BACKUP_LIMITS,
-  releaseImportGate,
-  restoreBytes,
-  waitForExportGate,
-} from "@/services/backup/utils";
+import { BACKUP_LIMITS, restoreBytes } from "@/services/backup/utils";
 import { getBackupStatus, setBackupResult } from "@/services/backup/utils/status";
 import { mediaDirectory } from "@/services/media/storage";
 import { hasPlusAccess } from "@/services/purchases/purchases";
@@ -29,9 +24,9 @@ import {
   type DriveBackupHeader,
   type DriveSnapshot,
   deriveBackupKeys,
+  driveErrorMessage,
   fromUtf8,
   HEADER_OBJECT,
-  KnownDriveError,
   openBytes,
   parseBackupHeader,
   parseSnapshot,
@@ -158,9 +153,9 @@ export async function findDriveBackup(session: DriveSession): Promise<DriveBacku
   const files = await listAppFiles(session);
   const header = await readBackupHeader({ session, files });
   if (!header) return null;
-  const snapshots = planSnapshotRetention(files, Number.MAX_SAFE_INTEGER).keep.map((object) => ({
-    file: files.find((file) => file.id === object.id) as DriveFile,
-    createdAt: parseSnapshotCreatedAt(object.name) ?? 0,
+  const snapshots = planSnapshotRetention(files, Number.MAX_SAFE_INTEGER).keep.map((file) => ({
+    file,
+    createdAt: parseSnapshotCreatedAt(file.name) ?? 0,
   }));
   return { header, snapshots, files };
 }
@@ -288,15 +283,7 @@ export async function restoreFromDrive(input: {
 
     if (controller.signal.aborted) throw cancelledError();
     setDriveActivity({ kind: "restore", phase: "restoring", done: 0, total: 0 });
-    for (;;) {
-      await waitForExportGate();
-      try {
-        acquireImportGate();
-        break;
-      } catch {
-        // An export took the gate between the wait and the acquire. Wait for it again.
-      }
-    }
+    await holdImportGate();
     try {
       await commitStagedRestore({
         stagedMedia,
@@ -373,7 +360,7 @@ export async function restoreFromDrive(input: {
         : {
             state: "failed",
             at: Date.now(),
-            message: error instanceof KnownDriveError ? error.message : "Try again.",
+            message: driveErrorMessage(error),
           }
     );
     throw stopped ? cancelledError() : error;

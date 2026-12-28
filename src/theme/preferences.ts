@@ -118,7 +118,7 @@ export function parseUserPreferences(
   const rawFont = get(FONT_KEY);
   let resolvedFont = DEFAULT_PREFERENCES.appearance.fontFamily;
   if (rawFont === "sans") {
-    resolvedFont = "Source Sans 3";
+    resolvedFont = DEFAULT_FONT_FAMILY;
   } else if (rawFont === "serif") {
     resolvedFont = "Source Serif 4";
   } else if (rawFont && hasFont(rawFont)) {
@@ -181,18 +181,5 @@ export function parseUserPreferences(
     entry,
     writing,
     accessibility,
-  };
-}
-
-export function getAppearanceResetDbEntries(): Record<string, string> {
-  return {
-    [ACCENT_KEY]: DEFAULT_PREFERENCES.appearance.accent,
-    [THEME_KEY]: DEFAULT_PREFERENCES.appearance.mode,
-    [FONT_KEY]: DEFAULT_PREFERENCES.appearance.fontFamily,
-    [TEXT_SIZE_KEY]: DEFAULT_PREFERENCES.appearance.textSize,
-    [TIMELINE_STYLE_KEY]: DEFAULT_PREFERENCES.entry.timelineStyle,
-    [TIMELINE_DENSITY_KEY]: DEFAULT_PREFERENCES.entry.timelineDensity,
-    [SHOW_TIMESTAMP_KEY]: String(DEFAULT_PREFERENCES.entry.showTimestamp),
-    [SHOW_LOCATION_KEY]: String(DEFAULT_PREFERENCES.entry.showLocation),
   };
 }

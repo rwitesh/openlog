@@ -101,7 +101,7 @@ export function TimelineRail({
               >
                 <ThemedText
                   weight="semibold"
-                  style={[styles.dateNumClean, { color: colors.textSecondary }]}
+                  style={[styles.dateNum, { color: colors.textSecondary }]}
                 >
                   {dayOfMonth(dayTs)}
                 </ThemedText>
@@ -166,10 +166,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   dateNum: {
-    fontSize: typography.caption.fontSize,
-    lineHeight: typography.caption.lineHeight,
-  },
-  dateNumClean: {
     fontSize: typography.caption.fontSize,
     lineHeight: typography.caption.lineHeight,
   },
