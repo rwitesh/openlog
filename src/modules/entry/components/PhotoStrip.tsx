@@ -81,6 +81,7 @@ export function ScrollTrackRow({
         initialNumToRender={5}
         windowSize={5}
         horizontal
+        scrollEnabled={scrolls}
         keyboardShouldPersistTaps="handled"
         showsHorizontalScrollIndicator={false}
         style={{ marginHorizontal: -edgeInset }}
