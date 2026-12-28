@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useDebouncedCallback } from "@/hooks/useDebouncedCallback";
 import { searchEntries } from "@/services/db/search";
 import type { EntrySearchResult } from "@/types/entry";
+import { reportError } from "@/utils/devLog";
 
 const DEBOUNCE_MS = 180;
 const MIN_QUERY_LENGTH = 2;
@@ -36,7 +37,8 @@ export function useEntrySearch() {
         setResults(nextResults);
         setResultsQuery(nextQuery);
       })
-      .catch(() => {
+      .catch((error) => {
+        reportError("search:run", error);
         if (requestId.current !== id) return;
         setResults([]);
       })
@@ -53,6 +55,9 @@ export function useEntrySearch() {
   const setQuery = useCallback(
     (nextQuery: string) => {
       setQueryState(nextQuery);
+      // An older response must not end this search, which starts only after the debounce.
+      requestId.current += 1;
+      setSearching(nextQuery.trim().length >= MIN_QUERY_LENGTH);
       runSearch(nextQuery);
     },
     [runSearch]

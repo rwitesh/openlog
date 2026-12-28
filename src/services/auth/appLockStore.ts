@@ -29,7 +29,8 @@ export async function getBiometricLockEnabled(): Promise<boolean> {
     const value = await SecureStore.getItemAsync(BIOMETRIC_LOCK_KEY);
     cachedEnabled = value === "true";
     return cachedEnabled;
-  } catch {
+  } catch (error) {
+    reportError("appLock:read", error);
     return false;
   }
 }

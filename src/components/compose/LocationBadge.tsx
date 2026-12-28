@@ -59,8 +59,10 @@ export function LocationBadge({
     state === "ready" && location
       ? locationAccessibilityLabel(location)
       : state === "loading"
-        ? "…"
-        : undefined;
+        ? "Getting location"
+        : state === "failed"
+          ? "Couldn’t get location. Try again."
+          : "Add location";
 
   const handlePress = () => {
     if (state === "ready") {
