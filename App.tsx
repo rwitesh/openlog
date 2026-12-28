@@ -32,6 +32,7 @@ import {
 import { Tag } from "@/screens/tag";
 import { Timeline } from "@/screens/timeline";
 import { Welcome } from "@/screens/welcome";
+import { watchPermissions } from "@/services/analytics/permissions";
 import { configurePurchases } from "@/services/purchases/purchases";
 import { Layout, ThemedText } from "@/shared/components";
 import { useAppBootstrap } from "@/shared/hooks/useAppBootstrap";
@@ -241,6 +242,8 @@ export default function App() {
     onboardingCompleted,
     databaseUnavailable,
   } = useAppBootstrap();
+  useEffect(watchPermissions, []);
+
   // Welcome shows only when onboarding was never finished or skipped.
   const showWelcome = !userName && !onboardingCompleted;
 
