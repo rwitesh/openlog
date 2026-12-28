@@ -54,10 +54,6 @@ export function formatLocationCoordinates(location: EntryLocation): string {
   return `${location.latitude.toFixed(4)}, ${location.longitude.toFixed(4)}`;
 }
 
-export function locationAccessibilityLabel(location: EntryLocation): string {
-  return `${locationPlaceTitle(location)}, ${formatLocationCoordinates(location)}`;
-}
-
 async function reverseGeocode(latitude: number, longitude: number): Promise<string | undefined> {
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
     try {
@@ -117,14 +113,14 @@ export type PlaceLookup =
 export async function findCurrentPlace(): Promise<PlaceLookup> {
   if (!(await requestPermission())) return { status: "denied" };
   const position = await readPosition();
-  if (!position) return { status: "failed" };
+  if (!position) return { status: "notFound" };
   const { latitude, longitude } = position.coords;
   return { status: "found", place: await coordsToPlace(latitude, longitude) };
 }
 
 /**
  * Finds the best match for a typed place or address. The phone's geocoder returns coordinates
- * without a name, so the place keeps the typed words unless its address already contains them.
+ * without a name, so the place keeps the typed words unless its address already starts with them.
  */
 export async function searchPlace(query: string): Promise<PlaceLookup> {
   // Android refuses to search by name without the location permission.
@@ -140,6 +136,6 @@ export async function searchPlace(query: string): Promise<PlaceLookup> {
 
   const { latitude, longitude } = match;
   const address = await reverseGeocode(latitude, longitude);
-  const name = address?.toLowerCase().includes(query.toLowerCase()) ? address : query;
+  const name = address?.toLowerCase().startsWith(query.toLowerCase()) ? address : query;
   return { status: "found", place: { latitude, longitude, name }, address };
 }

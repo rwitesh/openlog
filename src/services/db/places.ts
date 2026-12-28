@@ -7,12 +7,12 @@ const RECENT_PLACES_LIMIT = 20;
 export async function readRecentPlaces(
   db: Pick<SQLiteDatabase, "getAllAsync">
 ): Promise<EntryLocation[]> {
-  const rows = await db.getAllAsync<Required<EntryLocation> & { last_used: number }>(
-    `SELECT location AS name, latitude, longitude, MAX(created_at) AS last_used
+  const rows = await db.getAllAsync<Required<EntryLocation> & { newest_entry_at: number }>(
+    `SELECT location AS name, latitude, longitude, MAX(created_at) AS newest_entry_at
        FROM entries
       WHERE latitude IS NOT NULL AND longitude IS NOT NULL AND TRIM(location) <> ''
       GROUP BY location
-      ORDER BY last_used DESC
+      ORDER BY newest_entry_at DESC
       LIMIT ?`,
     RECENT_PLACES_LIMIT
   );
