@@ -71,7 +71,7 @@ export function TranscriptionSettingsScreen() {
           await removeTranscriptionModel(model.id);
         } catch (error) {
           reportError("transcription:removeModel", error);
-          Alert.alert("Couldn’t remove", "Try again.");
+          Alert.alert("Couldn’t remove the model", "Try again.");
         }
       },
     });
@@ -103,10 +103,14 @@ export function TranscriptionSettingsScreen() {
       if (spaceProblem) {
         Alert.alert("Not enough space", spaceProblem);
       } else if (await isBatteryLow()) {
-        Alert.alert("Battery is low", "Charge your phone before you download this model.", [
-          { text: "Cancel", style: "cancel" },
-          { text: "Download anyway", onPress: () => startDownload(model) },
-        ]);
+        Alert.alert(
+          "Battery is low",
+          "This is a large download. Charge your phone first, or download it now.",
+          [
+            { text: "Cancel", style: "cancel" },
+            { text: "Download anyway", onPress: () => startDownload(model) },
+          ]
+        );
       } else {
         startDownload(model);
       }
@@ -127,14 +131,17 @@ export function TranscriptionSettingsScreen() {
       return;
     }
     if (downloadingId) {
-      Alert.alert("One download at a time", "Wait for the other model to finish, or stop it.");
+      Alert.alert(
+        "One download at a time",
+        "Another model is downloading. Wait for it to finish, or stop it first."
+      );
       return;
     }
     // Before the paywall, so people know about the limit before they pay.
     if (!hasPhoneMemory(model.recommendedMemoryGB)) {
       Alert.alert(
-        "This phone has little memory",
-        `${model.name} works best with ${model.recommendedMemoryGB} GB of memory or more. OpenLog can close during transcription.`,
+        "This model may not work well",
+        `${model.name} works best on phones with ${model.recommendedMemoryGB} GB of memory or more. On this phone, it may be slow or not work properly.`,
         [
           { text: "Cancel", style: "cancel" },
           { text: "Download anyway", onPress: () => void prepareDownload(model) },

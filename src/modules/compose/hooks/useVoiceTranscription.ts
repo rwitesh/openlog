@@ -64,7 +64,7 @@ export function useVoiceTranscription({
       analytics.capture("voice_note_transcribed", { has_speech: text.length > 0 });
       if (!isCurrent()) return;
       if (text) onText(text);
-      else Alert.alert("No speech found", "This voice note has no words to write down.");
+      else Alert.alert("No speech found", "OpenLog found no words in this voice note.");
     } catch (error) {
       // The file of a removed voice note can be gone before its turn to be transcribed.
       if (!isCurrent()) return;
