@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { getInitialWhen, startOfDay } from "../src/shared/utils/dates.ts";
+import { getInitialWhen, startOfDay } from "../src/utils/dates.ts";
 
 test("getInitialWhen", async (t) => {
   const fixedNow = new Date(2026, 8, 6, 13, 45, 12, 500).getTime();

@@ -1,4 +1,4 @@
-import type { Attachment, EntryLocation, Tag } from "@/shared/types";
+import type { Attachment, EntryLocation, Tag } from "@/types/entry";
 
 /** Unsaved compose content. Media fields hold live file URIs. */
 export interface DraftSnapshot {

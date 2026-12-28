@@ -16,7 +16,7 @@ const STUBS = {
       globalThis.persisted.push({ uri, ext });
       return "stored." + ext;
     }`,
-  "@/shared/utils/devLog": "export function logDevWarning() {} export function reportError() {}",
+  "@/utils/devLog": "export function logDevWarning() {} export function reportError() {}",
   "react-native": "export const Alert = { alert() {} };",
   "expo-sharing": `
     export async function isAvailableAsync() { return true; }
@@ -41,7 +41,7 @@ registerHooks({
   },
 });
 
-const { fromDraft } = await import("../src/modules/compose/utils/DraftTransform.ts");
+const { fromDraft } = await import("../src/components/compose/DraftTransform.ts");
 const { shareImage } = await import("../src/services/media/share.ts");
 
 async function persistedImageExtensions(images) {

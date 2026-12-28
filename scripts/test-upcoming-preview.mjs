@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { entrySummary, upcomingWithin } from "../src/modules/timeline/utils/upcoming.ts";
-import { formatSoonWhen } from "../src/shared/utils/dates.ts";
+import { entrySummary, upcomingWithin } from "../src/components/timeline/upcoming.ts";
+import { formatSoonWhen } from "../src/utils/dates.ts";
 
 const now = new Date(2026, 11, 18, 21, 0).getTime();
 const inDays = (days) => ({ id: `d${days}`, createdAt: now + days * 24 * 60 * 60 * 1000 });

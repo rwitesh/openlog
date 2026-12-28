@@ -9,8 +9,8 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { ThemedText } from "@/components/ui/ThemedText";
 import type { RootStackParamList } from "@/navigation/types";
-import { ThemedText } from "@/shared/components/ThemedText";
 import { metrics, press, radius, space, typography, useTheme } from "@/theme";
 import { useWelcomeAuth } from "./useWelcomeAuth";
 import { WelcomeShowcase } from "./WelcomeShowcase";

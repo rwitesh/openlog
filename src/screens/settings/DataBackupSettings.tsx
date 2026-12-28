@@ -4,10 +4,9 @@ import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
 import { useCallback, useEffect, useState } from "react";
 import { Alert, AppState, Pressable, StyleSheet, View } from "react-native";
-
+import { SettingsGroup, SettingsRow, SettingsScreenScroll } from "@/components/settings";
+import { ThemedText } from "@/components/ui/ThemedText";
 import { analytics } from "@/config/analytics";
-import { measureTimelineStorage, type TimelineStorage, useEntries } from "@/modules/entry";
-import { SettingsGroup, SettingsRow, SettingsScreenScroll } from "@/modules/settings";
 import {
   type ArchiveCounts,
   BackupLimitError,
@@ -31,6 +30,11 @@ import {
   useBackupStatus,
 } from "@/services/backup";
 import { startBackupService } from "@/services/backup/service";
+import {
+  measureTimelineStorage,
+  type TimelineStorage,
+  useEntries,
+} from "@/services/entries/EntryStore";
 import { SNAPSHOTS_TO_KEEP } from "@/services/googleDrive/format";
 import { getDriveConfig, useDriveActivity } from "@/services/googleDrive/state";
 import {
@@ -40,11 +44,10 @@ import {
   notifyBackupImportComplete,
   openNotificationSettings,
 } from "@/services/notifications";
-import { ThemedText } from "@/shared/components/ThemedText";
-import { confirmDestructive } from "@/shared/utils/confirm";
-import { logDevWarning, reportError } from "@/shared/utils/devLog";
-import { formatBytes, formatEntryCount } from "@/shared/utils/format";
 import { metrics, press, radius, space, tagColors, typography, useTheme } from "@/theme";
+import { confirmDestructive } from "@/utils/confirm";
+import { logDevWarning, reportError } from "@/utils/devLog";
+import { formatBytes, formatEntryCount } from "@/utils/format";
 import {
   DriveBackupSection,
   formatDate,

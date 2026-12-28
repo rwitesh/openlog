@@ -2,8 +2,10 @@ import Feather from "@expo/vector-icons/Feather";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useRef, useState } from "react";
 import { ActivityIndicator, Alert, Pressable, StyleSheet, View } from "react-native";
+import { SettingsGroup, SettingsRow, SettingsScreenScroll } from "@/components/settings";
+import { Sheet, SheetActions, SheetTitle, ThemedText } from "@/components/ui";
+import { PlusTag } from "@/components/ui/PlusTag";
 import { analytics } from "@/config/analytics";
-import { SettingsGroup, SettingsRow, SettingsScreenScroll } from "@/modules/settings";
 import { openPaywall } from "@/services/purchases/plusActions";
 import { usePlusStatus } from "@/services/purchases/purchases";
 import {
@@ -20,12 +22,10 @@ import {
   stopTranscriptionModelDownload,
   useTranscriptionModels,
 } from "@/services/transcription/model";
-import { Sheet, SheetActions, SheetTitle, ThemedText } from "@/shared/components";
-import { PlusTag } from "@/shared/components/PlusTag";
-import { confirmDestructive } from "@/shared/utils/confirm";
-import { hasPhoneMemory, isBatteryLow } from "@/shared/utils/device";
-import { reportError } from "@/shared/utils/devLog";
 import { metrics, press, space, typography, useTheme } from "@/theme";
+import { confirmDestructive } from "@/utils/confirm";
+import { hasPhoneMemory, isBatteryLow } from "@/utils/device";
+import { reportError } from "@/utils/devLog";
 
 const ON_DEVICE_NOTE = "Runs on your phone. Voice notes are never uploaded.";
 

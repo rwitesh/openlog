@@ -1,6 +1,6 @@
 import * as Font from "expo-font";
 
-import { logDevWarning } from "@/shared/utils/devLog";
+import { logDevWarning } from "@/utils/devLog";
 import { fontCache, getFontFile } from "./cache";
 import { DEFAULT_FONT, hasFont } from "./catalog";
 import { resolveFontSource } from "./resolver";

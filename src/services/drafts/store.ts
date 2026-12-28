@@ -2,8 +2,8 @@ import { Directory, File, Paths } from "expo-file-system";
 
 import { fileExtension } from "@/services/media/attachments";
 import { createMediaFilename, deleteTemporaryMedia } from "@/services/media/storage";
-import type { Attachment } from "@/shared/types";
-import { reportError } from "@/shared/utils/devLog";
+import type { Attachment } from "@/types/entry";
+import { reportError } from "@/utils/devLog";
 import {
   type DraftSnapshot,
   isDraftFileRef,

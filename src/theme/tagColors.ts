@@ -1,4 +1,4 @@
-import type { TagColorId } from "@/shared/types";
+import type { TagColorId } from "@/types/entry";
 
 const colors: Record<
   TagColorId,

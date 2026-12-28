@@ -1,7 +1,7 @@
 import { StyleSheet, View } from "react-native";
-import { LiveThemePreview, SettingsEditorScreen } from "@/modules/settings";
-import { SegmentedRow } from "@/shared/components";
-import { ThemedText } from "@/shared/components/ThemedText";
+import { LiveThemePreview, SettingsEditorScreen } from "@/components/settings";
+import { SegmentedRow } from "@/components/ui";
+import { ThemedText } from "@/components/ui/ThemedText";
 import {
   type EditorTextSize,
   type MotionLevel,

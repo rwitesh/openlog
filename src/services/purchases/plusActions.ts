@@ -1,5 +1,5 @@
 import { Alert, Platform, ToastAndroid } from "react-native";
-import { reportError } from "@/shared/utils/devLog";
+import { reportError } from "@/utils/devLog";
 import { unlockPlus } from "./purchases";
 
 const NO_PURCHASE_FOUND = "No OpenLog+ purchase was found for this Google account.";

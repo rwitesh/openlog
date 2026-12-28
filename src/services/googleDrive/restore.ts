@@ -12,7 +12,7 @@ import {
 import { getBackupStatus, setBackupResult } from "@/services/backup/utils/status";
 import { mediaDirectory } from "@/services/media/storage";
 import { hasPlusAccess } from "@/services/purchases/purchases";
-import { logDevWarning, reportError } from "@/shared/utils/devLog";
+import { logDevWarning, reportError } from "@/utils/devLog";
 import { backupCrypto, hashFile, openSealedFile } from "./crypto";
 import {
   assertPhoneSpace,

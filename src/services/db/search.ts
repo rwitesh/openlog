@@ -1,5 +1,5 @@
-import type { EntrySearchResult } from "@/shared/types";
-import { reportError } from "@/shared/utils/devLog";
+import type { EntrySearchResult } from "@/types/entry";
+import { reportError } from "@/utils/devLog";
 import { runDb } from "./database";
 import { type EntryRecord, getTagsByEntryIds, toEntry } from "./entries";
 

@@ -32,9 +32,8 @@ const fakes = {
     export const Platform = { OS: "ios" };
     export const Linking = {};`,
   "@/config/analytics": "export const analytics = { capture() {} };",
-  "@/shared/utils/devLog": "export function logDevWarning() {}",
-  "@/shared/utils/format":
-    "export const formatBytes = String; export const formatEntryCount = String;",
+  "@/utils/devLog": "export function logDevWarning() {}",
+  "@/utils/format": "export const formatBytes = String; export const formatEntryCount = String;",
 };
 const hooks = `
 const fakes = ${JSON.stringify(fakes)};

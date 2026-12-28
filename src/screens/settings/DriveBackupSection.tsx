@@ -11,7 +11,9 @@ import {
   View,
 } from "react-native";
 
-import { SettingsGroup, SettingsRow, ToggleRow } from "@/modules/settings";
+import { SettingsGroup, SettingsRow, ToggleRow } from "@/components/settings";
+import { Sheet, SheetActions, SheetTitle, ThemedText } from "@/components/ui";
+import { PlusTag } from "@/components/ui/PlusTag";
 import { hasLocalContentForImport, hasTimelineEntries } from "@/services/backup/import";
 import {
   type BackupResult,
@@ -60,11 +62,6 @@ import {
 import { notifyBackupError, notifyBackupImportComplete } from "@/services/notifications";
 import { openPaywall } from "@/services/purchases/plusActions";
 import { usePlusStatus } from "@/services/purchases/purchases";
-import { Sheet, SheetActions, SheetTitle, ThemedText } from "@/shared/components";
-import { PlusTag } from "@/shared/components/PlusTag";
-import { confirmDestructive } from "@/shared/utils/confirm";
-import { reportError } from "@/shared/utils/devLog";
-import { formatBytes, formatEntryCount } from "@/shared/utils/format";
 import {
   FONT_SIZE,
   fontFamily,
@@ -75,6 +72,9 @@ import {
   typography,
   useTheme,
 } from "@/theme";
+import { confirmDestructive } from "@/utils/confirm";
+import { reportError } from "@/utils/devLog";
+import { formatBytes, formatEntryCount } from "@/utils/format";
 
 const MIN_PASSWORD_LENGTH = 8;
 

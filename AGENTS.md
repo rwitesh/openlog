@@ -46,13 +46,19 @@ Write code that the owner can read once and change later without help. Read the 
 
 | Code | Place |
 | --- | --- |
-| Knows nothing about a feature (phone, format, date, confirm) | `src/shared/utils`, in the file for that topic |
+| Is a full page | `src/screens` |
+| Is a piece of UI for a feature | `src/components/<feature>`, with its hooks and helpers |
+| Is basic UI for any feature (sheet, toolbar, text) | `src/components/ui`, or `src/components/pickers` for dates and times |
+| Saves, loads, syncs, or applies a business rule | `src/services` |
+| Is a React hook that belongs to no feature or service | `src/hooks` |
+| Is a type that many folders use | `src/types` |
+| Knows nothing about a feature (phone, format, date, confirm) | `src/utils`, in the file for that topic |
 | Colors, spacing, typography | `src/theme` |
-| Belongs to one feature | That feature's folder |
-| UI for one screen | Next to that screen, until a second screen uses it |
 
+- Keep small UI for one screen next to that screen, until a second screen uses it.
+- Services do not import from `components` or `screens`.
 - Ask what the code is about, not who calls it first. A battery check is about the phone, not about voice models. Search these places before you write a helper.
-- Keep code that changes together in one file of 100–300 lines. Do not add a file for one small function, or an `index.ts` that only exports other files.
+- Keep code that changes together in one file of 100–300 lines. Do not add a file for one small function, or an `index.ts` that only exports other files. The `index.ts` in each `src/components` folder is the exception.
 
 **Names and comments**
 

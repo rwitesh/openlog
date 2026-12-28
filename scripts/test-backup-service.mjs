@@ -15,7 +15,7 @@ const fakes = {
     export const AppRegistry = {
       registerHeadlessTask: (_key, getTask) => { globalThis.__android.task = getTask(); },
     };`,
-  "@/shared/utils/devLog": "export function reportError() {}",
+  "@/utils/devLog": "export function reportError() {}",
 };
 const hooks = `
 const fakes = ${JSON.stringify(fakes)};

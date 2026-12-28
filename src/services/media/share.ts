@@ -1,7 +1,7 @@
 import * as Sharing from "expo-sharing";
 import { Alert } from "react-native";
 
-import { reportError } from "@/shared/utils/devLog";
+import { reportError } from "@/utils/devLog";
 
 function mimeTypeForUri(uri: string): string {
   const lower = uri.split("?")[0].toLowerCase();

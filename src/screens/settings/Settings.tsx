@@ -1,14 +1,14 @@
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { StyleSheet, View } from "react-native";
-import { useProfile } from "@/modules/profile";
-import { SettingsGroup, SettingsRow, SettingsScreenScroll } from "@/modules/settings";
+import { SettingsGroup, SettingsRow, SettingsScreenScroll } from "@/components/settings";
 import type { RootStackParamList } from "@/navigation/types";
 import { useBiometricLock } from "@/services/auth";
+import { useProfile } from "@/services/profile/ProfileContext";
 import { openPaywall } from "@/services/purchases/plusActions";
 import { managePlus, type PlusStatus, usePlusStatus } from "@/services/purchases/purchases";
-import { APP_VERSION } from "@/shared/utils/appInfo";
-import { reportError } from "@/shared/utils/devLog";
 import { ACCENT_OPTIONS, type ThemeMode, usePreferences, useTheme } from "@/theme";
+import { APP_VERSION } from "@/utils/appInfo";
+import { reportError } from "@/utils/devLog";
 
 type Props = NativeStackScreenProps<RootStackParamList, "Settings">;
 
@@ -28,7 +28,7 @@ const PLUS_SUBTITLES: Record<PlusStatus, string> = {
  * Settings hub — deliberately short. One row per category; each pushes its
  * own screen (registered in App.tsx) so categories can grow without
  * lengthening this list. Category screens compose the section editors
- * from `modules/settings`; generic building blocks live in `core/`.
+ * from the building blocks in `components/settings`.
  */
 export function SettingsScreen({ navigation }: Props) {
   const { theme, isDark } = useTheme();

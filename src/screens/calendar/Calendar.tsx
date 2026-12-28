@@ -2,13 +2,13 @@ import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useMemo, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useEntryDaysInMonth, useTimelineEntries } from "@/modules/entry";
-import { AddEntryFab, FAB_CLEARANCE, TimelineFeed, useNow } from "@/modules/timeline";
+import { MonthCalendar } from "@/components/pickers";
+import { AddEntryFab, FAB_CLEARANCE, TimelineFeed, useNow } from "@/components/timeline";
+import { ScreenHeader, SegmentedRow, ThemedText } from "@/components/ui";
 import type { CalendarTab, RootStackParamList } from "@/navigation/types";
-import { ScreenHeader, SegmentedRow, ThemedText } from "@/shared/components";
-import { MonthCalendar } from "@/shared/pickers";
-import { formatHeaderDate, isSameDay, startOfDay, startOfMonth } from "@/shared/utils/dates";
+import { useEntryDaysInMonth, useTimelineEntries } from "@/services/entries/EntryStore";
 import { press, radius, space, typography, useTheme } from "@/theme";
+import { formatHeaderDate, isSameDay, startOfDay, startOfMonth } from "@/utils/dates";
 
 type Props = NativeStackScreenProps<RootStackParamList, "Calendar">;
 

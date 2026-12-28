@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { removedMedia } from "../src/modules/entry/store/mediaDiff.ts";
+import { removedMedia } from "../src/services/entries/mediaDiff.ts";
 
 const entry = {
   id: "entry-1",

@@ -9,26 +9,26 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { SettingsGroup, SettingsRow, SettingsScreenScroll } from "@/modules/settings";
+import { SettingsGroup, SettingsRow, SettingsScreenScroll } from "@/components/settings";
+import { Sheet, SheetActions, SheetTitle } from "@/components/ui/Sheet";
+import { ThemedText } from "@/components/ui/ThemedText";
 import {
   redeemAccessCode,
   removeAccessCode,
   usePlusStatus,
   usesAccessCode,
 } from "@/services/purchases/purchases";
-import { Sheet, SheetActions, SheetTitle } from "@/shared/components/Sheet";
-import { ThemedText } from "@/shared/components/ThemedText";
+import { FONT_SIZE, fontFamily, metrics, radius, space, typography, useTheme } from "@/theme";
+import { APP_VERSION } from "@/utils/appInfo";
+import { confirmDestructive } from "@/utils/confirm";
+import { reportError } from "@/utils/devLog";
 import {
   APP_NAME,
   CHANGELOG_URL,
   PRIVACY_POLICY_URL,
   TERMS_URL,
   WEBSITE_URL,
-} from "@/shared/constants";
-import { APP_VERSION } from "@/shared/utils/appInfo";
-import { confirmDestructive } from "@/shared/utils/confirm";
-import { reportError } from "@/shared/utils/devLog";
-import { FONT_SIZE, fontFamily, metrics, radius, space, typography, useTheme } from "@/theme";
+} from "@/utils/product";
 
 /** About — app branding, version, website link, and legal documents. */
 export function AboutSettingsScreen() {

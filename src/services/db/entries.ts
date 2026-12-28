@@ -1,8 +1,8 @@
 import type * as SQLite from "expo-sqlite";
 import { randomUUID } from "react-native-quick-crypto";
 import { mediaFileUri } from "@/services/media/storage";
-import type { Entry, EntryLocation, NewEntryInput, Tag, UpdateEntryInput } from "@/shared/types";
-import { addMonths, startOfDay, startOfMonth } from "@/shared/utils/dates";
+import type { Entry, EntryLocation, NewEntryInput, Tag, UpdateEntryInput } from "@/types/entry";
+import { addMonths, startOfDay, startOfMonth } from "@/utils/dates";
 import { runDb } from "./database";
 import { buildPagedEntryQuery, type EntryCursor, type PagedEntriesOptions } from "./pagination";
 import { MAX_TAGS_PER_ENTRY } from "./tags";

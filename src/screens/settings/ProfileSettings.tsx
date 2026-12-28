@@ -1,8 +1,7 @@
 import { StyleSheet, TextInput, View } from "react-native";
-
-import { useProfile } from "@/modules/profile";
-import { SettingsGroup, SettingsScreenScroll } from "@/modules/settings";
-import { ThemedText } from "@/shared/components/ThemedText";
+import { SettingsGroup, SettingsScreenScroll } from "@/components/settings";
+import { ThemedText } from "@/components/ui/ThemedText";
+import { useProfile } from "@/services/profile/ProfileContext";
 import { space, typography, useTheme } from "@/theme";
 
 // Local profile: the name is stored on this device only.

@@ -1,6 +1,6 @@
 import { Directory, File, Paths } from "expo-file-system";
 
-import { logDevWarning } from "@/shared/utils/devLog";
+import { logDevWarning } from "@/utils/devLog";
 import { fontNameToSlug } from "./resolver";
 import type { FontName } from "./types";
 

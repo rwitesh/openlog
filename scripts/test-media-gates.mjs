@@ -59,7 +59,7 @@ const fakes = {
   "./database": ${JSON.stringify(fakeDatabase)},
   "@/services/db/database": ${JSON.stringify(fakeDatabase)},
   "@/services/drafts/store": "export async function discardDraft() {} export async function discardAllDrafts() {}",
-  "@/shared/utils/devLog":
+  "@/utils/devLog":
     "export function reportError(scope, error) { (globalThis.__reportedErrors ??= []).push(error); } export function logDevWarning() {}",
   "@/services/media": \`export * from "\${root}services/media/storage.ts"; export * from "\${root}services/media/attachments.ts";\`,
   "expo-document-picker": "export {};",
@@ -113,8 +113,8 @@ await initializeDatabaseSchema(globalThis.__mediaTestDb);
 const gates = await import("../src/services/backup/utils/index.ts");
 const storage = await import("../src/services/media/storage.ts");
 const entries = await import("../src/services/db/entries.ts");
-const store = await import("../src/modules/entry/store/EntryStore.ts");
-const drafts = await import("../src/modules/compose/utils/DraftTransform.ts");
+const store = await import("../src/services/entries/EntryStore.ts");
+const drafts = await import("../src/components/compose/DraftTransform.ts");
 const fs = globalThis.__fakeFs;
 const mediaUri = (name) => `file:///documents/media/${name}`;
 

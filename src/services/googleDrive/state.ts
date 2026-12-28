@@ -2,7 +2,7 @@ import { Directory, File, Paths } from "expo-file-system";
 import * as SecureStore from "expo-secure-store";
 import { useSyncExternalStore } from "react";
 
-import { reportError } from "@/shared/utils/devLog";
+import { reportError } from "@/utils/devLog";
 
 /**
  * Drive backup state that belongs to this device only. It lives in the documents folder, which

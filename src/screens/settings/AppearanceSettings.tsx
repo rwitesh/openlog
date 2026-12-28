@@ -1,11 +1,11 @@
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { StyleSheet, View } from "react-native";
-import { SettingsGroup, SettingsRow, SettingsScreenScroll } from "@/modules/settings";
+import { SettingsGroup, SettingsRow, SettingsScreenScroll } from "@/components/settings";
+import { ThemedText } from "@/components/ui/ThemedText";
 import type { RootStackParamList } from "@/navigation/types";
-import { ThemedText } from "@/shared/components/ThemedText";
-import { APP_NAME } from "@/shared/constants";
-import { confirmDestructive } from "@/shared/utils/confirm";
 import { ACCENT_OPTIONS, DEFAULT_FONT_FAMILY, usePreferences, useTheme } from "@/theme";
+import { confirmDestructive } from "@/utils/confirm";
+import { APP_NAME } from "@/utils/product";
 
 type Props = NativeStackScreenProps<RootStackParamList, "SettingsAppearance">;
 

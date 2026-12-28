@@ -3,7 +3,7 @@ import { getForegroundPermissionsAsync } from "expo-location";
 import { AppState } from "react-native";
 import { analytics } from "@/config/analytics";
 import { areNotificationsOff } from "@/services/notifications";
-import { logDevWarning } from "@/shared/utils/devLog";
+import { logDevWarning } from "@/utils/devLog";
 
 async function registerPermissions(): Promise<void> {
   try {

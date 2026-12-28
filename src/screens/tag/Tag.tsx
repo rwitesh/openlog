@@ -3,15 +3,16 @@ import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useEffect, useState } from "react";
 import { Alert, Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { subscribeMutations, TagEditor, useTimelineEntries } from "@/modules/entry";
-import { AddEntryFab, FAB_CLEARANCE, TimelineFeed } from "@/modules/timeline";
+import { TagEditor } from "@/components/entry";
+import { AddEntryFab, FAB_CLEARANCE, TimelineFeed } from "@/components/timeline";
+import { ScreenHeader, Sheet, ThemedText } from "@/components/ui";
 import type { RootStackParamList } from "@/navigation/types";
 import { getTag } from "@/services/db/tags";
-import { ScreenHeader, Sheet, ThemedText } from "@/shared/components";
-import type { Tag } from "@/shared/types";
-import { startOfDay } from "@/shared/utils/dates";
-import { reportError } from "@/shared/utils/devLog";
+import { subscribeMutations, useTimelineEntries } from "@/services/entries/EntryStore";
 import { metrics, press, space, tagColors, useTheme } from "@/theme";
+import type { Tag } from "@/types/entry";
+import { startOfDay } from "@/utils/dates";
+import { reportError } from "@/utils/devLog";
 
 type Props = NativeStackScreenProps<RootStackParamList, "Tag">;
 

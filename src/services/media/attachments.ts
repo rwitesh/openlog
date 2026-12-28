@@ -2,8 +2,8 @@ import * as DocumentPicker from "expo-document-picker";
 import { Alert } from "react-native";
 import { open } from "react-native-file-viewer-turbo";
 
-import type { Attachment } from "@/shared/types";
-import { logDevWarning } from "@/shared/utils/devLog";
+import type { Attachment } from "@/types/entry";
+import { logDevWarning } from "@/utils/devLog";
 import { persistMedia } from "./storage";
 
 /** Derives a safe extension from a filename or mime type; `bin` as the last resort. */

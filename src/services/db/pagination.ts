@@ -1,4 +1,4 @@
-import { addDays, startOfDay } from "../../shared/utils/dates.ts";
+import { addDays, startOfDay } from "../../utils/dates.ts";
 
 export interface EntryCursor {
   createdAt: number;

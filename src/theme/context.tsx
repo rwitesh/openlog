@@ -3,7 +3,7 @@ import { createContext, type ReactNode, useCallback, useContext, useMemo, useSta
 import { type ColorSchemeName, useColorScheme } from "react-native";
 
 import { setSettingsBatch } from "@/services/db/settings";
-import { reportError } from "@/shared/utils/devLog";
+import { reportError } from "@/utils/devLog";
 import {
   ACCESSIBILITY_KEYS,
   type AccessibilityPreferences,

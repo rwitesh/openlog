@@ -53,8 +53,8 @@ const fakes = {
   "@/config/analytics": `export const analytics = {
     capture: (...event) => globalThis.__store.events.push(event),
   };`,
-  "@/shared/utils/appInfo": 'export const APPLICATION_ID = "share.openlog.mobile";',
-  "@/shared/utils/devLog":
+  "@/utils/appInfo": 'export const APPLICATION_ID = "share.openlog.mobile";',
+  "@/utils/devLog":
     "export const reportError = (...error) => globalThis.__store.errors.push(error);",
 };
 const hooks = `

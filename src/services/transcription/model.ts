@@ -18,8 +18,8 @@ import {
 } from "@kesha-antonov/react-native-background-downloader";
 import { Paths } from "expo-file-system";
 import { useSyncExternalStore } from "react";
-import { phoneSpaceProblem } from "@/shared/utils/device";
-import { reportError } from "@/shared/utils/devLog";
+import { phoneSpaceProblem } from "@/utils/device";
+import { reportError } from "@/utils/devLog";
 import {
   findTranscriptionModel,
   type ModelFile,

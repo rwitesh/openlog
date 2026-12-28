@@ -1,7 +1,7 @@
 import { File, Paths } from "expo-file-system";
 import { useSyncExternalStore } from "react";
 
-import { logDevWarning, reportError } from "@/shared/utils/devLog";
+import { logDevWarning, reportError } from "@/utils/devLog";
 
 export interface BackupStatus {
   isExporting: boolean;
