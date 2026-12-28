@@ -12,17 +12,94 @@ Do not present OpenLog as only a journal, task manager, social network, producti
 - Do not add streaks, badges, vanity metrics, guilt prompts, decoration, or engagement mechanics.
 - Analytics record coarse product events only. Never record entry text, attachment names, locations, media, or profile values.
 
-## Engineering rules
+## How to write code
 
-- Read the code and follow its existing contract before you edit. Fix the cause, not only the symptom.
-- Keep code that changes together in one place. One clear 100–300 line module is better than many small forwarding files.
-- Create a file only for a reusable concept, a platform boundary, or a rule that you test on its own. No barrels, wrappers, one-function helpers, or test-only layers.
-- Keep single-use UI next to its screen. Extract a component only when two different screens use it.
-- Use object parameters, not long positional argument lists. Keep types strict. Never use `any`.
-- Name things for what they are. Infrastructure names describe the mechanism, not "journal".
-- Write a comment only for an invariant, a trade-off, or a constraint that the code does not show. Keep it to one line when you can.
+Write code that the owner can read once and change later without help.
+
+### Before you write
+
+- Read the code that you change, its callers, and its tests. Follow the pattern that is there.
+- Search `src/shared`, `src/theme`, and the feature for a helper before you write one.
+- Fix the cause, not only the symptom.
+
+### Functions
+
+- Write simple code directly where you use it. A function must earn its name: it holds a rule, hides real steps, or replaces a block that is repeated.
+- Do not wrap one clear line, even when it is repeated. The reader must open the wrapper to learn what it does.
+
+  ```ts
+  // Do not
+  export const yieldToUi = () => new Promise((resolve) => setTimeout(resolve, 0));
+  const getStatus = () => status;
+
+  // Do: a rule with a number that nobody must copy
+  export function hasPhoneMemory(gigabytes: number): boolean {
+    return Device.totalMemory === null || Device.totalMemory >= gigabytes * 0.8e9;
+  }
+  ```
+
+- When many callers repeat the same type checks, change the types, not the callers. Example: the Google Drive errors extend `KnownDriveError`, so one `instanceof` is enough.
+- Use an object parameter when a function takes three or more values, or two of the same type.
+- Return early. Do not nest conditions when a guard is clear.
+
+### Where code goes
+
+| Code | Place |
+| --- | --- |
+| Knows nothing about a feature (phone, format, date, confirm) | `src/shared/utils`, in the file for that topic |
+| Color, spacing, type | `src/theme` |
+| Belongs to one feature | That feature's folder |
+| UI for one screen | Next to that screen |
+
+- Ask what the code is about, not who calls it first. A battery check is about the phone, so it goes in `shared/utils/device.ts`, not in the voice model code.
+- Move code to a shared place when a second feature needs it, or when it is clearly not about its feature. Do not make options for callers that do not exist.
+- Keep code that changes together in one file. One clear 100–300 line file is better than many small ones.
+- Extract a component only when two different screens use it.
+- Create a file only for a reusable concept, a platform boundary, or a rule that you test on its own. Do not create one for a single small function. Do not add an `index.ts` that only exports other files.
+
+### Names and types
+
+- Name a thing for what it is or does: `phoneSpaceProblem`, `isBatteryLow`. Do not use `handleData`, `utils2`, or `helper`.
+- Give one thing one name in the whole app. Infrastructure names describe the mechanism, not "journal".
+- Keep types strict. Never use `any`. Do not use a cast to hide a type error.
+
+### Comments
+
+- Write a comment only for a reason, a limit, or a trade-off that the code does not show. Use one line when you can.
+
+  ```ts
+  // Do not: Check if the battery is low
+  // Do: Before the paywall, so people know about the limit before they pay.
+  ```
+
+- When you change code, correct the comments near it.
+
+### Messages for people
+
+- Say what happened and what the person can do. Do not name a technical cause or alarm the person.
+- Warn when the action can still work. Block only when it cannot work.
+
+  | Do not | Do |
+  | --- | --- |
+  | OpenLog can close during transcription. | On this phone, it may be slow or not work properly. |
+  | Error: ENOSPC | Free up 595 MB on this phone, then try again. |
+
+### Data safety
+
 - Keep the app local-first. When a change touches SQLite and files, commit the database first, then do destructive cleanup. Recovery after an interruption must be deterministic.
 - In archive, import, and media code, validate untrusted input before you change data, limit resource use, and leave existing data recoverable if a step fails.
+
+## How to review code
+
+Review your own diff before you commit. Ask these questions in this order:
+
+1. **Is it correct?** Think about a second tap, a stopped or half-finished task, a missing value, and a failed call.
+2. **Can it be less?** Remove each function, option, comment, or file that the change works without.
+3. **Is it in the right place?** Search for a copy of the same logic, and for old names and comments that are now wrong.
+4. **Did behavior change?** A refactor must keep the same text, order, and errors.
+5. **Is it proven?** Run the code. Compare estimates, such as memory use, with a measurement.
+
+Report only a problem that you can explain with a real case. Give the file, the line, and the smallest fix. "No findings" is a good answer.
 
 ## Skills
 
