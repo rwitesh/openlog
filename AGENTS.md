@@ -24,6 +24,10 @@ Do not present OpenLog as only a journal, task manager, social network, producti
 - Keep the app local-first. When a change touches SQLite and files, commit the database first, then do destructive cleanup. Recovery after an interruption must be deterministic.
 - In archive, import, and media code, validate untrusted input before you change data, limit resource use, and leave existing data recoverable if a step fails.
 
+## Skills
+
+Only the project's own skills are in Git. Before Expo, EAS, or PostHog work, look for a matching skill in `.agents/skills/`. If it is not there, read `.agents/skills/find-project-skills/SKILL.md`. That file gives the approved sources and the commands to list, install, and update skills. Do not commit an installed skill.
+
 ## Writing
 
 Two writing skills are in `.agents/skills/` (linked into `.claude/skills/`). Read the `SKILL.md` before you write, and follow it.
