@@ -55,6 +55,7 @@ Before you commit, run the checks in [AGENTS.md](AGENTS.md#verification).
 | `EXPO_PUBLIC_APP_ENV` | `development` | `production` |
 | `EXPO_PUBLIC_REVENUECAT_ANDROID_KEY` | Test Store key (`test_`) | Google Play key (`goog_`) |
 | `EXPO_PUBLIC_POSTHOG_PROJECT_TOKEN` | Project token, or empty to send nothing | Project token |
+| `HOG_PERSONAL_API_KEY` | Not used | PostHog key that uploads source maps, only on EAS |
 
 - Your `.env` holds the development values. The EAS profiles set their own.
 - The app contains every `EXPO_PUBLIC_` value, so never put a secret there.

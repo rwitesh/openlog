@@ -23,7 +23,13 @@ function withDebuggableRelease(config) {
 }
 
 module.exports = ({ config }) => {
-  if (IS_PRODUCTION) return config;
+  // Uploads the source maps to PostHog. The build fails without HOG_PERSONAL_API_KEY, so OpenLog Dev
+  // does not use it.
+  if (IS_PRODUCTION) {
+    // The MainActivity change is only for PostHog push notifications.
+    const sourceMaps = ["posthog-react-native/expo", { patchMainActivityNewIntent: false }];
+    return { ...config, plugins: [...config.plugins, sourceMaps] };
+  }
   return withDebuggableRelease({
     ...config,
     name: `${config.name} Dev`,

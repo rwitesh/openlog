@@ -12,6 +12,8 @@ A tag never goes to users. Only the promotion in Play Console does that.
 
 Play Console → Test and release → Testing → Internal testing → Testers. Add the Google account of your phone, then open the opt-in link on the phone once. Skip this if it is already done.
 
+PostHog → Settings → Personal API keys. Create a key with the "Source map upload" preset. Then add it at expo.dev → openlog → Environment variables, with the name `HOG_PERSONAL_API_KEY`, the environment `production`, and the visibility Secret. The production build uploads its source maps with this key, so that PostHog errors show the real file and line. Without the key, the build fails.
+
 ## Release steps
 
 1. **Start the release.**
