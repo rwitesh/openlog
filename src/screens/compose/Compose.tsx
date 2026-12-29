@@ -29,7 +29,7 @@ import type { RootStackParamList } from "@/navigation/types";
 import type { DraftSnapshot } from "@/services/drafts/snapshot";
 import { loadDraft, NEW_ENTRY_DRAFT } from "@/services/drafts/store";
 import { useEntry } from "@/services/entries/EntryStore";
-import { usePlusStatus } from "@/services/purchases/purchases";
+import { usePlusStatus, usePlusVisible } from "@/services/purchases/purchases";
 import { metrics, press, space, typography, useTheme } from "@/theme";
 import type { Entry } from "@/types/entry";
 import { withTimeOfDay } from "@/utils/dates";
@@ -143,6 +143,7 @@ function ComposeContent({ navigation, route, existing, restored }: ComposeConten
   const keepFocus = useKeepFocus(inputRef);
 
   const plusActive = usePlusStatus() === "active";
+  const plusVisible = usePlusVisible();
   const media = useMediaAttachments({ existing, restored, plusActive });
   const draft = useComposeDraft({
     existing,
@@ -421,7 +422,7 @@ function ComposeContent({ navigation, route, existing, restored }: ComposeConten
                 onRemoveImage={media.removeImage}
                 audioUris={media.audios}
                 onRemoveAudio={removeAudio}
-                onTranscribeAudio={voice.transcribe}
+                onTranscribeAudio={plusVisible ? voice.transcribe : undefined}
                 transcribeLocked={!plusActive}
                 transcribing={voice.transcribing}
                 attachments={media.attachments}
@@ -436,6 +437,7 @@ function ComposeContent({ navigation, route, existing, restored }: ComposeConten
               recordingDurationMs={media.recordingDurationMs}
               recordingLevels={media.recordingLevels}
               dictation={dictation}
+              showDictate={plusVisible}
               onPickImage={async () => {
                 await media.pickImage();
                 keepFocus();

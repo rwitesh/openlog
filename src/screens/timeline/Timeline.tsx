@@ -10,7 +10,7 @@ import { useAppLocked } from "@/services/auth";
 import { useTimelineEntries } from "@/services/entries/EntryStore";
 import { remindAboutNotifications } from "@/services/notifications";
 import { openPaywall } from "@/services/purchases/plusActions";
-import { usePlusStatus } from "@/services/purchases/purchases";
+import { PLUS_ON_SALE, usePlusStatus } from "@/services/purchases/purchases";
 import { useTheme } from "@/theme";
 import { startOfDay } from "@/utils/dates";
 
@@ -27,7 +27,7 @@ export function TimelineScreen({ navigation }: { navigation: Nav }) {
   // Only people without OpenLog+ see the diamond. "unknown" also hides it, so it never flashes
   // for subscribers and builds without purchases never show it.
   const plusStatus = usePlusStatus();
-  const showPlus = plusStatus === "inactive";
+  const showPlus = PLUS_ON_SALE && plusStatus === "inactive";
 
   const appLocked = useAppLocked();
 

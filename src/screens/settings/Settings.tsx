@@ -5,7 +5,12 @@ import type { RootStackParamList } from "@/navigation/types";
 import { useBiometricLock } from "@/services/auth";
 import { useProfile } from "@/services/profile/ProfileContext";
 import { openPaywall } from "@/services/purchases/plusActions";
-import { managePlus, type PlusStatus, usePlusStatus } from "@/services/purchases/purchases";
+import {
+  managePlus,
+  type PlusStatus,
+  usePlusStatus,
+  usePlusVisible,
+} from "@/services/purchases/purchases";
 import { ACCENT_OPTIONS, type ThemeMode, usePreferences, useTheme } from "@/theme";
 import { APP_VERSION } from "@/utils/appInfo";
 import { reportError } from "@/utils/devLog";
@@ -36,6 +41,7 @@ export function SettingsScreen({ navigation }: Props) {
   const { name } = useProfile();
   const { enabled: biometricLock } = useBiometricLock();
   const plusStatus = usePlusStatus();
+  const plusVisible = usePlusVisible();
   const { colors } = theme;
 
   const { appearance } = preferences;
@@ -45,20 +51,22 @@ export function SettingsScreen({ navigation }: Props) {
 
   return (
     <SettingsScreenScroll>
-      <SettingsGroup>
-        <SettingsRow
-          icon={{ ionicons: "diamond-outline" }}
-          title="OpenLog+"
-          subtitle={PLUS_SUBTITLES[plusStatus]}
-          tint={colors.marker}
-          // The RevenueCat screens hold purchase, restore and cancellation, so OpenLog has none.
-          onPress={() => {
-            if (plusStatus === "active") {
-              managePlus().catch((error) => reportError("purchases:customerCenter", error));
-            } else void openPaywall("plus_settings");
-          }}
-        />
-      </SettingsGroup>
+      {plusVisible ? (
+        <SettingsGroup>
+          <SettingsRow
+            icon={{ ionicons: "diamond-outline" }}
+            title="OpenLog+"
+            subtitle={PLUS_SUBTITLES[plusStatus]}
+            tint={colors.marker}
+            // The RevenueCat screens hold purchase, restore and cancellation, so OpenLog has none.
+            onPress={() => {
+              if (plusStatus === "active") {
+                managePlus().catch((error) => reportError("purchases:customerCenter", error));
+              } else void openPaywall("plus_settings");
+            }}
+          />
+        </SettingsGroup>
+      ) : null}
 
       <SettingsGroup>
         <SettingsRow
@@ -90,12 +98,14 @@ export function SettingsScreen({ navigation }: Props) {
           onPress={() => navigation.navigate("SettingsAccessibility")}
         />
 
-        <SettingsRow
-          icon="mic"
-          title="Transcription"
-          subtitle="Voice notes to text"
-          onPress={() => navigation.navigate("SettingsTranscription")}
-        />
+        {plusVisible ? (
+          <SettingsRow
+            icon="mic"
+            title="Transcription"
+            subtitle="Voice notes to text"
+            onPress={() => navigation.navigate("SettingsTranscription")}
+          />
+        ) : null}
 
         <SettingsRow
           icon="lock"
@@ -107,7 +117,7 @@ export function SettingsScreen({ navigation }: Props) {
         <SettingsRow
           icon="hard-drive"
           title="Data & backup"
-          subtitle="Drive, local backup, storage"
+          subtitle={plusVisible ? "Drive, local backup, storage" : "Local backup, storage"}
           onPress={() => navigation.navigate("SettingsDataBackup")}
         />
 

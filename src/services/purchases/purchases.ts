@@ -9,6 +9,13 @@ import { reportError } from "@/utils/devLog";
 /** The RevenueCat entitlement that OpenLog+ grants. It must match the dashboard identifier. */
 export const PLUS_ENTITLEMENT = "openlog_plus";
 
+/**
+ * Whether people can see and buy OpenLog+. It is off until Google Play verifies billing.
+ * While it is off, only a phone where OpenLog+ is already active, such as with an access code,
+ * shows its features.
+ */
+export const PLUS_ON_SALE: boolean = false;
+
 // Public SDK keys are safe in the bundle. A build without a key runs with purchases off.
 const configuredKey = Platform.select({
   android: process.env.EXPO_PUBLIC_REVENUECAT_ANDROID_KEY,
@@ -98,6 +105,11 @@ function subscribe(listener: () => void) {
 /** Live OpenLog+ status, shared by every screen. */
 export function usePlusStatus(): PlusStatus {
   return useSyncExternalStore(subscribe, () => status);
+}
+
+/** Whether to show OpenLog+ and its features on this phone. */
+export function usePlusVisible(): boolean {
+  return usePlusStatus() === "active" || PLUS_ON_SALE;
 }
 
 /**
