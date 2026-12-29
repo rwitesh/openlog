@@ -6,7 +6,7 @@ import { ComposeAttachments, DateTimeBadges, PlaceLine } from "@/components/comp
 import { EntryRow, TagChip } from "@/components/entry";
 import { TimelineRail } from "@/components/timeline";
 import { ThemedText } from "@/components/ui/ThemedText";
-import { PLUS_ON_SALE } from "@/services/purchases/purchases";
+import { HIDE_PLUS } from "@/services/purchases/purchases";
 import { metrics, radius, space, typography, useTheme } from "@/theme";
 import type { Entry, Tag } from "@/types/entry";
 
@@ -135,7 +135,7 @@ function VoiceNoteSample() {
         <Waveform levels={SAMPLE_LEVELS} />
         <ThemedText style={[typography.caption, { color: colors.textSecondary }]}>0:42</ThemedText>
       </View>
-      {PLUS_ON_SALE ? (
+      {!HIDE_PLUS ? (
         <View style={[styles.transcribeBtn, { borderColor: colors.separator }]}>
           <Feather name="type" size={metrics.iconXs} color={colors.textSecondary} />
           <ThemedText weight="medium" style={[styles.transcribeText, { color: colors.text }]}>

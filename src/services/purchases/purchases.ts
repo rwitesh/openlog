@@ -10,11 +10,10 @@ import { reportError } from "@/utils/devLog";
 export const PLUS_ENTITLEMENT = "openlog_plus";
 
 /**
- * Whether people can see and buy OpenLog+. It is off until Google Play verifies billing.
- * While it is off, only a phone where OpenLog+ is already active, such as with an access code,
- * shows its features.
+ * Hides OpenLog+ and its features. Set it to false when Google Play verifies billing.
+ * A phone where OpenLog+ is already active, such as with an access code, still shows them.
  */
-export const PLUS_ON_SALE: boolean = false;
+export const HIDE_PLUS: boolean = true;
 
 // Public SDK keys are safe in the bundle. A build without a key runs with purchases off.
 const configuredKey = Platform.select({
@@ -109,7 +108,7 @@ export function usePlusStatus(): PlusStatus {
 
 /** Whether to show OpenLog+ and its features on this phone. */
 export function usePlusVisible(): boolean {
-  return usePlusStatus() === "active" || PLUS_ON_SALE;
+  return usePlusStatus() === "active" || !HIDE_PLUS;
 }
 
 /**

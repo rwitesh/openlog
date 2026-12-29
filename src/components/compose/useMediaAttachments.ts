@@ -6,7 +6,7 @@ import { analytics } from "@/config/analytics";
 import type { DraftSnapshot } from "@/services/drafts/snapshot";
 import { deleteTemporaryMedia, downscaleImage, pickDocuments } from "@/services/media";
 import { openPaywall } from "@/services/purchases/plusActions";
-import { PLUS_ON_SALE } from "@/services/purchases/purchases";
+import { HIDE_PLUS } from "@/services/purchases/purchases";
 import type { Attachment, Entry } from "@/types/entry";
 import { reportError } from "@/utils/devLog";
 import { FREE_ENTRY_ITEMS, PLUS_ENTRY_ITEMS } from "./types";
@@ -19,7 +19,7 @@ function alertEntryFull({ plusActive, skipped = 0 }: { plusActive: boolean; skip
       : skipped === 1
         ? "1 file was not added"
         : `${skipped} files were not added`;
-  if (plusActive || !PLUS_ON_SALE) {
+  if (plusActive || HIDE_PLUS) {
     const limit = plusActive ? PLUS_ENTRY_ITEMS : FREE_ENTRY_ITEMS;
     Alert.alert(title, `You can add up to ${limit} attachments to an entry.`);
     return;
