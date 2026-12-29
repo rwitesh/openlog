@@ -12,6 +12,7 @@ import {
 import { SettingsGroup, SettingsRow, SettingsScreenScroll } from "@/components/settings";
 import { Sheet, SheetActions, SheetTitle } from "@/components/ui/Sheet";
 import { ThemedText } from "@/components/ui/ThemedText";
+import { HIDE_PLUS } from "@/config/plus";
 import {
   redeemAccessCode,
   removeAccessCode,
@@ -77,7 +78,9 @@ export function AboutSettingsScreen() {
         {APP_VERSION ? (
           <Pressable
             // Apple does not let an app unlock features with its own codes.
-            onLongPress={Platform.OS === "android" ? () => void openAccessCode() : undefined}
+            onLongPress={
+              Platform.OS === "android" && !HIDE_PLUS ? () => void openAccessCode() : undefined
+            }
             hitSlop={space.sm}
             style={[
               styles.versionBadge,

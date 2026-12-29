@@ -4,6 +4,7 @@ import { useCallback, useState } from "react";
 import { AppState, Pressable, StyleSheet } from "react-native";
 import { SettingsGroup, SettingsRow, SettingsScreenScroll } from "@/components/settings";
 import { ThemedText } from "@/components/ui/ThemedText";
+import { HIDE_PLUS } from "@/config/plus";
 import {
   cancelActiveBackup,
   cancelActiveImport,
@@ -14,7 +15,6 @@ import { clearAll } from "@/services/entries/EntryStore";
 import { SNAPSHOTS_TO_KEEP } from "@/services/googleDrive/format";
 import { getDriveConfig, useDriveActivity } from "@/services/googleDrive/state";
 import { areNotificationsOff, openNotificationSettings } from "@/services/notifications";
-import { usePlusVisible } from "@/services/purchases/purchases";
 import { metrics, press, space, typography, useTheme } from "@/theme";
 import { confirmDestructive } from "@/utils/confirm";
 import { formatBytes } from "@/utils/format";
@@ -57,7 +57,6 @@ export function DataBackupSettingsScreen() {
   const restoreResult = useBackupResult("localRestore");
   const storage = useTimelineStorage(isImporting || driveRestoring);
   const notificationsOff = useNotificationsOff();
-  const plusVisible = usePlusVisible();
   useFocusEffect(
     useCallback(() => {
       screenFocused = true;
@@ -101,7 +100,7 @@ export function DataBackupSettingsScreen() {
         </Pressable>
       ) : null}
 
-      {plusVisible ? <DriveBackupSection isWatching={isWatching} /> : null}
+      {HIDE_PLUS ? null : <DriveBackupSection isWatching={isWatching} />}
 
       <SettingsGroup label="LOCAL BACKUP">
         <SettingsRow

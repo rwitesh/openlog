@@ -25,11 +25,12 @@ import { CalendarPicker, TimePicker } from "@/components/pickers";
 import { ScreenHeader, ThemedText } from "@/components/ui";
 import { Layout, useKeepFocus } from "@/components/ui/Layout";
 import { analytics } from "@/config/analytics";
+import { HIDE_PLUS } from "@/config/plus";
 import type { RootStackParamList } from "@/navigation/types";
 import type { DraftSnapshot } from "@/services/drafts/snapshot";
 import { loadDraft, NEW_ENTRY_DRAFT } from "@/services/drafts/store";
 import { useEntry } from "@/services/entries/EntryStore";
-import { usePlusStatus, usePlusVisible } from "@/services/purchases/purchases";
+import { usePlusStatus } from "@/services/purchases/purchases";
 import { metrics, press, space, typography, useTheme } from "@/theme";
 import type { Entry } from "@/types/entry";
 import { withTimeOfDay } from "@/utils/dates";
@@ -143,7 +144,6 @@ function ComposeContent({ navigation, route, existing, restored }: ComposeConten
   const keepFocus = useKeepFocus(inputRef);
 
   const plusActive = usePlusStatus() === "active";
-  const plusVisible = usePlusVisible();
   const media = useMediaAttachments({ existing, restored, plusActive });
   const draft = useComposeDraft({
     existing,
@@ -422,7 +422,7 @@ function ComposeContent({ navigation, route, existing, restored }: ComposeConten
                 onRemoveImage={media.removeImage}
                 audioUris={media.audios}
                 onRemoveAudio={removeAudio}
-                onTranscribeAudio={plusVisible ? voice.transcribe : undefined}
+                onTranscribeAudio={HIDE_PLUS ? undefined : voice.transcribe}
                 transcribeLocked={!plusActive}
                 transcribing={voice.transcribing}
                 attachments={media.attachments}
@@ -437,7 +437,7 @@ function ComposeContent({ navigation, route, existing, restored }: ComposeConten
               recordingDurationMs={media.recordingDurationMs}
               recordingLevels={media.recordingLevels}
               dictation={dictation}
-              showDictate={plusVisible}
+              showDictate={!HIDE_PLUS}
               onPickImage={async () => {
                 await media.pickImage();
                 keepFocus();

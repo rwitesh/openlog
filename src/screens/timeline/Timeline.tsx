@@ -5,12 +5,13 @@ import { StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { TimelineSearchLayer } from "@/components/search";
 import { AddEntryFab, FAB_CLEARANCE, TimelineFeed, TimelineHeader } from "@/components/timeline";
+import { HIDE_PLUS } from "@/config/plus";
 import type { RootStackParamList } from "@/navigation/types";
 import { useAppLocked } from "@/services/auth";
 import { useTimelineEntries } from "@/services/entries/EntryStore";
 import { remindAboutNotifications } from "@/services/notifications";
 import { openPaywall } from "@/services/purchases/plusActions";
-import { HIDE_PLUS, usePlusStatus } from "@/services/purchases/purchases";
+import { usePlusStatus } from "@/services/purchases/purchases";
 import { useTheme } from "@/theme";
 import { startOfDay } from "@/utils/dates";
 

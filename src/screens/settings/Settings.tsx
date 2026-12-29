@@ -1,16 +1,12 @@
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { StyleSheet, View } from "react-native";
 import { SettingsGroup, SettingsRow, SettingsScreenScroll } from "@/components/settings";
+import { HIDE_PLUS } from "@/config/plus";
 import type { RootStackParamList } from "@/navigation/types";
 import { useBiometricLock } from "@/services/auth";
 import { useProfile } from "@/services/profile/ProfileContext";
 import { openPaywall } from "@/services/purchases/plusActions";
-import {
-  managePlus,
-  type PlusStatus,
-  usePlusStatus,
-  usePlusVisible,
-} from "@/services/purchases/purchases";
+import { managePlus, type PlusStatus, usePlusStatus } from "@/services/purchases/purchases";
 import { ACCENT_OPTIONS, type ThemeMode, usePreferences, useTheme } from "@/theme";
 import { APP_VERSION } from "@/utils/appInfo";
 import { reportError } from "@/utils/devLog";
@@ -41,7 +37,6 @@ export function SettingsScreen({ navigation }: Props) {
   const { name } = useProfile();
   const { enabled: biometricLock } = useBiometricLock();
   const plusStatus = usePlusStatus();
-  const plusVisible = usePlusVisible();
   const { colors } = theme;
 
   const { appearance } = preferences;
@@ -51,7 +46,7 @@ export function SettingsScreen({ navigation }: Props) {
 
   return (
     <SettingsScreenScroll>
-      {plusVisible ? (
+      {!HIDE_PLUS ? (
         <SettingsGroup>
           <SettingsRow
             icon={{ ionicons: "diamond-outline" }}
@@ -98,7 +93,7 @@ export function SettingsScreen({ navigation }: Props) {
           onPress={() => navigation.navigate("SettingsAccessibility")}
         />
 
-        {plusVisible ? (
+        {!HIDE_PLUS ? (
           <SettingsRow
             icon="mic"
             title="Transcription"
@@ -117,7 +112,7 @@ export function SettingsScreen({ navigation }: Props) {
         <SettingsRow
           icon="hard-drive"
           title="Data & backup"
-          subtitle={plusVisible ? "Drive, local backup, storage" : "Local backup, storage"}
+          subtitle={HIDE_PLUS ? "Local backup, storage" : "Drive, local backup, storage"}
           onPress={() => navigation.navigate("SettingsDataBackup")}
         />
 

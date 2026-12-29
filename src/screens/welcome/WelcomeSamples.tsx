@@ -6,7 +6,7 @@ import { ComposeAttachments, DateTimeBadges, PlaceLine } from "@/components/comp
 import { EntryRow, TagChip } from "@/components/entry";
 import { TimelineRail } from "@/components/timeline";
 import { ThemedText } from "@/components/ui/ThemedText";
-import { HIDE_PLUS } from "@/services/purchases/purchases";
+import { HIDE_PLUS } from "@/config/plus";
 import { metrics, radius, space, typography, useTheme } from "@/theme";
 import type { Entry, Tag } from "@/types/entry";
 

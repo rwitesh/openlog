@@ -3,17 +3,12 @@ import { Platform } from "react-native";
 import Purchases, { type CustomerInfo, LOG_LEVEL } from "react-native-purchases";
 import RevenueCatUI from "react-native-purchases-ui";
 import { analytics } from "@/config/analytics";
+import { HIDE_PLUS } from "@/config/plus";
 import { APPLICATION_ID } from "@/utils/appInfo";
 import { reportError } from "@/utils/devLog";
 
 /** The RevenueCat entitlement that OpenLog+ grants. It must match the dashboard identifier. */
 export const PLUS_ENTITLEMENT = "openlog_plus";
-
-/**
- * Hides OpenLog+ and its features. Set it to false when Google Play verifies billing.
- * A phone where OpenLog+ is already active, such as with an access code, still shows them.
- */
-export const HIDE_PLUS: boolean = true;
 
 // Public SDK keys are safe in the bundle. A build without a key runs with purchases off.
 const configuredKey = Platform.select({
@@ -50,10 +45,10 @@ function applyCustomerInfo(info: CustomerInfo): boolean {
   return active;
 }
 
-/** Configures the SDK once per process. Returns false when this build has no key. */
+/** Configures the SDK once per process. Returns false when OpenLog+ is off or has no key. */
 export function configurePurchases(): boolean {
   if (configured) return true;
-  if (!apiKey) return false;
+  if (HIDE_PLUS || !apiKey) return false;
   if (__DEV__) void Purchases.setLogLevel(LOG_LEVEL.DEBUG);
   // No app user ID: RevenueCat keeps an anonymous ID, so no account or personal data is needed.
   Purchases.configure({ apiKey });
@@ -104,11 +99,6 @@ function subscribe(listener: () => void) {
 /** Live OpenLog+ status, shared by every screen. */
 export function usePlusStatus(): PlusStatus {
   return useSyncExternalStore(subscribe, () => status);
-}
-
-/** Whether to show OpenLog+ and its features on this phone. */
-export function usePlusVisible(): boolean {
-  return usePlusStatus() === "active" || !HIDE_PLUS;
 }
 
 /**
