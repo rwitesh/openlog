@@ -4,6 +4,7 @@ import { useCallback, useState } from "react";
 import { AppState, Pressable, StyleSheet } from "react-native";
 import { SettingsGroup, SettingsRow, SettingsScreenScroll } from "@/components/settings";
 import { ThemedText } from "@/components/ui/ThemedText";
+import { HIDE_PLUS } from "@/config/plus";
 import {
   cancelActiveBackup,
   cancelActiveImport,
@@ -46,7 +47,7 @@ function isWatching(): boolean {
   return screenFocused && AppState.currentState === "active";
 }
 
-/** Data & backup category screen: Google Drive backup, local backup, and storage. */
+/** Data & backup category screen: Google Drive backup (OpenLog+), local backup, and storage. */
 export function DataBackupSettingsScreen() {
   const { theme } = useTheme();
   const { colors } = theme;
@@ -99,7 +100,7 @@ export function DataBackupSettingsScreen() {
         </Pressable>
       ) : null}
 
-      <DriveBackupSection isWatching={isWatching} />
+      {HIDE_PLUS ? null : <DriveBackupSection isWatching={isWatching} />}
 
       <SettingsGroup label="LOCAL BACKUP">
         <SettingsRow

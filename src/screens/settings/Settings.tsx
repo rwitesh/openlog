@@ -1,6 +1,7 @@
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { StyleSheet, View } from "react-native";
 import { SettingsGroup, SettingsRow, SettingsScreenScroll } from "@/components/settings";
+import { HIDE_PLUS } from "@/config/plus";
 import type { RootStackParamList } from "@/navigation/types";
 import { useBiometricLock } from "@/services/auth";
 import { useProfile } from "@/services/profile/ProfileContext";
@@ -45,20 +46,22 @@ export function SettingsScreen({ navigation }: Props) {
 
   return (
     <SettingsScreenScroll>
-      <SettingsGroup>
-        <SettingsRow
-          icon={{ ionicons: "diamond-outline" }}
-          title="OpenLog+"
-          subtitle={PLUS_SUBTITLES[plusStatus]}
-          tint={colors.marker}
-          // The RevenueCat screens hold purchase, restore and cancellation, so OpenLog has none.
-          onPress={() => {
-            if (plusStatus === "active") {
-              managePlus().catch((error) => reportError("purchases:customerCenter", error));
-            } else void openPaywall("plus_settings");
-          }}
-        />
-      </SettingsGroup>
+      {!HIDE_PLUS ? (
+        <SettingsGroup>
+          <SettingsRow
+            icon={{ ionicons: "diamond-outline" }}
+            title="OpenLog+"
+            subtitle={PLUS_SUBTITLES[plusStatus]}
+            tint={colors.marker}
+            // The RevenueCat screens hold purchase, restore and cancellation, so OpenLog has none.
+            onPress={() => {
+              if (plusStatus === "active") {
+                managePlus().catch((error) => reportError("purchases:customerCenter", error));
+              } else void openPaywall("plus_settings");
+            }}
+          />
+        </SettingsGroup>
+      ) : null}
 
       <SettingsGroup>
         <SettingsRow
@@ -90,12 +93,14 @@ export function SettingsScreen({ navigation }: Props) {
           onPress={() => navigation.navigate("SettingsAccessibility")}
         />
 
-        <SettingsRow
-          icon="mic"
-          title="Transcription"
-          subtitle="Voice notes to text"
-          onPress={() => navigation.navigate("SettingsTranscription")}
-        />
+        {!HIDE_PLUS ? (
+          <SettingsRow
+            icon="mic"
+            title="Transcription"
+            subtitle="Voice notes to text"
+            onPress={() => navigation.navigate("SettingsTranscription")}
+          />
+        ) : null}
 
         <SettingsRow
           icon="lock"
@@ -107,7 +112,7 @@ export function SettingsScreen({ navigation }: Props) {
         <SettingsRow
           icon="hard-drive"
           title="Data & backup"
-          subtitle="Drive, local backup, storage"
+          subtitle={HIDE_PLUS ? "Local backup, storage" : "Drive, local backup, storage"}
           onPress={() => navigation.navigate("SettingsDataBackup")}
         />
 

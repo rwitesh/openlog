@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert } from "react-native";
 import { useRecording } from "@/components/audio";
 import { analytics } from "@/config/analytics";
+import { HIDE_PLUS } from "@/config/plus";
 import type { DraftSnapshot } from "@/services/drafts/snapshot";
 import { deleteTemporaryMedia, downscaleImage, pickDocuments } from "@/services/media";
 import { openPaywall } from "@/services/purchases/plusActions";
@@ -18,8 +19,9 @@ function alertEntryFull({ plusActive, skipped = 0 }: { plusActive: boolean; skip
       : skipped === 1
         ? "1 file was not added"
         : `${skipped} files were not added`;
-  if (plusActive) {
-    Alert.alert(title, `You can add up to ${PLUS_ENTRY_ITEMS} attachments to an entry.`);
+  if (plusActive || HIDE_PLUS) {
+    const limit = plusActive ? PLUS_ENTRY_ITEMS : FREE_ENTRY_ITEMS;
+    Alert.alert(title, `You can add up to ${limit} attachments to an entry.`);
     return;
   }
   Alert.alert(

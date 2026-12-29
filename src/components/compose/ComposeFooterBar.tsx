@@ -18,6 +18,7 @@ interface FooterBarProps {
   recordingDurationMs: number;
   recordingLevels?: number[];
   dictation: Dictation;
+  showDictate: boolean;
   onPickImage: () => void;
   onPickAttachments: () => void;
   onToggleRecording: () => void;
@@ -31,6 +32,7 @@ export function ComposeFooterBar({
   recordingDurationMs,
   recordingLevels,
   dictation,
+  showDictate,
   onPickImage,
   onPickAttachments,
   onToggleRecording,
@@ -168,7 +170,7 @@ export function ComposeFooterBar({
 
       <View style={styles.strip}>{status ? <LiveRecordingBar status={status} /> : null}</View>
 
-      {!isRecording ? (
+      {showDictate && !isRecording ? (
         <DictateButton
           dictation={dictation}
           cancelArmed={cancelArmed}

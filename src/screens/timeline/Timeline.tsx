@@ -5,6 +5,7 @@ import { StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { TimelineSearchLayer } from "@/components/search";
 import { AddEntryFab, FAB_CLEARANCE, TimelineFeed, TimelineHeader } from "@/components/timeline";
+import { HIDE_PLUS } from "@/config/plus";
 import type { RootStackParamList } from "@/navigation/types";
 import { useAppLocked } from "@/services/auth";
 import { useTimelineEntries } from "@/services/entries/EntryStore";
@@ -27,7 +28,7 @@ export function TimelineScreen({ navigation }: { navigation: Nav }) {
   // Only people without OpenLog+ see the diamond. "unknown" also hides it, so it never flashes
   // for subscribers and builds without purchases never show it.
   const plusStatus = usePlusStatus();
-  const showPlus = plusStatus === "inactive";
+  const showPlus = !HIDE_PLUS && plusStatus === "inactive";
 
   const appLocked = useAppLocked();
 
