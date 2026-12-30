@@ -8,5 +8,4 @@ export { ProfileSettingsScreen as SettingsProfile } from "./ProfileSettings";
 export { SettingsScreen as Settings } from "./Settings";
 export { ThemeSettingsScreen as SettingsTheme } from "./ThemeSettings";
 export { TimelineSettingsScreen as SettingsTimeline } from "./TimelineSettings";
-export { TranscriptionSettingsScreen as SettingsTranscription } from "./TranscriptionSettings";
 export { TypographySettingsScreen as SettingsTypography } from "./TypographySettings";

@@ -12,14 +12,12 @@ const ACCESSIBILITY_STEP_MS = 5000;
 
 interface VoiceNotePlayerProps {
   uri: string;
-  /** Text shown in place of the time, such as the progress of a transcription. */
-  caption?: string;
   /** Buttons after the waveform. The time then moves below the waveform to make room. */
   actions?: ReactNode;
 }
 
 /** Plays a recording. Tap its waveform to jump, or drag along it to scrub. */
-export function VoiceNotePlayer({ uri, caption, actions }: VoiceNotePlayerProps) {
+export function VoiceNotePlayer({ uri, actions }: VoiceNotePlayerProps) {
   const { colors } = useTheme().theme;
   const playback = usePlayback(uri);
   const { isPlaying, toggle } = playback;
@@ -34,7 +32,7 @@ export function VoiceNotePlayer({ uri, caption, actions }: VoiceNotePlayerProps)
         !stacked && styles.timeBeside,
       ]}
     >
-      {caption ?? playback.timeLabel}
+      {playback.timeLabel}
     </ThemedText>
   );
 

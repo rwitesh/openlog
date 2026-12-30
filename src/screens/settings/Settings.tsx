@@ -22,7 +22,7 @@ const THEME_LABELS: Record<ThemeMode, string> = {
 const PLUS_SUBTITLES: Record<PlusStatus, string> = {
   active: "Active",
   inactive: "Inactive",
-  unknown: "Transcription and Drive backup",
+  unknown: "Drive backup and more attachments",
 };
 
 /**
@@ -92,15 +92,6 @@ export function SettingsScreen({ navigation }: Props) {
           subtitle="Text size & animation level"
           onPress={() => navigation.navigate("SettingsAccessibility")}
         />
-
-        {!HIDE_PLUS ? (
-          <SettingsRow
-            icon="mic"
-            title="Transcription"
-            subtitle="Voice notes to text"
-            onPress={() => navigation.navigate("SettingsTranscription")}
-          />
-        ) : null}
 
         <SettingsRow
           icon="lock"

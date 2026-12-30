@@ -6,7 +6,6 @@ import { VoiceNotePlayer } from "@/components/audio";
 import { AttachmentChip, ImageViewerModal, PhotoStrip, ScrollTrackRow } from "@/components/entry";
 import { metrics, press, radius, space, useTheme } from "@/theme";
 import type { Attachment } from "@/types/entry";
-import { VoiceNoteActions } from "./VoiceNoteActions";
 
 const PREVIEW_SIZE = 80;
 const DETAIL_PHOTO_WIDTH = 280;
@@ -16,10 +15,6 @@ interface AttachmentsProps {
   onRemoveImage: (index: number) => void;
   audioUris?: string[];
   onRemoveAudio?: (index: number) => void;
-  onTranscribeAudio?: (uri: string) => void;
-  transcribeLocked?: boolean;
-  /** The voice note being transcribed, with the fraction done. */
-  transcribing?: { uri: string; progress: number } | null;
   attachments?: Attachment[];
   onRemoveAttachment?: (index: number) => void;
   readOnly?: boolean;
@@ -30,9 +25,6 @@ export function ComposeAttachments({
   onRemoveImage,
   audioUris = [],
   onRemoveAudio,
-  onTranscribeAudio,
-  transcribeLocked,
-  transcribing,
   attachments = [],
   onRemoveAttachment,
   readOnly = false,
@@ -92,29 +84,25 @@ export function ComposeAttachments({
 
         {hasAudio ? (
           <View style={styles.audioList}>
-            {audioUris.map((uri, index) => {
-              if (readOnly) return <VoiceNotePlayer key={uri} uri={uri} />;
-              const progress = transcribing?.uri === uri ? transcribing.progress : undefined;
-              return (
-                <VoiceNotePlayer
-                  key={uri}
-                  uri={uri}
-                  caption={
-                    progress === undefined
-                      ? undefined
-                      : `Transcribing ${Math.round(progress * 100)}%`
-                  }
-                  actions={
-                    <VoiceNoteActions
-                      onRemove={onRemoveAudio ? () => onRemoveAudio(index) : undefined}
-                      onTranscribe={onTranscribeAudio ? () => onTranscribeAudio(uri) : undefined}
-                      transcribeLocked={transcribeLocked}
-                      transcribing={progress !== undefined}
-                    />
-                  }
-                />
-              );
-            })}
+            {audioUris.map((uri, index) => (
+              <VoiceNotePlayer
+                key={uri}
+                uri={uri}
+                actions={
+                  readOnly || !onRemoveAudio ? undefined : (
+                    <Pressable
+                      onPress={() => onRemoveAudio(index)}
+                      hitSlop={space.sm}
+                      style={({ pressed }) => [styles.removeAudioBtn, pressed && press]}
+                      accessibilityLabel="Remove voice note"
+                      accessibilityRole="button"
+                    >
+                      <Feather name="x" size={metrics.iconSm} color={colors.textSecondary} />
+                    </Pressable>
+                  )
+                }
+              />
+            ))}
           </View>
         ) : null}
 
@@ -167,6 +155,12 @@ const styles = StyleSheet.create({
     width: 22,
     height: 22,
     borderRadius: 11,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  removeAudioBtn: {
+    width: metrics.btnSm,
+    height: metrics.btnSm,
     alignItems: "center",
     justifyContent: "center",
   },

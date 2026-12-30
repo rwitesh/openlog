@@ -54,7 +54,7 @@ Do not follow the skill literally. Simple code that is easy to read comes first.
 
 - Keep small UI for one screen next to that screen, until a second screen uses it.
 - Services do not import from `components` or `screens`.
-- Ask what the code is about, not who calls it first. A battery check is about the phone, not about voice models. Search these places before you write a helper.
+- Ask what the code is about, not who calls it first. A free space check is about the phone, not about backups. Search these places before you write a helper.
 - An `index.ts` that only exports other files belongs only at the top of a feature folder, such as `src/components/entry` or `src/services/fonts`.
 
 **Messages for people**
