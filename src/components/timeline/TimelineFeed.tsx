@@ -11,7 +11,7 @@ import {
 } from "react-native";
 import { EntryRow } from "@/components/entry";
 import { ThemedText } from "@/components/ui/ThemedText";
-import { radius, space, typography, useTheme } from "@/theme";
+import { press, radius, space, typography, useTheme } from "@/theme";
 import type { Entry } from "@/types/entry";
 import { addDays, isSameDay, startOfDay } from "@/utils/dates";
 import { TimelineRail } from "./TimelineRail";
@@ -39,6 +39,7 @@ interface TimelineProps {
   loading?: boolean;
   /** The tag this feed is filtered to; rows leave it out because the header names it. */
   activeTagId?: string;
+  /** A month label opens the day of the entry below it, so its month shows with a day that has entries. */
   onOpenDay?: (dayTs: number) => void;
   onEndReached?: () => void;
 }
@@ -150,14 +151,20 @@ export function TimelineFeed({
           <View>
             {item.showMonth && item.monthLabel ? (
               <View style={styles.monthHeaderRow}>
-                <View
-                  style={[
+                <Pressable
+                  onPress={onOpenDay ? () => onOpenDay(item.dayTs) : undefined}
+                  disabled={!onOpenDay}
+                  hitSlop={space.sm}
+                  style={({ pressed }) => [
                     styles.monthPill,
                     {
                       backgroundColor: colors.surfaceMuted,
                       borderColor: colors.separator,
                     },
+                    pressed && press,
                   ]}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Open ${item.monthLabel} in the calendar`}
                 >
                   <ThemedText
                     weight="semibold"
@@ -165,7 +172,7 @@ export function TimelineFeed({
                   >
                     {item.monthLabel}
                   </ThemedText>
-                </View>
+                </Pressable>
                 <View style={[styles.monthLine, { backgroundColor: colors.separator }]} />
               </View>
             ) : null}
