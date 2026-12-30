@@ -6,7 +6,6 @@ import { ComposeAttachments, DateTimeBadges, PlaceLine } from "@/components/comp
 import { EntryRow, TagChip } from "@/components/entry";
 import { TimelineRail } from "@/components/timeline";
 import { ThemedText } from "@/components/ui/ThemedText";
-import { HIDE_PLUS } from "@/config/plus";
 import { metrics, radius, space, typography, useTheme } from "@/theme";
 import type { Entry, Tag } from "@/types/entry";
 
@@ -135,14 +134,6 @@ function VoiceNoteSample() {
         <Waveform levels={SAMPLE_LEVELS} />
         <ThemedText style={[typography.caption, { color: colors.textSecondary }]}>0:42</ThemedText>
       </View>
-      {!HIDE_PLUS ? (
-        <View style={[styles.transcribeBtn, { borderColor: colors.separator }]}>
-          <Feather name="type" size={metrics.iconXs} color={colors.textSecondary} />
-          <ThemedText weight="medium" style={[styles.transcribeText, { color: colors.text }]}>
-            Transcribe
-          </ThemedText>
-        </View>
-      ) : null}
     </View>
   );
 }
@@ -248,14 +239,4 @@ const styles = StyleSheet.create({
     gap: space.xs,
     minWidth: 0,
   },
-  transcribeBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.xs,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: radius.sm,
-    paddingHorizontal: space.sm,
-    paddingVertical: space.xs,
-  },
-  transcribeText: { fontSize: 13, lineHeight: 18 },
 });

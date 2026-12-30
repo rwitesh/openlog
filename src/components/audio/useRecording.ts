@@ -17,9 +17,9 @@ import { useAudioCoordinator } from "./usePlayback";
 const MAX_LIVE_SAMPLES = 48;
 
 /** Shorter takes are dropped: they are a tap, and on Android their file can be broken. */
-export const MIN_TAKE_MS = 600;
+const MIN_TAKE_MS = 600;
 
-export function deleteTake(uri: string) {
+function deleteTake(uri: string) {
   const file = new File(uri);
   if (file.exists) file.delete();
 }
@@ -28,7 +28,7 @@ export function deleteTake(uri: string) {
  * Asks for the microphone if it is not allowed yet. When the system can no longer ask, an alert
  * offers the settings instead. Resolves true when the microphone is allowed.
  */
-export async function requestMicrophone(): Promise<boolean> {
+async function requestMicrophone(): Promise<boolean> {
   const { granted, canAskAgain } = await requestRecordingPermissionsAsync();
   if (!granted && !canAskAgain) {
     Alert.alert("Microphone is off", "Allow OpenLog to use the microphone in the phone settings.", [
@@ -39,11 +39,7 @@ export async function requestMicrophone(): Promise<boolean> {
   return granted;
 }
 
-/**
- * One recorder. `trackAnalytics: false` keeps its takes out of the voice note events, for
- * recordings that are not kept, such as dictation.
- */
-export function useRecording({ trackAnalytics = true }: { trackAnalytics?: boolean } = {}) {
+export function useRecording() {
   const coordinator = useAudioCoordinator();
   const recorder = useAudioRecorder(RECORDING_OPTIONS);
   const recorderState = useAudioRecorderState(recorder, RECORDING_POLL_MS);
@@ -79,10 +75,10 @@ export function useRecording({ trackAnalytics = true }: { trackAnalytics?: boole
     };
   }, []);
 
-  /** Resolves true when a take is recording. If it cannot start, the person is told why. */
-  const start = useCallback(async (): Promise<boolean> => {
+  /** Starts a take. If it cannot start, the person is told why. */
+  const start = useCallback(async () => {
     try {
-      if (!(await requestMicrophone())) return false;
+      if (!(await requestMicrophone())) return;
 
       coordinator.pauseAll();
       await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
@@ -97,17 +93,16 @@ export function useRecording({ trackAnalytics = true }: { trackAnalytics?: boole
       recorder.record();
     } catch (error) {
       // An unmount releases the recorder, and then a start that is not finished fails.
-      if (!mountedRef.current) return false;
+      if (!mountedRef.current) return;
       reportError("audio:startRecording", error);
       // Android cannot prepare a recorder again until it is stopped.
       await recorder.stop().catch(() => {});
       void setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).catch(() => {});
       Alert.alert("Couldn’t start recording", "Try again.");
-      return false;
+      return;
     }
-    if (trackAnalytics) analytics.capture("audio_recording_started");
-    return true;
-  }, [coordinator, recorder, trackAnalytics]);
+    analytics.capture("audio_recording_started");
+  }, [coordinator, recorder]);
 
   /** Stops the take. Resolves to its file and length, or undefined when nothing was recorded. */
   const stop = useCallback(async (): Promise<{ uri: string; durationMs: number } | undefined> => {
@@ -117,14 +112,9 @@ export function useRecording({ trackAnalytics = true }: { trackAnalytics?: boole
 
     if (!recorder.uri) return undefined;
     saveNoteLevels(recorder.uri, meteringRef.current);
-    if (trackAnalytics) {
-      analytics.capture("audio_recording_stopped", { duration_ms: status.durationMillis });
-    }
+    analytics.capture("audio_recording_stopped", { duration_ms: status.durationMillis });
     return { uri: recorder.uri, durationMs: status.durationMillis };
-  }, [recorder, trackAnalytics]);
-
-  /** The file of the take in progress. Read it while recording: an unmount releases the recorder. */
-  const currentUri = useCallback(() => recorder.uri, [recorder]);
+  }, [recorder]);
 
   const clear = useCallback(() => {
     setRecordedUri(undefined);
@@ -179,9 +169,6 @@ export function useRecording({ trackAnalytics = true }: { trackAnalytics?: boole
     durationMs,
     liveLevels,
     recordedUri,
-    start,
-    stop,
-    currentUri,
     toggle,
     clear,
     cancel,

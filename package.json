@@ -4,10 +4,8 @@
   "author": "Rwitesh Bera",
   "main": "index.ts",
   "dependencies": {
-    "@dr.pogodin/react-native-fs": "2.40.4",
     "@expo-google-fonts/source-sans-3": "^0.4.1",
     "@expo/vector-icons": "^15.0.2",
-    "@kesha-antonov/react-native-background-downloader": "^4.8.0",
     "@react-navigation/native": "^7.3.16",
     "@react-navigation/native-stack": "^7.18.8",
     "expo": "~57.0.34",
@@ -15,7 +13,6 @@
     "expo-asset": "~57.0.22",
     "expo-audio": "~57.0.5",
     "expo-background-task": "~57.0.24",
-    "expo-battery": "~57.0.3",
     "expo-build-properties": "~57.0.24",
     "expo-clipboard": "~57.0.2",
     "expo-constants": "~57.0.25",
@@ -54,7 +51,6 @@
     "react-native-quick-crypto": "^1.1.12",
     "react-native-safe-area-context": "~5.7.0",
     "react-native-screens": "~4.26.0",
-    "react-native-sherpa-onnx": "^0.4.4",
     "react-native-svg": "15.15.4"
   },
   "devDependencies": {

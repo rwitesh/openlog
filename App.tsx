@@ -26,7 +26,6 @@ import {
   SettingsProfile,
   SettingsTheme,
   SettingsTimeline,
-  SettingsTranscription,
   SettingsTypography,
 } from "@/screens/settings";
 import { Tag } from "@/screens/tag";
@@ -218,11 +217,6 @@ function AppNavigator({
         name="SettingsDataBackup"
         component={SettingsDataBackup}
         options={{ title: "Data & backup", headerShadowVisible: false }}
-      />
-      <Stack.Screen
-        name="SettingsTranscription"
-        component={SettingsTranscription}
-        options={{ title: "Transcription", headerShadowVisible: false }}
       />
       <Stack.Screen
         name="SettingsAbout"

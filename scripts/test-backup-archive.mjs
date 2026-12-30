@@ -91,8 +91,6 @@ const fakes = {
   "@/services/drafts/store": "export async function discardAllDrafts() {}",
   "@/utils/appInfo": "export const APP_VERSION = '1.0.0';",
   "@/utils/format": "export const formatBytes = (bytes) => bytes + ' B';",
-  "expo-battery": "export {};",
-  "expo-device": "export {};",
   "@/utils/devLog": "export function reportError() {} export function logDevWarning() {}",
 };
 function moduleUrl(base) {
