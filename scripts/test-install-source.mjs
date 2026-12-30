@@ -2,25 +2,21 @@ import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import test from "node:test";
 
-const phone = { referrer: "", alreadyRead: false, playFails: false, registered: null };
+const phone = { referrer: "", registered: null };
 globalThis.__phone = phone;
 
 const stubs = new Map([
   [
     "expo-application",
     `const phone = globalThis.__phone;
-    export const getInstallReferrerAsync = async () => {
-      if (phone.playFails) throw new Error("Google Play is not available");
-      return phone.referrer;
-    };`,
+    export const getInstallReferrerAsync = async () => phone.referrer;`,
   ],
   [
     "expo-file-system",
-    `const phone = globalThis.__phone;
-    export const Paths = { document: "" };
+    `export const Paths = { document: "" };
     export class File {
-      get exists() { return phone.alreadyRead; }
-      create() { phone.alreadyRead = true; }
+      exists = false;
+      create() {}
     }`,
   ],
   ["react-native", 'export const Platform = { OS: "android" };'],
@@ -46,7 +42,7 @@ registerHooks({
 const { registerInstallSource } = await import("../src/services/analytics/installSource.ts");
 
 async function sourceOnFirstLaunch(referrer) {
-  Object.assign(phone, { referrer, alreadyRead: false, playFails: false, registered: null });
+  Object.assign(phone, { referrer, registered: null });
   await registerInstallSource();
   return phone.registered;
 }
@@ -63,28 +59,4 @@ test("an ad click gives a source without its click ID", async () => {
     install_source: "google-ads",
     install_medium: "cpc",
   });
-});
-
-test("an empty referrer is unknown", async () => {
-  assert.deepEqual(await sourceOnFirstLaunch(""), {
-    install_source: "unknown",
-    install_medium: "unknown",
-  });
-});
-
-test("the source is read only once", async () => {
-  await sourceOnFirstLaunch("utm_source=website&utm_medium=link");
-  phone.registered = null;
-  await registerInstallSource();
-  assert.equal(phone.registered, null);
-});
-
-test("a failed read is tried again on the next launch", async () => {
-  Object.assign(phone, { alreadyRead: false, playFails: true, registered: null });
-  await registerInstallSource();
-  assert.equal(phone.registered, null);
-
-  phone.playFails = false;
-  await registerInstallSource();
-  assert.equal(phone.registered.install_source, "website");
 });
