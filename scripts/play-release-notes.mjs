@@ -55,6 +55,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const html = readFileSync(new URL("../webpage/changelog.html", import.meta.url), "utf8");
   const notes = releaseNotesFor({ html, version });
   mkdirSync(outputDir, { recursive: true });
-  writeFileSync(join(outputDir, "whatsnew-en-US"), `${notes}\n`);
+  // The store listing is in en-GB. A promotion to production does not keep notes in other languages.
+  writeFileSync(join(outputDir, "whatsnew-en-GB"), `${notes}\n`);
   console.log(notes);
 }
