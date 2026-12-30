@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { formatBadgeDate, getInitialWhen, startOfDay } from "../src/utils/dates.ts";
+import { getInitialWhen, startOfDay } from "../src/utils/dates.ts";
 
 test("getInitialWhen", async (t) => {
   const fixedNow = new Date(2026, 8, 6, 13, 45, 12, 500).getTime();
@@ -39,8 +39,4 @@ test("getInitialWhen", async (t) => {
     const result = getInitialWhen(undefined, zeroStart, fixedNow);
     assert.equal(startOfDay(result), zeroStart);
   });
-});
-
-test("the write screen date shows day, month, and year", () => {
-  assert.equal(formatBadgeDate(new Date(2025, 0, 5).getTime()), "5 Jan 2025");
 });

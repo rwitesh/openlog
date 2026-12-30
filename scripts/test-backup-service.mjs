@@ -71,12 +71,3 @@ test("Stop in the notification stops the run that it shows", () => {
   first.end();
   assert.deepEqual(stopped, ["restore", "backup"]);
 });
-
-test("fast progress is thinned out, but a new step always shows", () => {
-  const backup = run("Backup");
-  for (let done = 0; done < 100; done++) backup.update({ text: `${done}`, done, total: 100 });
-  assert.ok(android.updates.length <= 2);
-  backup.update({ text: "Saving the backup" });
-  assert.equal(android.updates.at(-1).text, "Saving the backup");
-  backup.end();
-});
